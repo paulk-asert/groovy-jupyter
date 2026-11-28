@@ -22,6 +22,7 @@ import org.dflib.jjava.jupyter.kernel.KernelConnectionProperties;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -65,17 +66,21 @@ final class IpcSocketShim {
             return created;
         }
         int[] ports = {props.getShellPort(), props.getIopubPort(), props.getStdinPort(), props.getControlPort(), props.getHbPort()};
-        for (int port : ports) {
-            Path bound = Path.of(props.getIp() + ":" + port);
-            Path expected = Path.of(props.getIp() + "-" + port);
-            if (Files.exists(bound) && !Files.exists(expected, LinkOption.NOFOLLOW_LINKS)) {
-                try {
-                    Files.createSymbolicLink(expected, bound.toAbsolutePath());
-                    created.add(expected);
-                } catch (IOException | UnsupportedOperationException e) {
-                    System.err.println("groovy-jupyter: could not link ipc socket " + expected + " -> " + bound + ": " + e);
+        try {
+            for (int port : ports) {
+                Path bound = Path.of(props.getIp() + ":" + port);
+                Path expected = Path.of(props.getIp() + "-" + port);
+                if (Files.exists(bound) && !Files.exists(expected, LinkOption.NOFOLLOW_LINKS)) {
+                    try {
+                        Files.createSymbolicLink(expected, bound.toAbsolutePath());
+                        created.add(expected);
+                    } catch (IOException | UnsupportedOperationException e) {
+                        System.err.println("groovy-jupyter: could not link ipc socket " + expected + " -> " + bound + ": " + e);
+                    }
                 }
             }
+        } catch (InvalidPathException e) {
+            reportUnsupported(e);
         }
         return created;
     }
@@ -92,26 +97,40 @@ final class IpcSocketShim {
             return removed;
         }
         int[] ports = {props.getShellPort(), props.getIopubPort(), props.getStdinPort(), props.getControlPort(), props.getHbPort()};
-        for (int port : ports) {
-            Path bound = Path.of(props.getIp() + ":" + port);
-            Path expected = Path.of(props.getIp() + "-" + port);
-            try {
-                if (Files.exists(expected, LinkOption.NOFOLLOW_LINKS)) {
-                    continue;
+        try {
+            for (int port : ports) {
+                Path bound = Path.of(props.getIp() + ":" + port);
+                Path expected = Path.of(props.getIp() + "-" + port);
+                try {
+                    if (Files.exists(expected, LinkOption.NOFOLLOW_LINKS)) {
+                        continue;
+                    }
+                    BasicFileAttributes attrs = Files.readAttributes(bound, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                    if (attrs.isOther()) { // a socket (not a file, directory or link)
+                        Files.delete(bound);
+                        removed.add(bound);
+                        System.err.println("groovy-jupyter: removed stale ipc socket " + bound);
+                    }
+                } catch (NoSuchFileException ignored) {
+                    // nothing left behind for this channel
+                } catch (IOException e) {
+                    System.err.println("groovy-jupyter: could not remove stale ipc socket " + bound + ": " + e);
                 }
-                BasicFileAttributes attrs = Files.readAttributes(bound, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-                if (attrs.isOther()) { // a socket (not a file, directory or link)
-                    Files.delete(bound);
-                    removed.add(bound);
-                    System.err.println("groovy-jupyter: removed stale ipc socket " + bound);
-                }
-            } catch (NoSuchFileException ignored) {
-                // nothing left behind for this channel
-            } catch (IOException e) {
-                System.err.println("groovy-jupyter: could not remove stale ipc socket " + bound + ": " + e);
             }
+        } catch (InvalidPathException e) {
+            reportUnsupported(e);
         }
         return removed;
+    }
+
+    /**
+     * The {@code {ip}:{port}} socket names jjava-jupyter binds can't exist where {@code :} is not a legal
+     * filename character (Windows). Say so plainly, rather than dying at startup with a stack trace;
+     * the channel bind that follows still fails, with jjava-jupyter's own error.
+     */
+    private static void reportUnsupported(InvalidPathException e) {
+        System.err.println("groovy-jupyter: the ipc transport isn't supported on this platform"
+                + " (jjava-jupyter's socket names aren't valid paths here: " + e.getMessage() + "); use tcp");
     }
 
     private static void deleteQuietly(Path p) {

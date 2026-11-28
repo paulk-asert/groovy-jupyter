@@ -20,6 +20,9 @@ package groovyx.jupyter;
 
 import org.dflib.jjava.jupyter.kernel.KernelConnectionProperties;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -39,12 +42,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class IpcSocketShimTest {
 
+    /** Why the tests that create jjava-jupyter's {@code {ip}:{port}} sockets can't run on Windows. */
+    private static final String COLON_NAMES = "':' is not a legal Windows filename character, so jjava-jupyter's ipc socket names can't exist";
+
     private static KernelConnectionProperties props(String transport, String ip) {
         // (ip, control, shell, stdin, hb, iopub, transport, signatureScheme, key)
         return new KernelConnectionProperties(ip, 4, 1, 3, 5, 2, transport, "hmac-sha256", "");
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = COLON_NAMES)
     void linksJupyterNamesToBoundSockets(@TempDir Path dir) throws IOException {
         String base = dir.resolve("kernel-abc").toString();
         for (int port = 1; port <= 5; port++) {
@@ -62,6 +69,7 @@ class IpcSocketShimTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = COLON_NAMES)
     void noOpWhenKernelAlreadyBindsJupyterNames(@TempDir Path dir) throws IOException {
         String base = dir.resolve("kernel-abc").toString();
         for (int port = 1; port <= 5; port++) {
@@ -88,6 +96,7 @@ class IpcSocketShimTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = COLON_NAMES)
     void clearStaleRemovesDeadKernelSocketsSoBindSucceeds(@TempDir Path dir) throws IOException {
         String base = dir.resolve("kernel-abc").toString();
         for (int port = 1; port <= 5; port++) {
@@ -104,6 +113,7 @@ class IpcSocketShimTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = COLON_NAMES)
     void clearStaleKeepsSocketsOfALiveKernel(@TempDir Path dir) throws IOException {
         String base = dir.resolve("kernel-abc").toString();
         for (int port = 1; port <= 5; port++) {
@@ -118,6 +128,7 @@ class IpcSocketShimTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = COLON_NAMES)
     void clearStaleLeavesNonSocketsAlone(@TempDir Path dir) throws IOException {
         String base = dir.resolve("kernel-abc").toString();
         Files.createFile(Path.of(base + ":1"));
@@ -126,6 +137,15 @@ class IpcSocketShimTest {
         assertTrue(IpcSocketShim.clearStale(props("ipc", base)).isEmpty());
         assertTrue(Files.isRegularFile(Path.of(base + ":1")));
         assertTrue(Files.isDirectory(Path.of(base + ":2")));
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void ipcOnWindowsReportsRatherThanThrows(@TempDir Path dir) {
+        String base = dir.resolve("kernel-abc").toString(); // base + ":1" is not a valid Windows path
+        assertTrue(IpcSocketShim.clearStale(props("ipc", base)).isEmpty());
+        assertTrue(IpcSocketShim.link(props("ipc", base)).isEmpty());
+        assertEquals(0, dir.toFile().list().length);
     }
 
     @Test
