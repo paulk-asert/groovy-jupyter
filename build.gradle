@@ -28,9 +28,14 @@ version = findProperty('releaseVersion') ?: '0.1.0-SNAPSHOT'
 
 repositories {
     mavenCentral()
+    // e.g. -PextraRepo=https://repository.apache.org/content/repositories/orgapachegroovy-NNNN to try a staged release
+    if (findProperty('extraRepo')) {
+        maven { url = findProperty('extraRepo') }
+    }
 }
 
-def groovyVersion = '6.0.0'
+// override with -PgroovyVersion=x.y.z (e.g. a staged release candidate, together with -PextraRepo)
+def groovyVersion = findProperty('groovyVersion') ?: '6.0.0'
 
 configurations {
     // jars whose classes are merged into the kernel jar rather than shipped alongside it
