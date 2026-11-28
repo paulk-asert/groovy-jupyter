@@ -98,6 +98,7 @@ jar {
         into 'META-INF/jeromq'
     }
     from('LICENSE') { into 'META-INF' }
+    from('NOTICE') { into 'META-INF' }
 }
 
 // Maven Central (Central Portal). Uploads only: a deployment goes public when
@@ -174,6 +175,35 @@ tasks.register('portableKernelJson') {
     }
 }
 
+// LICENSE/NOTICE for the binary zip: the project's own, plus the bundled jars'
+// licences and required notices (src/dist). Fails if a runtime jar isn't listed,
+// so a dependency change can't silently ship an unacknowledged licence.
+def binaryLegalDir = layout.buildDirectory.dir('binary-legal')
+
+tasks.register('binaryLegal') {
+    description = 'Assembles LICENSE and NOTICE for the kernelspec zip, checking every bundled jar is listed'
+    group = 'distribution'
+    def components = file('src/dist/LICENSE-binary-components.txt')
+    def notices = file('src/dist/NOTICE-binary-components.txt')
+    def runtime = configurations.runtimeClasspath
+    inputs.files('LICENSE', 'NOTICE', components, notices)
+    inputs.files(runtime)
+    outputs.dir(binaryLegalDir)
+    doLast {
+        def listed = components.text
+        def modules = runtime.incoming.artifacts.artifacts*.id*.componentIdentifier
+                .findAll { it instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier }*.module
+        def missing = modules.findAll { !(listed =~ /(?<![\w.-])${java.util.regex.Pattern.quote(it)}(?![\w-])/) }
+        if (missing) {
+            throw new GradleException("Bundled jars not listed in ${components.name} (add each with its licence): ${missing.sort().join(', ')}")
+        }
+        def dir = binaryLegalDir.get().asFile
+        dir.mkdirs()
+        new File(dir, 'LICENSE').text = file('LICENSE').text + components.text
+        new File(dir, 'NOTICE').text = file('NOTICE').text + notices.text
+    }
+}
+
 tasks.register('kernelSpecZip', Zip) {
     description = 'Builds a portable kernelspec zip (kernel.json + lib/) installable via jupyter kernelspec install'
     group = 'distribution'
@@ -181,7 +211,8 @@ tasks.register('kernelSpecZip', Zip) {
     // one top-level directory, so unzipping doesn't spill kernel.json into the current directory
     into("groovy-jupyter-kernelspec-${project.version}") {
         from(tasks.named('portableKernelJson'))
-        from('LICENSE')
+        from(tasks.named('binaryLegal'))
+        from('src/dist/licenses') { into 'licenses' }
         from(tasks.jar) { into 'lib' }
         from(configurations.runtimeClasspath) { into 'lib' }
     }

@@ -141,4 +141,9 @@ Design sketch
 License
 -------
 
-This project is licensed under the [Apache License, Version 2.0](LICENSE).
+This project is licensed under the [Apache License, Version 2.0](LICENSE); see
+also [NOTICE](NOTICE). The kernelspec zip bundles third-party jars: its LICENSE
+and NOTICE list each one with its licence and required notices (assembled from
+[src/dist](src/dist) by `./gradlew binaryLegal`, which fails the build if a
+bundled jar isn't listed), and its `licenses/` directory holds the
+non-Apache licence texts.

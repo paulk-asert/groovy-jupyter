@@ -27,7 +27,7 @@ work/
 
 .ipynb_checkpoints/
 .venv/
-dist/
+/dist/
 __pycache__/
 
 # downloaded NLP models cached beside the notebooks

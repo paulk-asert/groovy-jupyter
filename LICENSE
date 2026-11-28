@@ -199,3 +199,13 @@
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+------------------------------------------------------------------------
+
+THIRD-PARTY COMPONENTS IN THIS SOURCE TREE
+
+JeroMQ 0.7.0-SNAPSHOT (built from master; see libs/README.md), Mozilla
+Public License 2.0. Checked in as libs/jeromq-0.7.0-SNAPSHOT.jar, licence
+in libs/jeromq-LICENSE.txt; embedded unmodified in the groovy-jupyter jar,
+licence in META-INF/jeromq/jeromq-LICENSE.txt. Source:
+https://github.com/zeromq/jeromq

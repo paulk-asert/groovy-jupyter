@@ -1,0 +1,66 @@
+
+------------------------------------------------------------------------
+
+THIRD-PARTY COMPONENTS IN THIS DISTRIBUTION
+
+The lib/ directory holds the following third-party jars (listed by
+artifact name; versions as in the file names), each under the licence
+shown. Jars keep their own META-INF licence and notice files. Texts of
+the licences other than Apache-2.0 are in the licenses/ directory.
+
+Apache License 2.0 (the licence above):
+  Apache Groovy                      groovy, groovy-csv, groovy-ginq,
+                                     groovy-grape-maven, groovy-macro
+  Apache Maven                       maven-api-annotations, maven-api-core,
+                                     maven-api-di, maven-api-metadata,
+                                     maven-api-model, maven-api-plugin,
+                                     maven-api-settings, maven-api-spi,
+                                     maven-api-toolchain, maven-api-xml,
+                                     maven-artifact, maven-builder-support,
+                                     maven-model, maven-model-builder,
+                                     maven-repository-metadata,
+                                     maven-resolver-provider, maven-support,
+                                     maven-xml
+  Apache Maven Artifact Resolver     maven-resolver-api,
+                                     maven-resolver-connector-basic,
+                                     maven-resolver-impl,
+                                     maven-resolver-named-locks,
+                                     maven-resolver-spi,
+                                     maven-resolver-supplier-mvn4,
+                                     maven-resolver-transport-apache,
+                                     maven-resolver-transport-file,
+                                     maven-resolver-util
+  Apache Commons Codec               commons-codec
+  Apache HttpComponents              httpclient, httpcore
+  Jackson                            jackson-annotations, jackson-core,
+                                     jackson-databind, jackson-dataformat-csv,
+                                     jackson-datatype-jsr310
+  Woodstox                           woodstox-core
+  Codehaus Plexus                    plexus-interpolation, plexus-utils,
+                                     plexus-xml
+  Gson                               gson
+  Error Prone annotations            error_prone_annotations
+  javax.inject                       javax.inject
+  JCL over SLF4J                     jcl-over-slf4j
+  JJava Jupyter                      jjava-jupyter
+
+MIT License:
+  SLF4J                              slf4j-api, slf4j-simple
+                                     (licenses/slf4j-LICENSE.txt)
+  JSVG                               jsvg (licenses/jsvg-LICENSE.txt)
+
+BSD 2-Clause License:
+  jnacl                              jnacl (licenses/jnacl-LICENSE.txt)
+  Stax2 API                          stax2-api (licenses/stax2-api-LICENSE.txt)
+
+Code bundled inside the jars above:
+  groovy bundles ANTLR 4 (BSD 3-Clause, licenses/antlr4-LICENSE.txt)
+    and ASM (BSD 3-Clause, licenses/asm-LICENSE.txt)
+  jackson-core bundles FastDoubleParser (MIT,
+    licenses/FastDoubleParser-LICENSE.txt and
+    licenses/FastDoubleParser-ThirdParty-LICENSE.txt) and Schubfach
+    (MIT, licenses/Schubfach-LICENSE.txt)
+  the groovy-jupyter jar embeds JeroMQ 0.7.0-SNAPSHOT, unmodified
+    (Mozilla Public License 2.0, licenses/jeromq-LICENSE.txt; source:
+    https://github.com/zeromq/jeromq, build details in the project's
+    libs/README.md)
