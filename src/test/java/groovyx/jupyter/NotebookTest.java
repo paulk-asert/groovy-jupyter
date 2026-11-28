@@ -1,0 +1,113 @@
+/*
+ *  Licensed to the Apache Software Foundation (ASF) under one
+ *  or more contributor license agreements.  See the NOTICE file
+ *  distributed with this work for additional information
+ *  regarding copyright ownership.  The ASF licenses this file
+ *  to you under the Apache License, Version 2.0 (the
+ *  "License"); you may not use this file except in compliance
+ *  with the License.  You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing,
+ *  software distributed under the License is distributed on an
+ *  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ *  KIND, either express or implied.  See the License for the
+ *  specific language governing permissions and limitations
+ *  under the License.
+ */
+package groovyx.jupyter;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import org.dflib.jjava.jupyter.kernel.display.DisplayData;
+import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class NotebookTest {
+
+    private final GroovyKernel kernel = GroovyKernel.builder().build();
+
+    private static JsonObject spec(DisplayData data) {
+        Object json = data.getData(MIMEType.parse(Notebook.VEGA_LITE_MIME));
+        assertInstanceOf(JsonElement.class, json); // an object on the wire, not a JSON string
+        return ((JsonElement) json).getAsJsonObject();
+    }
+
+    @Test
+    void vegaLiteSpecFromJsonString() {
+        DisplayData data = Notebook.vegaLiteBundle("{\"mark\":\"point\",\"title\":\"Iris\"}");
+        assertEquals("point", spec(data).get("mark").getAsString());
+        assertEquals("<Vega-Lite chart: Iris>", data.getData(MIMEType.TEXT_PLAIN));
+    }
+
+    @Test
+    void vegaLiteSpecFromGroovyMapWithGStrings() {
+        Object map = kernel.evalBuilder(
+                "def f = 'petal'; [mark: 'point', encoding: [x: [field: \"${f}Length\", type: 'quantitative']],"
+                        + " data: [values: [[a: 1, b: 2.5d], [a: 2, b: null]]]]").resolveMagics().eval();
+        JsonObject spec = spec(Notebook.vegaLiteBundle(map));
+        assertEquals("petalLength", spec.getAsJsonObject("encoding").getAsJsonObject("x").get("field").getAsString());
+        assertEquals(2.5d, spec.getAsJsonObject("data").getAsJsonArray("values").get(0).getAsJsonObject().get("b").getAsDouble());
+        assertEquals("<Vega-Lite chart>", Notebook.vegaLiteBundle(map).getData(MIMEType.TEXT_PLAIN));
+    }
+
+    @Test
+    void vegaLiteSpecFromObjectWhoseToStringIsJson() {
+        Object specObject = new Object() {
+            @Override
+            public String toString() {
+                return "{\"mark\":\"bar\"}";
+            }
+        };
+        assertEquals("bar", spec(Notebook.vegaLiteBundle(specObject)).get("mark").getAsString());
+    }
+
+    @Test
+    void svgBundleCarriesAPngFallback() throws Exception {
+        String svg = "<svg xmlns='http://www.w3.org/2000/svg' width='60' height='40'>"
+                + "<rect width='60' height='40' fill='#ff0000'/><text x='5' y='20'>hi</text></svg>";
+        DisplayData data = Notebook.svgBundle(svg);
+        assertEquals(svg, data.getData(MIMEType.parse("image/svg+xml")));
+        byte[] png = java.util.Base64.getDecoder().decode((String) data.getData(MIMEType.parse("image/png")));
+        java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        assertEquals(60 * SvgRaster.SCALE, image.getWidth());
+        assertEquals(40 * SvgRaster.SCALE, image.getHeight());
+        assertEquals(0xFFFF0000, image.getRGB(image.getWidth() - 2, image.getHeight() - 2)); // the red rect was painted
+    }
+
+    @Test
+    void unparseableSvgFallsBackToSvgOnly() {
+        DisplayData data = Notebook.svgBundle("not svg at all");
+        assertTrue(data.hasDataForType(MIMEType.parse("image/svg+xml")));
+        assertFalse(data.hasDataForType(MIMEType.parse("image/png")));
+    }
+
+    @Test
+    void svgRasterNeverLoadsExternalResources(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path secret = dir.resolve("secret.png");
+        java.awt.image.BufferedImage blue = new java.awt.image.BufferedImage(10, 10, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = blue.createGraphics();
+        g.setColor(java.awt.Color.BLUE);
+        g.fillRect(0, 0, 10, 10);
+        g.dispose();
+        javax.imageio.ImageIO.write(blue, "png", secret.toFile());
+        String svg = "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='10' height='10'>"
+                + "<image width='10' height='10' xlink:href='" + secret.toUri() + "'/></svg>";
+        byte[] png = SvgRaster.rasterize(svg).orElseThrow().bytes();
+        java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        assertEquals(0, image.getRGB(5, 5) >>> 24, "external image must not be drawn"); // still transparent
+    }
+
+    @Test
+    void vegaLiteSpecMustBeAnObject() {
+        assertThrows(IllegalArgumentException.class, () -> Notebook.vegaLiteBundle("[1, 2]"));
+        assertThrows(IllegalArgumentException.class, () -> Notebook.vegaLiteBundle(null));
+    }
+}

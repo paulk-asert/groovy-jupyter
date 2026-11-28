@@ -22,7 +22,16 @@ import org.dflib.jjava.jupyter.kernel.BaseKernel;
 import org.dflib.jjava.jupyter.kernel.BaseNotebookStatics;
 import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+
 import java.util.Base64;
+import java.lang.reflect.Array;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -54,8 +63,12 @@ public class Notebook extends BaseNotebookStatics {
         return displayMime("text/html", html);
     }
 
+    /**
+     * Display an SVG image. The bundle also carries a PNG rendering, so the image
+     * still shows in an untrusted notebook (JupyterLab won't render SVG from one).
+     */
     public static String displaySvg(String svg) {
-        return displayMime("image/svg+xml", svg);
+        return publish(svgBundle(svg));
     }
 
     public static String displayMarkdown(String markdown) {
@@ -71,22 +84,113 @@ public class Notebook extends BaseNotebookStatics {
     }
 
     public static void updateSvg(String id, String svg) {
-        updateMime(id, "image/svg+xml", svg);
+        republish(id, svgBundle(svg));
+    }
+
+    static DisplayData svgBundle(String svg) {
+        DisplayData data = bundle("image/svg+xml", svg);
+        SvgRaster.rasterize(svg).ifPresent(png -> {
+            data.putData("image/png", Base64.getEncoder().encodeToString(png.bytes()));
+            data.putMetaData("image/png", Map.of("width", png.width(), "height", png.height()));
+        });
+        return data;
     }
 
     public static void updateMarkdown(String id, String markdown) {
         updateMime(id, "text/markdown", markdown);
     }
 
+    /** The Vega-Lite mime type JupyterLab 4 renders natively (it registers v3-v5, not v6). */
+    static final String VEGA_LITE_MIME = "application/vnd.vegalite.v5+json";
+
+    /**
+     * Display a Vega-Lite chart. {@code spec} may be a JSON string, a {@code Map}
+     * (e.g. a Groovy map literal), or any object whose {@code toString()} is the
+     * spec's JSON, such as a Jackson {@code ObjectNode} or Smile's
+     * {@code smile.plot.vega.VegaLite}.
+     */
+    public static String displayVegaLite(Object spec) {
+        return publish(vegaLiteBundle(spec));
+    }
+
+    public static void updateVegaLite(String id, Object spec) {
+        republish(id, vegaLiteBundle(spec));
+    }
+
+    static DisplayData vegaLiteBundle(Object spec) {
+        JsonElement json = vegaLiteJson(spec);
+        if (!json.isJsonObject()) {
+            throw new IllegalArgumentException("a Vega-Lite spec must be a JSON object, got: " + json);
+        }
+        DisplayData data = new DisplayData();
+        data.putData(VEGA_LITE_MIME, json);
+        JsonObject obj = json.getAsJsonObject();
+        String title = obj.has("title") && obj.get("title").isJsonPrimitive()
+                ? ": " + obj.get("title").getAsString() : "";
+        data.putText("<Vega-Lite chart" + title + ">");
+        return data;
+    }
+
+    private static JsonElement vegaLiteJson(Object spec) {
+        if (spec == null) {
+            throw new IllegalArgumentException("a Vega-Lite spec is required");
+        }
+        if (spec instanceof JsonElement || spec instanceof Map<?, ?>) {
+            return toJson(spec);
+        }
+        return JsonParser.parseString(spec.toString());
+    }
+
+    /** Maps, lists, arrays and scalars to JSON; GStrings and other CharSequences become strings. */
+    private static JsonElement toJson(Object value) {
+        if (value == null) {
+            return JsonNull.INSTANCE;
+        }
+        if (value instanceof JsonElement json) {
+            return json;
+        }
+        if (value instanceof Map<?, ?> map) {
+            JsonObject obj = new JsonObject();
+            map.forEach((k, v) -> obj.add(String.valueOf(k), toJson(v)));
+            return obj;
+        }
+        if (value instanceof Iterable<?> items) {
+            JsonArray arr = new JsonArray();
+            items.forEach(v -> arr.add(toJson(v)));
+            return arr;
+        }
+        if (value.getClass().isArray()) {
+            JsonArray arr = new JsonArray();
+            for (int i = 0, n = Array.getLength(value); i < n; i++) {
+                arr.add(toJson(Array.get(value, i)));
+            }
+            return arr;
+        }
+        if (value instanceof Number n) {
+            return new JsonPrimitive(n);
+        }
+        if (value instanceof Boolean b) {
+            return new JsonPrimitive(b);
+        }
+        return new JsonPrimitive(value.toString());
+    }
+
     private static String displayMime(String mime, Object content) {
-        DisplayData data = bundle(mime, content);
+        return publish(bundle(mime, content));
+    }
+
+    private static void updateMime(String id, String mime, Object content) {
+        republish(id, bundle(mime, content));
+    }
+
+    private static String publish(DisplayData data) {
         data.setDisplayId(UUID.randomUUID().toString());
         BaseKernel.notebookKernel().display(data);
         return data.getDisplayId();
     }
 
-    private static void updateMime(String id, String mime, Object content) {
-        BaseKernel.notebookKernel().getIO().display.updateDisplay(id, bundle(mime, content));
+    private static void republish(String id, DisplayData data) {
+        BaseKernel.notebookKernel().getIO().display.updateDisplay(id, data);
     }
 
     private static DisplayData bundle(String mime, Object content) {

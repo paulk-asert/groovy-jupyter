@@ -30,8 +30,9 @@ classes/methods/imports persisting across cells), `@Grab` on Groovy 6's
 maven-resolver Grape engine, **working interrupts** (cells compile with
 `ThreadInterrupt`), power-assert error rendering, member completion, stdin,
 and rich display — `List<Map>` rows, `Map`s and GINQ results render as HTML
-tables automatically; `display`/`displaySvg`/`displayHtml`/... helpers with
-in-place updates; renderer extensions self-register from `@Grab`-ed jars via
+tables automatically; `display`/`displaySvg`/`displayHtml`/`displayVegaLite`/...
+helpers with in-place updates (SVG also ships as a PNG copy, so plots show in
+untrusted notebooks); renderer extensions self-register from `@Grab`-ed jars via
 a ServiceLoader SPI; `groovy-csv` and `groovy-ginq` ship with the kernel.
 Runs on **JDK 25**. Packaging: a portable kernelspec zip attached to each
 [GitHub release](https://github.com/paulk-asert/groovy-jupyter/releases) and a working
@@ -64,8 +65,8 @@ jupyter kernelspec install groovy-jupyter-kernelspec-<version> --user --name gro
 Pick "Groovy" as the kernel in your frontend, or run
 `jupyter console --kernel groovy`. The installed kernel launches the first
 `java` on the PATH; to pin a JDK or add JVM flags (needed e.g. for Spark
-Connect/Arrow or the Vector API — the Spark notebooks document the exact
-flags), edit `argv` in the installed `kernel.json` (`jupyter kernelspec list`
+Connect/Arrow or the Vector API — the Spark and `iris-jitnn` notebooks document
+the exact flags), edit `argv` in the installed `kernel.json` (`jupyter kernelspec list`
 shows where it lives).
 
 ### Build from source
@@ -79,6 +80,29 @@ directory, recording the JVM that ran the build. To pin a different JVM (e.g.
 JDK 25), pass `-PjavaHome=/path/to/jdk`; extra JVM flags go in
 `-PjvmArgs='--add-opens=... -Dfoo=bar'`. `./gradlew kernelSpecZip` builds the
 same portable zip the releases ship, into `build/distributions/`.
+
+### Rich display
+
+Cells can emit any of the helpers below; each returns a display id that the
+matching `update...` call (`updateSvg(id, svg)`, `updateVegaLite(id, spec)`, ...)
+redraws in place. End a cell with `HIDDEN` to suppress its own result.
+
+```groovy
+displaySvg("<svg xmlns='http://www.w3.org/2000/svg' width='120' height='40'>...</svg>")
+displayVegaLite([mark: 'point', data: [values: rows],
+                 encoding: [x: [field: 'a', type: 'quantitative'], y: [field: 'b', type: 'quantitative']]])
+```
+
+* `displaySvg` also sends a PNG rendering of the SVG. JupyterLab won't render SVG
+  from an untrusted notebook (one just cloned, say) but does render PNG; frontends
+  that can show the SVG still prefer it, keeping hover titles.
+* `displayVegaLite` takes a Groovy map, a JSON string, or anything whose
+  `toString()` is the spec — e.g. a Smile `smile.plot.vega.View` or the Jackson
+  `ObjectNode` from its `spec()`. It is sent as `application/vnd.vegalite.v5+json`,
+  which JupyterLab renders natively (Smile 7's v6 specs render fine) and treats
+  as safe in untrusted notebooks. GitHub and nbviewer don't render Vega-Lite;
+  they show a short text placeholder.
+* Also: `displayHtml`, `displayMarkdown`, `displayPng(bytes)`.
 
 Migrating notebooks from BeakerX? See the
 [BeakerX migration guide](docs/beakerx-migration.md).
@@ -106,11 +130,12 @@ Design sketch
   built on the [jjava-jupyter](https://github.com/dflib/jjava) base module (Apache-2.0)
 * Targets Groovy 6 on a recent JDK (25 LTS)
 * Dependencies arrive via `@Grab`, backed by Groovy 6's maven-resolver-based
-  `groovy-grape-maven` engine — no bundled libraries
+  `groovy-grape-maven` engine — no bundled user-facing libraries (the kernel's
+  own runtime pieces, such as JSVG for SVG→PNG, aside)
 * Cells compiled with the `ThreadInterrupt` customizer, so interrupting a
   runaway cell actually works on modern JDKs
-* Display via pass-through Jupyter mime bundles (HTML, SVG, PNG, Vega-Lite JSON)
-  with a ServiceLoader extension SPI so libraries self-register their own
+* Display via pass-through Jupyter mime bundles (HTML, SVG with a PNG copy, PNG,
+  Vega-Lite JSON) with a ServiceLoader extension SPI so libraries self-register their own
   renderers — no custom JavaScript, no widgets
 
 License

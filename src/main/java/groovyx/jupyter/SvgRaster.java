@@ -1,0 +1,95 @@
+/*
+ *  Licensed to the Apache Software Foundation (ASF) under one
+ *  or more contributor license agreements.  See the NOTICE file
+ *  distributed with this work for additional information
+ *  regarding copyright ownership.  The ASF licenses this file
+ *  to you under the Apache License, Version 2.0 (the
+ *  "License"); you may not use this file except in compliance
+ *  with the License.  You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing,
+ *  software distributed under the License is distributed on an
+ *  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ *  KIND, either express or implied.  See the License for the
+ *  specific language governing permissions and limitations
+ *  under the License.
+ */
+package groovyx.jupyter;
+
+import com.github.weisj.jsvg.SVGDocument;
+import com.github.weisj.jsvg.parser.LoaderContext;
+import com.github.weisj.jsvg.parser.SVGLoader;
+import com.github.weisj.jsvg.parser.resources.ResourcePolicy;
+import com.github.weisj.jsvg.renderer.NullPlatformSupport;
+import com.github.weisj.jsvg.view.FloatSize;
+import com.github.weisj.jsvg.view.ViewBox;
+
+import javax.imageio.ImageIO;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+
+/**
+ * Rasterizes SVG to PNG so {@code displaySvg} output also carries an
+ * {@code image/png} copy. JupyterLab won't render {@code image/svg+xml} from an
+ * untrusted notebook (e.g. one just cloned), but it does render PNG; frontends
+ * that can show SVG still prefer it.
+ */
+final class SvgRaster {
+
+    /** Rendered at 2x and displayed at 1x (via PNG width/height metadata) so it stays crisp on HiDPI screens. */
+    static final int SCALE = 2;
+
+    /** Refuse to allocate absurd bitmaps for huge or malformed sizes (pixels per side, after scaling). */
+    static final int MAX_SIDE = 8192;
+
+    record Png(byte[] bytes, int width, int height) {
+    }
+
+    private static final LoaderContext CONTEXT = LoaderContext.builder()
+            .externalResourcePolicy(ResourcePolicy.DENY_EXTERNAL) // never fetch files/URLs referenced by a cell's SVG
+            .build();
+
+    private SvgRaster() {
+    }
+
+    /** The PNG rendering of {@code svg}, or empty if it can't be parsed or rendered (the SVG is still shown). */
+    static Optional<Png> rasterize(String svg) {
+        try {
+            SVGDocument doc = new SVGLoader().load(
+                    new ByteArrayInputStream(svg.getBytes(StandardCharsets.UTF_8)), null, CONTEXT);
+            if (doc == null) {
+                return Optional.empty();
+            }
+            FloatSize size = doc.size();
+            int width = (int) Math.ceil(size.width);
+            int height = (int) Math.ceil(size.height);
+            if (width <= 0 || height <= 0 || width * SCALE > MAX_SIDE || height * SCALE > MAX_SIDE) {
+                return Optional.empty();
+            }
+            BufferedImage image = new BufferedImage(width * SCALE, height * SCALE, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = image.createGraphics();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g.scale(SCALE, SCALE);
+                doc.renderWithPlatform(NullPlatformSupport.INSTANCE, g, new ViewBox(size));
+            } finally {
+                g.dispose();
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(image, "png", out);
+            return Optional.of(new Png(out.toByteArray(), width, height));
+        } catch (Exception | LinkageError e) {
+            // a malformed SVG, or no java.desktop in a trimmed JVM: show the SVG alone, as before
+            return Optional.empty();
+        }
+    }
+}
