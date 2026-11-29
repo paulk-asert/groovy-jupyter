@@ -77,7 +77,7 @@ its port in this repository:
 | BeakerX original | Port | Notes |
 |---|---|---|
 | `Whiskey.ipynb` | [`whiskey.ipynb`](../notebooks/whiskey.ipynb) | Tablesaw → `groovy-csv` `CsvSlurper` (ships with the kernel); k-means via Smile 1.5.3 `@Grab`; GINQ counts; PCA + SVG scatter |
-| `Iris.ipynb` | [`iris.ipynb`](../notebooks/iris.ipynb) | GINQ `groupby ... into` stats; hand-rolled LOOCV; confusion matrix as auto-table; SVG scatter with misclassification rings |
+| `Iris.ipynb` | [`iris.ipynb`](../notebooks/iris.ipynb) | GINQ `groupby ... into` stats; Smile 7 data frame, LOOCV splits and metrics; confusion matrix as auto-table; Smile Vega-Lite scatter with misclassification rings |
 | `HousePrices.ipynb` | [`houseprices.ipynb`](../notebooks/houseprices.ipynb) | `CsvSlurper` over a `GZIPInputStream`; OLS R² comparison table; SVG histogram and fit-line scatter |
 | `LanguageProcessing.ipynb` | [`languageprocessing.ipynb`](../notebooks/languageprocessing.ipynb) | OpenNLP models via Maven Central `@Grab`s where available; cached classic models; results as tables |
 | `Candles.ipynb` | [`candles.ipynb`](../notebooks/candles.ipynb) | tablesaw-excel → Apache POI `@Grab`; SVG time series with reference line; error-whisker bars |

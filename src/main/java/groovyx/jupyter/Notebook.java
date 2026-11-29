@@ -22,12 +22,18 @@ import org.dflib.jjava.jupyter.kernel.BaseKernel;
 import org.dflib.jjava.jupyter.kernel.BaseNotebookStatics;
 import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import com.google.gson.TypeAdapter;
+import com.google.gson.annotations.JsonAdapter;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonWriter;
 
 import java.util.Base64;
 import java.lang.reflect.Array;
@@ -56,6 +62,8 @@ public class Notebook extends BaseNotebookStatics {
      */
     public static final Object HIDDEN = null;
 
+    private static final String PNG_MIME = "image/png";
+
     protected Notebook() {
     }
 
@@ -75,8 +83,17 @@ public class Notebook extends BaseNotebookStatics {
         return displayMime("text/markdown", markdown);
     }
 
+    /** Display a PNG image at its natural size. */
     public static String displayPng(byte[] bytes) {
-        return displayMime("image/png", Base64.getEncoder().encodeToString(bytes));
+        return publish(pngBundle(bytes));
+    }
+
+    /**
+     * Display a PNG image at {@code width} x {@code height}, e.g. at half the size
+     * it was rendered so that it stays crisp on HiDPI screens.
+     */
+    public static String displayPng(byte[] bytes, int width, int height) {
+        return publish(pngBundle(bytes, width, height));
     }
 
     public static void updateHtml(String id, String html) {
@@ -90,10 +107,31 @@ public class Notebook extends BaseNotebookStatics {
     static DisplayData svgBundle(String svg) {
         DisplayData data = bundle("image/svg+xml", svg);
         SvgRaster.rasterize(svg).ifPresent(png -> {
-            data.putData("image/png", Base64.getEncoder().encodeToString(png.bytes()));
-            data.putMetaData("image/png", Map.of("width", png.width(), "height", png.height()));
+            putPng(data, png.bytes());
+            putPngSize(data, png.width(), png.height());
         });
         return data;
+    }
+
+    static DisplayData pngBundle(byte[] bytes) {
+        DisplayData data = new DisplayData();
+        putPng(data, bytes);
+        data.putText("<PNG image>"); // not the base64, which would only be saved twice
+        return data;
+    }
+
+    static DisplayData pngBundle(byte[] bytes, int width, int height) {
+        DisplayData data = pngBundle(bytes);
+        putPngSize(data, width, height);
+        return data;
+    }
+
+    private static void putPng(DisplayData data, byte[] bytes) {
+        data.putData(PNG_MIME, Base64.getEncoder().encodeToString(bytes));
+    }
+
+    private static void putPngSize(DisplayData data, int width, int height) {
+        data.putMetaData(PNG_MIME, Map.of("width", width, "height", height));
     }
 
     public static void updateMarkdown(String id, String markdown) {
@@ -123,12 +161,35 @@ public class Notebook extends BaseNotebookStatics {
             throw new IllegalArgumentException("a Vega-Lite spec must be a JSON object, got: " + json);
         }
         DisplayData data = new DisplayData();
-        data.putData(VEGA_LITE_MIME, json);
         JsonObject obj = json.getAsJsonObject();
+        data.putData(VEGA_LITE_MIME, new VegaLiteSpec(obj));
         String title = obj.has("title") && obj.get("title").isJsonPrimitive()
                 ? ": " + obj.get("title").getAsString() : "";
         data.putText("<Vega-Lite chart" + title + ">");
         return data;
+    }
+
+    /**
+     * A spec to be sent with its nulls, which are significant in Vega-Lite
+     * ({@code legend: null} hides a legend) but which jjava's message writer omits.
+     */
+    @JsonAdapter(VegaLiteSpec.Adapter.class)
+    record VegaLiteSpec(JsonObject json) {
+
+        static final class Adapter extends TypeAdapter<VegaLiteSpec> {
+
+            private static final Gson WITH_NULLS = new GsonBuilder().serializeNulls().create();
+
+            @Override
+            public void write(JsonWriter out, VegaLiteSpec spec) {
+                WITH_NULLS.toJson(spec.json(), out); // leaves the writer's own settings as they were
+            }
+
+            @Override
+            public VegaLiteSpec read(JsonReader in) {
+                throw new UnsupportedOperationException("display data is only ever written");
+            }
+        }
     }
 
     private static JsonElement vegaLiteJson(Object spec) {

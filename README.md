@@ -102,7 +102,9 @@ displayVegaLite([mark: 'point', data: [values: rows],
   which JupyterLab renders natively (Smile 7's v6 specs render fine) and treats
   as safe in untrusted notebooks. GitHub and nbviewer don't render Vega-Lite;
   they show a short text placeholder.
-* Also: `displayHtml`, `displayMarkdown`, `displayPng(bytes)`.
+* `displayPng(bytes)` shows a PNG at its natural size; `displayPng(bytes, width, height)`
+  sets the displayed size, e.g. half of what it was rendered at, to stay crisp on HiDPI screens.
+* Also: `displayHtml`, `displayMarkdown`.
 
 Migrating notebooks from BeakerX? See the
 [BeakerX migration guide](docs/beakerx-migration.md).

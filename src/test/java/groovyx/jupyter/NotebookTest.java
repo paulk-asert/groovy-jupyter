@@ -18,8 +18,11 @@
  */
 package groovyx.jupyter;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
 import org.junit.jupiter.api.Test;
@@ -34,10 +37,15 @@ class NotebookTest {
 
     private final GroovyKernel kernel = GroovyKernel.builder().build();
 
+    /** The bundle as sent to the frontend: like jjava's message writer, a plain {@code Gson} (which omits nulls). */
+    private static JsonObject wire(DisplayData data) {
+        return JsonParser.parseString(new Gson().toJson(data)).getAsJsonObject();
+    }
+
     private static JsonObject spec(DisplayData data) {
-        Object json = data.getData(MIMEType.parse(Notebook.VEGA_LITE_MIME));
-        assertInstanceOf(JsonElement.class, json); // an object on the wire, not a JSON string
-        return ((JsonElement) json).getAsJsonObject();
+        JsonElement json = wire(data).getAsJsonObject("data").get(Notebook.VEGA_LITE_MIME);
+        assertInstanceOf(JsonObject.class, json); // an object on the wire, not a JSON string
+        return json.getAsJsonObject();
     }
 
     @Test
@@ -56,6 +64,18 @@ class NotebookTest {
         assertEquals("petalLength", spec.getAsJsonObject("encoding").getAsJsonObject("x").get("field").getAsString());
         assertEquals(2.5d, spec.getAsJsonObject("data").getAsJsonArray("values").get(0).getAsJsonObject().get("b").getAsDouble());
         assertEquals("<Vega-Lite chart>", Notebook.vegaLiteBundle(map).getData(MIMEType.TEXT_PLAIN));
+    }
+
+    @Test
+    void vegaLiteSpecKeepsNulls() { // e.g. "legend: null" hides a legend, which omitting it doesn't
+        Object map = kernel.evalBuilder("[encoding: [color: [field: 'a', legend: null]], data: [values: [null, [a: null]]]]")
+                .resolveMagics().eval();
+        for (Object source : new Object[]{map, "{'encoding':{'color':{'field':'a','legend':null}},'data':{'values':[null,{'a':null}]}}"}) {
+            JsonObject spec = spec(Notebook.vegaLiteBundle(source));
+            assertEquals(JsonNull.INSTANCE, spec.getAsJsonObject("encoding").getAsJsonObject("color").get("legend"));
+            assertEquals(JsonNull.INSTANCE, spec.getAsJsonObject("data").getAsJsonArray("values").get(0));
+            assertEquals(JsonNull.INSTANCE, spec.getAsJsonObject("data").getAsJsonArray("values").get(1).getAsJsonObject().get("a"));
+        }
     }
 
     @Test
@@ -103,6 +123,24 @@ class NotebookTest {
         byte[] png = SvgRaster.rasterize(svg).orElseThrow().bytes();
         java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
         assertEquals(0, image.getRGB(5, 5) >>> 24, "external image must not be drawn"); // still transparent
+    }
+
+    @Test
+    void pngIsNotDuplicatedAsText() {
+        byte[] png = {1, 2, 3};
+        DisplayData data = Notebook.pngBundle(png);
+        assertEquals("AQID", data.getData(MIMEType.parse("image/png")));
+        assertEquals("<PNG image>", data.getData(MIMEType.TEXT_PLAIN));
+        assertFalse(wire(data).getAsJsonObject("metadata").has("image/png"));
+    }
+
+    @Test
+    void pngDisplaySize() {
+        DisplayData data = Notebook.pngBundle(new byte[]{1, 2, 3}, 600, 380);
+        assertEquals("AQID", data.getData(MIMEType.parse("image/png")));
+        JsonObject size = wire(data).getAsJsonObject("metadata").getAsJsonObject("image/png");
+        assertEquals(600, size.get("width").getAsInt());
+        assertEquals(380, size.get("height").getAsInt());
     }
 
     @Test
