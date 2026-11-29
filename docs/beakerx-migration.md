@@ -76,7 +76,7 @@ its port in this repository:
 
 | BeakerX original | Port | Notes |
 |---|---|---|
-| `Whiskey.ipynb` | [`whiskey.ipynb`](../notebooks/whiskey.ipynb) | Tablesaw → `groovy-csv` `CsvSlurper` (ships with the kernel); k-means via Smile 1.5.3 `@Grab`; GINQ counts; PCA + SVG scatter |
+| `Whiskey.ipynb` | [`whisky.ipynb`](../notebooks/whisky.ipynb) | Tablesaw → Smile 7 data frame; seeded best-of-20 k-means; GINQ counts; cluster flavor profiles as auto-table; PCA + Smile Vega-Lite scatter |
 | `Iris.ipynb` | [`iris.ipynb`](../notebooks/iris.ipynb) | GINQ `groupby ... into` stats; Smile 7 data frame, LOOCV splits and metrics; confusion matrix as auto-table; Smile Vega-Lite scatter with misclassification rings |
 | `HousePrices.ipynb` | [`houseprices.ipynb`](../notebooks/houseprices.ipynb) | Smile 7 data frame (unzipped via `GZIPInputStream`) and OLS R² comparison table; Smile Vega-Lite histogram and layered fit-line scatter |
 | `LanguageProcessing.ipynb` | [`languageprocessing.ipynb`](../notebooks/languageprocessing.ipynb) | OpenNLP models via Maven Central `@Grab`s where available; cached classic models; results as tables |

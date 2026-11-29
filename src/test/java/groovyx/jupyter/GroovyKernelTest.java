@@ -187,6 +187,50 @@ class GroovyKernelTest {
         }
     }
 
+    private record SvgChart(String svg, String png) {
+    }
+
+    private void registerSvgChart() {
+        MIMEType pngType = MIMEType.parse("image/png");
+        kernel.getRenderer().createRegistration(SvgChart.class)
+                .preferring(MIMEType.IMAGE_SVG).supporting(MIMEType.TEXT_PLAIN)
+                .register((chart, context) -> {
+                    context.renderIfRequested(MIMEType.IMAGE_SVG, () -> chart.svg());
+                    if (chart.png() != null) {
+                        context.getOutputContainer().putData(pngType, chart.png());
+                    }
+                });
+    }
+
+    private static final String RED_SVG = "<svg xmlns='http://www.w3.org/2000/svg' width='60' height='40'>"
+            + "<rect width='60' height='40' fill='#ff0000'/></svg>";
+
+    @Test
+    void extensionSvgGetsAPngCopy() throws Exception {
+        registerSvgChart();
+        DisplayData out = kernel.getRenderer().render(new SvgChart(RED_SVG, null));
+        assertEquals(RED_SVG, out.getData(MIMEType.IMAGE_SVG));
+        byte[] png = java.util.Base64.getDecoder().decode((String) out.getData(MIMEType.parse("image/png")));
+        java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        assertEquals(60 * SvgRaster.SCALE, image.getWidth());
+        assertEquals(0xFFFF0000, image.getRGB(5, 5));
+    }
+
+    @Test
+    void extensionPngIsKept() {
+        registerSvgChart();
+        DisplayData out = kernel.getRenderer().render(new SvgChart(RED_SVG, "AQID"));
+        assertEquals("AQID", out.getData(MIMEType.parse("image/png")));
+    }
+
+    @Test
+    void renderAsSvgAddsNoPng() {
+        registerSvgChart();
+        DisplayData out = kernel.getRenderer().renderAs(new SvgChart(RED_SVG, null), "image/svg+xml");
+        assertEquals(RED_SVG, out.getData(MIMEType.IMAGE_SVG));
+        assertNull(out.getData(MIMEType.parse("image/png")));
+    }
+
     @Test
     void languageInfoDescribesGroovy() {
         assertEquals("groovy", kernel.getLanguageInfo().getName());
