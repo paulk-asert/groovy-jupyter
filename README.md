@@ -17,7 +17,7 @@ limitations under the License.
 groovy-jupyter
 ==============
 
-[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/paulk-asert/groovy-jupyter/main?labpath=notebooks%2Fwhiskey.ipynb)
+[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/paulk-asert/groovy-jupyter/main?labpath=notebooks%2Fwhisky.ipynb)
 
 A [Jupyter](https://jupyter.org/) kernel for [Apache Groovy](https://groovy.apache.org/)&trade;.
 **Try it without installing anything** — the Binder badge above launches
@@ -36,7 +36,7 @@ untrusted notebooks); renderer extensions self-register from `@Grab`-ed jars via
 a ServiceLoader SPI; `groovy-csv` and `groovy-ginq` ship with the kernel.
 Runs on **JDK 25**. Packaging: a portable kernelspec zip attached to each
 [GitHub release](https://github.com/paulk-asert/groovy-jupyter/releases) and a working
-[Binder deployment](https://mybinder.org/v2/gh/paulk-asert/groovy-jupyter/main?labpath=notebooks%2Fwhiskey.ipynb);
+[Binder deployment](https://mybinder.org/v2/gh/paulk-asert/groovy-jupyter/main?labpath=notebooks%2Fwhisky.ipynb);
 five example notebooks (clustering, classification, regression, NLP,
 time-series) ported from the BeakerX era, with a
 [migration guide](docs/beakerx-migration.md). The wider plan is still

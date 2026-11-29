@@ -47,7 +47,7 @@ Prefix a paragraph with `%jupyter(kernel=groovy)`:
 
 ```
 %jupyter(kernel=groovy)
-rows = new groovy.csv.CsvSlurper().parse(new File('/path/to/whiskey.csv'))
+rows = new groovy.csv.CsvSlurper().parse(new File('/path/to/whisky.csv'))
 rows.size()
 ```
 

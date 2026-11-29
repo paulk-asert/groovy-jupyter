@@ -59,7 +59,7 @@ step logs a warning and is skipped.
 ## Checklist
 
 1. **Notebooks.** With `./gradlew installKernelSpec` (plus the Spark
-   `-PjvmArgs`), run at least `iris`, `whiskey` and `spark` top to bottom and
+   `-PjvmArgs`), run at least `iris`, `whisky` and `spark` top to bottom and
    save them, so their metadata shows the released Groovy version.
 2. **Dry run.** Actions → Release → *Run workflow* on `main`. Download the
    `kernelspec` artifact and install it on a machine (or container) that
