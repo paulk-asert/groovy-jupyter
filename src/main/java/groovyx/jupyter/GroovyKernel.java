@@ -316,6 +316,11 @@ public class GroovyKernel extends BaseKernel {
                     new GroovyEvaluator());
         }
 
+        @Override
+        protected Renderer buildRenderer() {
+            return new SvgFallbackRenderer();
+        }
+
         protected List<HelpLink> buildHelpLinks() {
             return List.of(
                     new HelpLink("Apache Groovy documentation", "https://groovy-lang.org/documentation.html"),

@@ -106,11 +106,16 @@ public class Notebook extends BaseNotebookStatics {
 
     static DisplayData svgBundle(String svg) {
         DisplayData data = bundle("image/svg+xml", svg);
+        putPngCopy(data, svg);
+        return data;
+    }
+
+    /** Add a PNG rendering of {@code svg}, if it can be rendered. */
+    static void putPngCopy(DisplayData data, String svg) {
         SvgRaster.rasterize(svg).ifPresent(png -> {
             putPng(data, png.bytes());
             putPngSize(data, png.width(), png.height());
         });
-        return data;
     }
 
     static DisplayData pngBundle(byte[] bytes) {
