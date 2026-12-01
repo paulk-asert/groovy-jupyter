@@ -21,7 +21,7 @@ under the License.
 
 A release is a pushed `vX.Y.Z` tag. The
 [Release workflow](../.github/workflows/release.yml) builds with
-`-PreleaseVersion=X.Y.Z`, runs the tests, creates a **draft** GitHub release
+`-PreleaseVersion=X.Y.Z`, runs the tests (JDK 17 and 25), creates a **draft** GitHub release
 with `groovy-jupyter-kernelspec-X.Y.Z.zip` and `SHA256SUMS` attached, and
 uploads `io.github.paulk-asert:groovy-jupyter:X.Y.Z` (jar, sources, javadoc,
 POM, signatures) to a Central Portal **deployment**. Nothing is public until

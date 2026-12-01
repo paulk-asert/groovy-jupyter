@@ -31,7 +31,23 @@ permissions:
   contents: write
 
 jobs:
+  # the kernel promises JDK 17+; the release job below builds and tests on 25
+  test-jdk17:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Test on the minimum JDK
+        run: ./gradlew --no-daemon test
+
   release:
+    needs: test-jdk17
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

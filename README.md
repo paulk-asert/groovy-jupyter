@@ -34,7 +34,7 @@ tables automatically; `display`/`displaySvg`/`displayHtml`/`displayVegaLite`/...
 helpers with in-place updates (SVG also ships as a PNG copy, so plots show in
 untrusted notebooks); renderer extensions self-register from `@Grab`-ed jars via
 a ServiceLoader SPI; `groovy-csv` and `groovy-ginq` ship with the kernel.
-Runs on **JDK 25**. Packaging: a portable kernelspec zip attached to each
+Runs on **JDK 17+** (JDK 25 recommended). Packaging: a portable kernelspec zip attached to each
 [GitHub release](https://github.com/paulk-asert/groovy-jupyter/releases) and a working
 [Binder deployment](https://mybinder.org/v2/gh/paulk-asert/groovy-jupyter/main?labpath=notebooks%2Fwhisky.ipynb);
 five example notebooks (clustering, classification, regression, NLP,
@@ -50,7 +50,7 @@ Getting started
 You need Jupyter (JupyterLab, Jupyter Notebook, VS Code, `jupyter console`, or
 Apache Zeppelin via its built-in Jupyter bridge — see
 [docs/zeppelin.md](docs/zeppelin.md)) and a JDK 17+ `java` on the PATH
-(JDK 25 recommended).
+(JDK 25 recommended, as [some example notebooks need it](#choosing-a-jdk)).
 
 ### Install a release
 
@@ -68,6 +68,22 @@ Pick "Groovy" as the kernel in your frontend, or run
 Connect/Arrow or the Vector API — the Spark and `iris-jitnn` notebooks document
 the exact flags), edit `argv` in the installed `kernel.json` (`jupyter kernelspec list`
 shows where it lives).
+
+### Choosing a JDK
+
+The kernel needs JDK 17+, but libraries you grab may need a newer one. On an older
+JDK they fail with `UnsupportedClassVersionError`. Among the example notebooks:
+
+| Notebooks | JDK |
+|---|---|
+| `iris`, `houseprices`, `whisky`, `whisky-matrix` (Smile 7) | 25+ |
+| `iris-jitnn`, `whisky-jitnn` (jitNN) | 22+ |
+| `spark` | 17, 21 or 25 |
+
+To offer several JDKs, install the zip more than once, e.g. with `--name groovy17` and
+`--name groovy25`. In each installed `kernel.json`, set the first entry of `argv` to the
+full path of that JDK's `java`, and give `display_name` a distinct value to tell them apart
+in the kernel picker. (`installKernelSpec`, below, always installs as `groovy`.)
 
 ### Build from source
 
