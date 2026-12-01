@@ -35,7 +35,7 @@ repositories {
 }
 
 // override with -PgroovyVersion=x.y.z (e.g. a staged release candidate, together with -PextraRepo)
-def groovyVersion = findProperty('groovyVersion') ?: '6.0.0'
+def groovyVersion = findProperty('groovyVersion') ?: '6.0.1'
 
 configurations {
     // jars whose classes are merged into the kernel jar rather than shipped alongside it
@@ -58,12 +58,12 @@ dependencies {
     implementation "org.apache.groovy:groovy:${groovyVersion}"
     // maven-resolver-based GrapeEngine (no Ivy); discovered via ServiceLoader at runtime
     runtimeOnly "org.apache.groovy:groovy-grape-maven:${groovyVersion}"
-    // groovy-grape-maven 6.0.0's POM lists maven-resolver-provider (-> resolver 2.0.21) before
-    // maven-resolver-supplier-mvn4 2.0.23, so nearest-wins resolvers (Maven, jbang) mix the two and
-    // @Grab dies with NoSuchMethodError; Gradle picks 2.0.23 anyway. Direct deps win for POM consumers.
+    // groovy-grape-maven 6.0.1's POM lists maven-resolver-provider (-> resolver 2.0.23) before
+    // maven-resolver-supplier-mvn4 2.0.25, so nearest-wins resolvers (Maven, jbang) mix the two and
+    // @Grab dies with NoSuchMethodError; Gradle picks 2.0.25 anyway. Direct deps win for POM consumers.
     // Revisit on each Groovy bump: match whatever supplier-mvn4 version groovy-grape-maven declares.
     ['api', 'spi', 'util', 'impl', 'connector-basic', 'transport-file', 'transport-apache'].each {
-        runtimeOnly "org.apache.maven.resolver:maven-resolver-${it}:2.0.23"
+        runtimeOnly "org.apache.maven.resolver:maven-resolver-${it}:2.0.25"
     }
     // ASF Groovy optional modules shipped with the kernel (not third-party bundling);
     // which further modules (json, sql, ...) ship by default is pending team review

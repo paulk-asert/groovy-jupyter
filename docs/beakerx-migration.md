@@ -56,10 +56,12 @@ behave identically here.
   }
   ```
 
-  Besides reading well, this form sidesteps a compiler error in the classic
-  implicit aggregates, still present in Groovy 6.0.0: calling a method on one,
-  e.g. `(avg(r.'Petal length' as double) as double).round(2)`, fails with
-  `BUG! exception in phase 'conversion'`.
+  Besides reading well, this form sidesteps two problems with the classic implicit
+  aggregates. Up to Groovy 6.0.0, calling a method on one, e.g.
+  `(avg(r.'Petal length' as double) as double).round(2)`, fails with
+  `BUG! exception in phase 'conversion'`; 6.0.1 fixes that. Still present in 6.0.1:
+  `sum(r.Xyz)`, `avg(r.Xyz)` or `max(r.Xyz)` is wrong, with no error, when the property
+  name starts with a capital letter, as CSV column names often do.
 - **Session semantics are a superset of BeakerX's.** Undeclared variables
   persist (as before), and `def`/typed declarations at the top level of a cell
   now persist too, as do methods and classes defined in cells. Tuple
