@@ -69,6 +69,11 @@ Connect/Arrow or the Vector API — the Spark and `iris-jitnn` notebooks documen
 the exact flags), edit `argv` in the installed `kernel.json` (`jupyter kernelspec list`
 shows where it lives).
 
+The kernel jar is also on
+[Maven Central](https://central.sonatype.com/artifact/io.github.paulk-asert/groovy-jupyter)
+as `io.github.paulk-asert:groovy-jupyter:<version>`, e.g. for embedding; to use the kernel
+you only need the zip.
+
 ### Choosing a JDK
 
 The kernel needs JDK 17+, but libraries you grab may need a newer one. On an older

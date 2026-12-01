@@ -36,15 +36,21 @@ both are published by hand.
    verification steps (a temporary public repo named after the given key).
 2. *Account → Generate User Token*. The token's username and password are
    **not** your login.
-3. A signing key, with its public half on a keyserver. An existing release
-   key is fine:
+3. A signing key, with its public half on a keyserver. Use one dedicated to
+   personal GitHub projects (sharing it between them is fine), not an ASF release
+   key: the private half is copied to GitHub as a secret, and a leaked ASF key
+   could sign fake Apache releases. Keep an offline backup of the key and its
+   revocation certificate.
 
    ```
-   gpg --quick-generate-key "Paul King (groovy-jupyter releases)" rsa4096 sign 3y
+   gpg --quick-generate-key "Paul King (github releases)" rsa4096 sign 5y
+   gpg --list-secret-keys --keyid-format long     # the key id follows the slash on the sec line
    gpg --keyserver keyserver.ubuntu.com --send-keys <key id>
    ```
 
-4. Repository secrets (Settings → Secrets and variables → Actions), e.g. via `gh`:
+4. Repository secrets (Settings → Secrets and variables → Actions), e.g. via `gh`
+   (on Windows use Git Bash, as PowerShell's pipe can alter the key; if gpg
+   prints an error, `gh` may still have saved a bad secret, so rerun it):
 
    ```
    gh secret set MAVEN_CENTRAL_USERNAME        # token username
@@ -71,12 +77,16 @@ step logs a warning and is skipped.
    jupyter console --kernel groovy     # try: 6 * 7, then an @Grab
    ```
 
-3. **Tag.**
+3. **Tag.** Push `main` as well, or the repo's front page and Binder lag behind
+   the tag:
 
    ```
    git tag -a vX.Y.Z -m "groovy-jupyter X.Y.Z"
-   git push origin vX.Y.Z
+   git push origin main vX.Y.Z
    ```
+
+   Don't create the GitHub release yourself: the workflow makes a draft with the
+   files attached, and a hand-made one would be a second release without them.
 
 4. **Publish.** On the Central Portal's
    [Deployments](https://central.sonatype.com/publishing/deployments) page,

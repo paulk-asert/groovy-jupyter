@@ -24,7 +24,7 @@ plugins {
 // Maven coordinates io.github.paulk-asert:groovy-jupyter (the Java package stays groovyx.jupyter)
 group = 'io.github.paulk-asert'
 // releases pass -PreleaseVersion=x.y.z (the release workflow derives it from the vX.Y.Z tag)
-version = findProperty('releaseVersion') ?: '0.1.0-SNAPSHOT'
+version = findProperty('releaseVersion') ?: '0.2.0-SNAPSHOT'
 
 repositories {
     mavenCentral()
