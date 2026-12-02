@@ -63,9 +63,9 @@ behave identically here.
   `sum(r.Xyz)`, `avg(r.Xyz)` or `max(r.Xyz)` is wrong, with no error, when the property
   name starts with a capital letter, as CSV column names often do.
 - **Session semantics are a superset of BeakerX's.** Undeclared variables
-  persist (as before), and `def`/typed declarations at the top level of a cell
-  now persist too, as do methods and classes defined in cells. Tuple
-  declarations (`def (a, b) = ...`) remain cell-local.
+  persist (as before), and `def`, typed and tuple declarations (`def (a, b) = ...`)
+  at the top level of a cell now persist too, as do methods and classes defined
+  in cells.
 - **Interrupts work.** Cells compile with Groovy's `ThreadInterrupt`, so
   *Kernel → Interrupt* actually stops a runaway loop in cell code (loops inside
   third-party jars still require a kernel restart).

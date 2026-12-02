@@ -25,12 +25,15 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GroovyEvaluatorTest {
@@ -117,9 +120,76 @@ class GroovyEvaluatorTest {
     }
 
     @Test
-    void tupleDeclarationsRemainCellLocal() {
+    void typedDeclarationsCoerceAsGroovyDoes() {
+        // Groovy converts a one-character String to int via its char code
+        evaluator.eval("int code = '7'");
+        assertEquals(55, evaluator.eval("code"));
+        evaluator.eval("int whole = 1.9");
+        assertEquals(1, evaluator.eval("whole"));
+        assertEquals(5, evaluator.eval("int five = 5"));
+        assertFalse(evaluator.getBinding().getVariables().keySet().stream().anyMatch(k -> k.toString().startsWith("__")));
+    }
+
+    @Test
+    void typedDeclarationsRejectWhatGroovyRejects() {
+        assertThrows(Exception.class, () -> evaluator.eval("Integer n = 'abc'"));
+    }
+
+    @Test
+    void typedDeclarationsCanReferToTheirOldValue() {
+        evaluator.eval("int count = 1");
+        evaluator.eval("int count = count + 1");
+        assertEquals(2, evaluator.eval("count"));
+    }
+
+    @Test
+    void tupleDeclarationsAreLiftedToTheSession() {
         assertEquals(3, evaluator.eval("def (a, b) = [1, 2]\na + b"));
-        assertFalse(evaluator.getBinding().hasVariable("a"));
+        assertEquals(30, evaluator.eval("(a + b) * 10"));
+        evaluator.eval("def (p, q, r) = [1, 2]");
+        assertEquals(Arrays.asList(1, 2, null), evaluator.eval("[p, q, r]"));
+        evaluator.eval("def (m, n) = 'hi'");
+        assertEquals(List.of("h", "i"), evaluator.eval("[m, n]"));
+    }
+
+    @Test
+    void typedTupleDeclarationsCoerceAsGroovyDoes() {
+        evaluator.eval("def (int x, String y) = ['7', 8]");
+        assertEquals(List.of(55, "8"), evaluator.eval("[x, y]"));
+    }
+
+    @Test
+    void restAndMapTupleDeclarationsAreLifted() {
+        evaluator.eval("def (h, *t) = [1, 2, 3]");
+        assertEquals(List.of(1, List.of(2, 3)), evaluator.eval("[h, t]"));
+        evaluator.eval("def (f, *g, l) = [1, 2, 3, 4]");
+        assertEquals(List.of(1, List.of(2, 3), 4), evaluator.eval("[f, g, l]"));
+        evaluator.eval("def (name: nm, age: ag) = [name: 'Ada', age: 36]");
+        assertEquals(List.of("Ada", 36), evaluator.eval("[nm, ag]"));
+    }
+
+    @Test
+    void tuplePlaceholdersAreNotLifted() {
+        evaluator.eval("def (_, _, w) = [1, 2, 3]");
+        assertEquals(3, evaluator.eval("w"));
+        assertFalse(evaluator.getBinding().hasVariable("_"));
+        assertFalse(evaluator.getBinding().getVariables().keySet().stream().anyMatch(k -> k.toString().startsWith("__")));
+    }
+
+    @Test
+    void tupleVariablesCanBeUpdatedLaterInTheCell() {
+        evaluator.eval("def (s1, s2) = [1, 2]\n(s1, s2) = [s2, s1]\ns1 += 10");
+        assertEquals(List.of(12, 1), evaluator.eval("[s1, s2]"));
+    }
+
+    @Test
+    void cellEndingInATupleDeclarationShowsItsValue() {
+        assertEquals(List.of(3, 4), evaluator.eval("def (z1, z2) = [3, 4]"));
+        assertEquals(7, evaluator.eval("z1 + z2"));
+        // the right-hand side is evaluated once
+        evaluator.eval("calls = 0");
+        evaluator.eval("def (c1, c2) = { calls++; [5, 6] }()");
+        assertEquals(1, evaluator.eval("calls"));
     }
 
     @Test

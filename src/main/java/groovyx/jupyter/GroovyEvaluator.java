@@ -50,7 +50,7 @@ import java.util.regex.Pattern;
  * Session semantics (phase 0):
  * <ul>
  *   <li>undeclared assignments ({@code x = 1}) AND top-level declarations
- *       ({@code def x = 1}, {@code int x = 1} — lifted by {@link DeclarationLifting})
+ *       ({@code def x = 1}, {@code int x = 1}, {@code def (a, b) = [1, 2]} — lifted by {@link DeclarationLifting})
  *       go to the shared binding and persist across cells;</li>
  *   <li>classes defined in a cell persist (they live in the session classloader);</li>
  *   <li>methods defined in a cell persist: they are registered in the binding as

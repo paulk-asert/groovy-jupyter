@@ -142,8 +142,7 @@ a hosted session (free T4 included): open
 in Colab, run its install cell, reload the tab.
 
 Current limitations: interrupts are cooperative — loops inside third-party
-jars can't be stopped (restart the kernel); tuple declarations
-(`def (a, b) = ...`) stay cell-local; completion doesn't yet chain through
+jars can't be stopped (restart the kernel); completion doesn't yet chain through
 expressions; no `%magics` beyond the design intent that `@Grab` covers
 dependency needs.
 
