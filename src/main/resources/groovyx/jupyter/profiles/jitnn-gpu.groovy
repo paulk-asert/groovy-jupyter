@@ -40,9 +40,15 @@ profile 'jitnn'
 import ai.beestream.jitnn.Backend
 import uk.ac.manchester.tornado.api.runtime.TornadoRuntimeProvider
 
-def device = TornadoRuntimeProvider.tornadoRuntime.defaultDevice?.physicalDevice
+def device = null
+try {
+    device = TornadoRuntimeProvider.tornadoRuntime.defaultDevice?.physicalDevice
+} catch (Throwable t) {
+    System.err.println "TornadoVM's $tornadoDriver driver failed: $t"
+}
 if (device == null) {
-    throw new IllegalStateException("TornadoVM's $tornadoDriver driver found no device, so jitNN stays on ${JitnnRuntime.backend()}. " +
+    JitnnRuntime.setBackend(ModuleLayer.boot().findModule('jdk.incubator.vector').present ? Backend.CPU : Backend.REFERENCE)
+    throw new IllegalStateException("TornadoVM's $tornadoDriver driver found no device, so jitNN uses ${JitnnRuntime.backend()}. " +
             'Set GROOVY_JUPYTER_TORNADO_DRIVER (cuda, opencl or metal) in the kernelspec env to try another driver')
 }
 if (JitnnRuntime.backend() != Backend.TORNADO) {
