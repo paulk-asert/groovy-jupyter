@@ -126,6 +126,8 @@ displayVegaLite([mark: 'point', data: [values: rows],
   they show a short text placeholder.
 * `displayPng(bytes)` shows a PNG at its natural size; `displayPng(bytes, width, height)`
   sets the displayed size, e.g. half of what it was rendered at, to stay crisp on HiDPI screens.
+  `updatePng(id, bytes)` (or `updatePng(id, bytes, width, height)`) replaces it, e.g. to animate
+  the frames of a simulation.
 * Also: `displayHtml`, `displayMarkdown`.
 
 ### Profiles
