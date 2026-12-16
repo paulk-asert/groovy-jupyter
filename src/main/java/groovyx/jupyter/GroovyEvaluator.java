@@ -84,6 +84,10 @@ public class GroovyEvaluator {
     private final AtomicInteger cellCounter = new AtomicInteger();
     private final Object evalLock = new Object();
     private Thread evalThread;
+    private final Profiles profiles = new Profiles(this);
+
+    /** The evaluator running the current thread's cell, for cell-facing helpers such as {@code profile}. */
+    private static final ThreadLocal<GroovyEvaluator> CURRENT = new ThreadLocal<>();
 
     public GroovyEvaluator() {
         this(GroovyEvaluator.class.getClassLoader());
@@ -239,6 +243,15 @@ public class GroovyEvaluator {
         return loader;
     }
 
+    public Profiles getProfiles() {
+        return profiles;
+    }
+
+    /** The evaluator whose cell is running on this thread, or null outside a cell. */
+    public static GroovyEvaluator current() {
+        return CURRENT.get();
+    }
+
     /**
      * Compiles and runs one cell. The returned value is the value of the last
      * expression in the cell (Groovy script semantics), or null. A cell containing
@@ -246,16 +259,41 @@ public class GroovyEvaluator {
      * classloader without running anything.
      */
     public Object eval(String source) {
+        // startup profiles (GROOVY_JUPYTER_PROFILE) run ahead of the first cell, once
+        Object started = evalNamed(null, null);
+        if (started != null) {
+            System.out.println(started);
+        }
+        return evalNamed(source, "Cell" + cellCounter.incrementAndGet());
+    }
+
+    /**
+     * Compiles and runs source as a script named {@code scriptName}. Re-entrant:
+     * a cell may evaluate further source (a profile it loads) on the same thread.
+     * A null source loads the pending startup profiles instead.
+     */
+    Object eval(String source, String scriptName) {
+        return evalNamed(source, scriptName);
+    }
+
+    private Object evalNamed(String source, String scriptName) {
+        boolean outermost;
         synchronized (evalLock) {
+            outermost = evalThread != Thread.currentThread();
             evalThread = Thread.currentThread();
         }
+        GroovyEvaluator previousCurrent = CURRENT.get();
+        CURRENT.set(this);
         // TCCL must be the session classloader while cell code runs: grabbed
         // libraries that use ServiceLoader/TCCL discovery (Spark's SparkSession
         // facade, JDBC DriverManager, logging bindings, ...) look there
         ClassLoader previousContextLoader = Thread.currentThread().getContextClassLoader();
         Thread.currentThread().setContextClassLoader(loader);
         try {
-            Class<?> parsed = loader.parseClass(source, "Cell" + cellCounter.incrementAndGet() + ".groovy");
+            if (source == null) {
+                return profiles.loadPending();
+            }
+            Class<?> parsed = loader.parseClass(source, scriptName + ".groovy");
             Object result = null;
             if (Script.class.isAssignableFrom(parsed)) {
                 Script script = (Script) InvokerHelper.createScript(parsed, binding);
@@ -267,11 +305,14 @@ public class GroovyEvaluator {
             return result;
         } finally {
             Thread.currentThread().setContextClassLoader(previousContextLoader);
-            synchronized (evalLock) {
-                evalThread = null;
+            CURRENT.set(previousCurrent);
+            if (outermost) {
+                synchronized (evalLock) {
+                    evalThread = null;
+                }
+                // don't leak a pending interrupt into the channel loop / next cell
+                Thread.interrupted();
             }
-            // don't leak a pending interrupt into the channel loop / next cell
-            Thread.interrupted();
         }
     }
 

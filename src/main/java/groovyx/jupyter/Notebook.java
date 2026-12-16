@@ -67,6 +67,27 @@ public class Notebook extends BaseNotebookStatics {
     protected Notebook() {
     }
 
+    /**
+     * Load one or more profiles (see {@link Profiles}): {@code profile 'spark'}.
+     * Put it in a cell of its own, as a profile's imports reach only later cells.
+     */
+    public static Object profile(String... names) {
+        return sessionProfiles().load(names);
+    }
+
+    /** The profiles {@code profile} can load, as a table. */
+    public static java.util.List<Map<String, Object>> profiles() {
+        return sessionProfiles().available();
+    }
+
+    private static Profiles sessionProfiles() {
+        GroovyEvaluator evaluator = GroovyEvaluator.current();
+        if (evaluator == null) {
+            throw new IllegalStateException("profiles load from within a cell");
+        }
+        return evaluator.getProfiles();
+    }
+
     public static String displayHtml(String html) {
         return displayMime("text/html", html);
     }

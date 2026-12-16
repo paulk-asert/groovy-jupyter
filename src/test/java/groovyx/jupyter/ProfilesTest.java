@@ -1,0 +1,216 @@
+/*
+ *  Licensed to the Apache Software Foundation (ASF) under one
+ *  or more contributor license agreements.  See the NOTICE file
+ *  distributed with this work for additional information
+ *  regarding copyright ownership.  The ASF licenses this file
+ *  to you under the Apache License, Version 2.0 (the
+ *  "License"); you may not use this file except in compliance
+ *  with the License.  You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing,
+ *  software distributed under the License is distributed on an
+ *  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ *  KIND, either express or implied.  See the License for the
+ *  specific language governing permissions and limitations
+ *  under the License.
+ */
+package groovyx.jupyter;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+
+class ProfilesTest {
+
+    @TempDir
+    Path dir;
+
+    private final GroovyEvaluator evaluator = new GroovyEvaluator();
+
+    @BeforeEach
+    void searchOnlyTheTempDir() {
+        // keep the developer's own ~/.groovy-jupyter/profiles out of it
+        evaluator.getProfiles().searchPath().clear();
+        evaluator.getProfiles().searchPath().add(dir);
+    }
+
+    private void write(String name, String source) throws IOException {
+        Files.writeString(dir.resolve(name + ".groovy"), source);
+    }
+
+    private static final String GREET = String.join("\n",
+            "// says hello",
+            "def scratch = 'stays local'",
+            "greeting = 'hello'",
+            "loads = (binding.hasVariable('loads') ? loads : 0) + 1",
+            "String shout(String s) { s.toUpperCase() }",
+            "// %%",
+            "import java.util.concurrent.atomic.AtomicInteger",
+            "\"loaded $greeting\"");
+
+    @Test
+    void loadsCellsIntoTheSession() throws IOException {
+        write("greet", GREET);
+        assertEquals("loaded hello", String.valueOf(evaluator.eval("profile 'greet'")));
+        assertEquals("hello", evaluator.eval("greeting"));
+        assertEquals("HI", evaluator.eval("shout 'hi'"));
+        assertEquals(3, evaluator.eval("new AtomicInteger(3).get()"));
+    }
+
+    @Test
+    void defStaysLocalToTheProfileCell() throws IOException {
+        write("greet", GREET);
+        evaluator.eval("profile 'greet'");
+        assertFalse(evaluator.getBinding().hasVariable("scratch"));
+    }
+
+    @Test
+    void loadingTwiceIsANoOp() throws IOException {
+        write("greet", GREET);
+        evaluator.eval("profile 'greet'");
+        assertEquals("already loaded: greet", evaluator.eval("profile 'greet'"));
+        assertEquals(1, evaluator.eval("loads"));
+    }
+
+    @Test
+    void aLaterCellCompilesAfterAnEarlierOneRan() throws IOException {
+        // cell 1 grows the classpath; cell 2 imports from it, which would not compile as one script
+        Path lib = dir.resolve("lib");
+        Files.createDirectories(lib.resolve("demo"));
+        Files.writeString(lib.resolve("demo/Answer.groovy"), "package demo\nclass Answer { static int get() { 42 } }");
+        write("grow", "this.class.classLoader.addClasspath('" + lib.toString().replace('\\', '/') + "')\n"
+                + "// %%\nimport demo.Answer\nAnswer.get()");
+        assertEquals(42, evaluator.eval("profile 'grow'"));
+        assertEquals(42, evaluator.eval("Answer.get()"));
+    }
+
+    @Test
+    void profilesLoadOtherProfiles() throws IOException {
+        write("greet", GREET);
+        write("outer", "profile 'greet'\n// %%\n\"outer after $greeting\"");
+        assertEquals("outer after hello", String.valueOf(evaluator.eval("profile 'outer'")));
+        assertEquals(List.of("greet", "outer"), List.copyOf(evaluator.getProfiles().loaded()));
+    }
+
+    @Test
+    void aProfileThatLoadsItselfFails() throws IOException {
+        write("loop", "profile 'loop'");
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'loop'"));
+        assertTrue(e.getMessage().contains("loads itself"), e.getMessage());
+    }
+
+    @Test
+    void aFailedProfileIsNotMarkedLoaded() throws IOException {
+        write("flaky", "if (!binding.hasVariable('ready')) throw new IllegalStateException('not ready')\n'ok'");
+        assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'flaky'"));
+        evaluator.eval("ready = true");
+        assertEquals("ok", evaluator.eval("profile 'flaky'"));
+    }
+
+    @Test
+    void unknownProfilesListWhatIsAvailable() throws IOException {
+        write("greet", GREET);
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> evaluator.eval("profile 'nope'"));
+        assertTrue(e.getMessage().contains("greet, spark, jitnn, jitnn-gpu"), e.getMessage());
+    }
+
+    @Test
+    void loadsAFileByPath() throws IOException {
+        Path file = dir.resolve("elsewhere/custom.groovy");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "custom = 7");
+        evaluator.eval("profile '" + file.toString().replace('\\', '/') + "'");
+        assertEquals(7, evaluator.eval("custom"));
+        assertTrue(evaluator.getProfiles().loaded().contains("custom"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void profilesListsUserProfilesFirstAndTheyReplaceBuiltIns() throws IOException {
+        write("spark", "// my own spark\n'mine'");
+        write("greet", GREET);
+        evaluator.eval("profile 'greet'");
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) evaluator.eval("profiles()");
+        assertEquals(List.of("greet", "spark", "jitnn", "jitnn-gpu"), rows.stream().map(r -> r.get("profile")).toList());
+        assertEquals("says hello", rows.get(0).get("description"));
+        assertEquals(true, rows.get(0).get("loaded"));
+        assertEquals("my own spark", rows.get(1).get("description"));
+        assertEquals("built-in", rows.get(2).get("from"));
+        assertEquals("mine", evaluator.eval("profile 'spark'"));
+    }
+
+    @Test
+    void startupProfilesLoadBeforeTheFirstCell() throws IOException {
+        write("greet", GREET);
+        GroovyEvaluator started;
+        System.setProperty("groovy.jupyter.profile", "greet");
+        try {
+            started = new GroovyEvaluator();
+        } finally {
+            System.clearProperty("groovy.jupyter.profile");
+        }
+        started.getProfiles().searchPath().clear();
+        started.getProfiles().searchPath().add(dir);
+        assertEquals("HELLO", started.eval("shout greeting"));
+        assertEquals(1, started.eval("loads"));
+    }
+
+    @Test
+    void interruptsStillReachACellAfterANestedProfileLoad() throws Exception {
+        write("greet", GREET);
+        AtomicReference<Throwable> thrown = new AtomicReference<>();
+        Thread runner = new Thread(() -> {
+            try {
+                evaluator.eval("profile 'greet'\ni = 0\nwhile (true) { i++ }");
+            } catch (Throwable t) {
+                thrown.set(t);
+            }
+        });
+        runner.start();
+        Thread.sleep(800);
+        evaluator.interruptEval();
+        runner.join(10_000);
+        assertFalse(runner.isAlive());
+        assertInstanceOf(InterruptedException.class, thrown.get());
+    }
+
+    @Test
+    void builtInProfilesParseAndDescribeThemselves() {
+        for (String name : Profiles.BUILT_IN) {
+            String source = Profiles.readBuiltIn(name);
+            assertFalse(Profiles.description(source).isEmpty(), name);
+            List<String> cells = Profiles.cells(source);
+            assertTrue(cells.size() > 1, name);
+            for (String cell : cells) {
+                assertEquals(GroovyEvaluator.Syntax.COMPLETE, evaluator.checkSyntax(cell), name + ":\n" + cell);
+            }
+        }
+    }
+
+    @Test
+    void sparkProfileChecksJvmFlagsBeforeDownloading() {
+        // the test JVM lacks Spark's --add-opens, so cell 1 must stop before cell 2's @Grab
+        assumeFalse(ModuleLayer.boot().findModule("java.security.jgss").get()
+                .isOpen("sun.security.krb5", getClass().getModule()));
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'spark'"));
+        assertTrue(e.getMessage().contains("--add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED"), e.getMessage());
+        assertFalse(evaluator.getBinding().hasVariable("spark"));
+    }
+}

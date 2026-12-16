@@ -73,8 +73,8 @@ public class DeclarationLifting extends CompilationCustomizer {
 
     @Override
     public void call(SourceUnit source, GeneratorContext context, ClassNode classNode) {
-        if (!classNode.isScript()) {
-            return;
+        if (!classNode.isScript() || classNode.getName().startsWith(Profiles.SCRIPT_PREFIX)) {
+            return; // profile cells keep plain script semantics: def stays local
         }
         // the statement list is shared with the script class's run() body,
         // so changing it in place transforms the generated script

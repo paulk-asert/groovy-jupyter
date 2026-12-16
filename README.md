@@ -128,6 +128,39 @@ displayVegaLite([mark: 'point', data: [values: rows],
   sets the displayed size, e.g. half of what it was rendered at, to stay crisp on HiDPI screens.
 * Also: `displayHtml`, `displayMarkdown`.
 
+### Profiles
+
+A profile sets a session up for one kind of work, as the first cells of a notebook would:
+it grabs the dependencies, checks the JVM has what they need, and binds ready-made variables.
+Load one in a cell of its own, as its imports apply to later cells only:
+
+```groovy
+profile 'spark'       // Spark 4.3 driver in the kernel, bound to `spark`; asRows(df) shows a DataFrame
+profile 'jitnn'       // jitNN on the CPU: Tensor, F, Grad, JitnnRuntime imported
+profile 'jitnn-gpu'   // jitNN on TornadoVM: Metal on macOS, else CUDA (no TornadoVM install needed)
+profiles()            // what's available and what's loaded, as a table
+```
+
+No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu` loads
+`jitnn` itself. JVM flags can't be added to a running kernel, so a profile that needs them
+(Spark's `--add-opens`) stops before downloading anything and lists the flags to add to
+`argv` in the kernelspec's `kernel.json`. Similarly for JDK versions (jitNN needs 22+).
+
+* **Your own:** put `name.groovy` in `~/.groovy-jupyter/profiles` (or a directory on the
+  `GROOVY_JUPYTER_PROFILE_PATH`); it replaces a built-in profile of the same name.
+  `profile '/path/to/file.groovy'` loads a file directly. A profile is Groovy code split into
+  cells by `// %%` lines, each compiled after the one before it ran, so an early cell can
+  check prerequisites, or add a jar that a later cell imports. Unlike in a notebook, a profile's
+  `def` variables stay local: undeclared assignments (`spark = ...`), methods and imports carry into the session.
+  The first `//` comment line is its description in `profiles()`.
+* **Profile kernels:** set `GROOVY_JUPYTER_PROFILE` (comma-separated names) in a kernelspec's
+  `env` to load profiles before the first cell runs. Paired with that kernelspec's JDK and flags,
+  this gives a "Groovy (Spark)" or "Groovy (GPU)" entry in the kernel picker. For example:
+
+  ```json
+  "env": {"GROOVY_JUPYTER_PROFILE": "jitnn-gpu", "GROOVY_JUPYTER_TORNADO_DRIVER": "opencl"}
+  ```
+
 Migrating notebooks from BeakerX? See the
 [BeakerX migration guide](docs/beakerx-migration.md).
 
