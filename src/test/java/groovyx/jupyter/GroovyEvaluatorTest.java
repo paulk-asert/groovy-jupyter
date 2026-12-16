@@ -247,6 +247,12 @@ class GroovyEvaluatorTest {
     }
 
     @Test
+    void withoutAModulePathTheSessionParentHasNoParent() {
+        // ServiceLoader then sees nothing beyond the session (see ModulePathTest for the other case)
+        assertNull(evaluator.getClassLoader().getParent().getParent());
+    }
+
+    @Test
     void shippedGroovyModulesStillWorkOverHiddenDependencies() {
         // groovy-csv is cell-visible and internally links its (hidden) Jackson
         assertEquals(1, evaluator.eval(

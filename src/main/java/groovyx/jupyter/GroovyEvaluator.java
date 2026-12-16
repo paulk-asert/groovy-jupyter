@@ -111,16 +111,45 @@ public class GroovyEvaluator {
         private final ClassLoader kernelLoader;
 
         SessionParentClassLoader(ClassLoader kernelLoader) {
-            super(null);
+            // With explicit modules on the module path, the system loader becomes the
+            // parent, but only so that ServiceLoader (which follows getParent())
+            // finds the providers those modules declare: TornadoVM discovers its
+            // backends that way, with the session loader as TCCL. Class loading
+            // never delegates to it (loadClass below); without a module path the
+            // parent stays null, as before.
+            super(MODULE_PATH_MODULES.isEmpty() ? null : ClassLoader.getSystemClassLoader());
             this.kernelLoader = kernelLoader;
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            synchronized (getClassLoadingLock(name)) {
+                Class<?> c = findLoadedClass(name);
+                if (c == null) {
+                    c = findClass(name); // no parent-first delegation: findClass decides what's shared
+                }
+                if (resolve) {
+                    resolveClass(c);
+                }
+                return c;
+            }
         }
 
         @Override
         protected Class<?> findClass(String name) throws ClassNotFoundException {
             // the whole JDK first (platform loader covers every JDK module —
-            // java.sql, org.ietf.jgss, jdk.incubator, ... — without package lists)
+            // java.sql, org.ietf.jgss, jdk.incubator, ... — without package lists).
+            // The JDK's built-in loaders share one package-to-module map, so the
+            // platform loader also answers for the boot layer's module-path
+            // modules: keep explicit ones (a kernelspec's deliberate launch-time
+            // choice, e.g. TornadoVM's SDK), drop automatic ones (plain jars,
+            // which stay hidden as they would be on the class path)
             try {
-                return ClassLoader.getPlatformClassLoader().loadClass(name);
+                Class<?> c = ClassLoader.getPlatformClassLoader().loadClass(name);
+                Module module = c.getModule();
+                if (JDK_MODULES.find(module.getName()).isPresent() || MODULE_PATH_MODULES.contains(module)) {
+                    return c;
+                }
             } catch (ClassNotFoundException ignored) {
                 // not a JDK class; fall through to the shared kernel packages
             }
@@ -131,6 +160,17 @@ public class GroovyEvaluator {
             }
             throw new ClassNotFoundException(name);
         }
+
+        private static final java.lang.module.ModuleFinder JDK_MODULES = java.lang.module.ModuleFinder.ofSystem();
+
+        /**
+         * The boot layer's explicit (module-info) modules outside the JDK, i.e.
+         * those a kernelspec put on the module path. JDK modules don't count, even
+         * those the system loader defines (jdk.compiler, ...), nor do automatic ones.
+         */
+        private static final java.util.Set<Module> MODULE_PATH_MODULES = ModuleLayer.boot().modules().stream()
+                .filter(m -> !m.getDescriptor().isAutomatic() && JDK_MODULES.find(m.getName()).isEmpty())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
         @Override
         public URL getResource(String name) {

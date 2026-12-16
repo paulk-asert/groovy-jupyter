@@ -96,6 +96,16 @@ public class Notebook extends BaseNotebookStatics {
         return publish(pngBundle(bytes, width, height));
     }
 
+    /** Replace the PNG image shown by an earlier {@code displayPng}, e.g. to animate it. */
+    public static void updatePng(String id, byte[] bytes) {
+        republish(id, pngBundle(bytes));
+    }
+
+    /** As {@link #updatePng(String, byte[])}, shown at {@code width} x {@code height}. */
+    public static void updatePng(String id, byte[] bytes, int width, int height) {
+        republish(id, pngBundle(bytes, width, height));
+    }
+
     public static void updateHtml(String id, String html) {
         updateMime(id, "text/html", html);
     }

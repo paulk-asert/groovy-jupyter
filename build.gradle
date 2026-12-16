@@ -137,8 +137,40 @@ mavenPublishing {
 }
 
 test {
-    useJUnitPlatform()
+    useJUnitPlatform { excludeTags 'modulePath' }
 }
+
+// ModulePathTest: a JVM with a module on its module path, as a kernelspec might
+// launch the kernel (e.g. with TornadoVM's SDK). Two fixture jars: an explicit
+// module providing a service, and a plain jar that becomes an automatic module.
+sourceSets {
+    modularFixture
+    automaticFixture
+}
+def modularFixtureJar = tasks.register('modularFixtureJar', Jar) {
+    archiveFileName = 'fixture-modular.jar'
+    destinationDirectory = layout.buildDirectory.dir('fixtures')
+    from sourceSets.modularFixture.output
+}
+def automaticFixtureJar = tasks.register('automaticFixtureJar', Jar) {
+    archiveFileName = 'fixture-automatic.jar'
+    destinationDirectory = layout.buildDirectory.dir('fixtures')
+    from sourceSets.automaticFixture.output
+}
+def modulePathTest = tasks.register('modulePathTest', Test) {
+    description = 'Runs ModulePathTest with fixture modules on the JVM module path'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'modulePath' }
+    def fixtures = files(modularFixtureJar, automaticFixtureJar)
+    inputs.files(fixtures)
+    jvmArgumentProviders.add({
+        ['--module-path', fixtures.asPath, '--add-modules', 'fixture.modular,fixture.automatic']
+    } as CommandLineArgumentProvider)
+    shouldRunAfter tasks.named('test')
+}
+tasks.named('check') { dependsOn modulePathTest }
 
 javadoc {
     // published javadoc jar (a Central requirement); keep doclint, minus the "no comment" noise
