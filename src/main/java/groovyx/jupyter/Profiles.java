@@ -135,12 +135,13 @@ public final class Profiles {
                 Object result = null;
                 List<String> cells = cells(read(name));
                 for (int i = 0; i < cells.size(); i++) {
-                    result = evaluator.eval(cells.get(i), scriptName(key, i + 1));
+                    result = evaluator.eval(cells.get(i), scriptName(key, i + 1), key);
                 }
                 loaded.add(key);
                 results.add(result);
             } finally {
                 loading.remove(key);
+                evaluator.endProfile(key);
             }
         }
         if (results.isEmpty()) {

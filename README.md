@@ -155,6 +155,11 @@ No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu
   check prerequisites, or add a jar that a later cell imports. Unlike in a notebook, a profile's
   `def` variables stay local: undeclared assignments (`spark = ...`), methods and imports carry into the session.
   The first `//` comment line is its description in `profiles()`.
+* **Imports:** a profile's imports reach later cells, but never take a name the session already
+  has, so whichever profile imports `Row` first keeps it. A note suggests an alias for the other
+  (`import org.duckdb.Row as DuckdbRow`). A cell's own import, by contrast, always replaces an
+  earlier one of the same name, as a later assignment replaces a variable. `imports()` lists
+  what later cells get and where each import came from.
 * **Profile kernels:** set `GROOVY_JUPYTER_PROFILE` (comma-separated names) in a kernelspec's
   `env` to load profiles before the first cell runs. Paired with that kernelspec's JDK and flags,
   this gives a "Groovy (Spark)" or "Groovy (GPU)" entry in the kernel picker. For example:

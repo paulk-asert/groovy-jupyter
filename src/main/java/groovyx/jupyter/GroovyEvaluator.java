@@ -27,7 +27,6 @@ import org.codehaus.groovy.control.CompilationUnit;
 import org.codehaus.groovy.control.CompilerConfiguration;
 import org.codehaus.groovy.control.Phases;
 import org.codehaus.groovy.control.customizers.ASTTransformationCustomizer;
-import org.codehaus.groovy.control.customizers.ImportCustomizer;
 import org.codehaus.groovy.runtime.InvokerHelper;
 import org.codehaus.groovy.runtime.MethodClosure;
 
@@ -37,11 +36,8 @@ import java.lang.reflect.Method;
 import java.net.URL;
 import java.util.Enumeration;
 import java.lang.reflect.Modifier;
-import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The evaluation engine for the Groovy kernel: a session-long {@link GroovyClassLoader}
@@ -56,7 +52,8 @@ import java.util.regex.Pattern;
  *   <li>methods defined in a cell persist: they are registered in the binding as
  *       {@link MethodClosure}s, and Groovy's script method-missing fallback dispatches
  *       later calls to them;</li>
- *   <li>top-level imports are accumulated and re-applied to subsequent cells;</li>
+ *   <li>top-level imports are remembered and re-applied to subsequent cells; a later
+ *       import of the same name replaces an earlier one ({@link SessionImports});</li>
  *   <li>{@code @Grab} resolves into the session classloader, so grabbed dependencies
  *       are session-wide;</li>
  *   <li>every cell is compiled with {@link ThreadInterrupt}, so a kernel interrupt
@@ -70,17 +67,11 @@ import java.util.regex.Pattern;
  */
 public class GroovyEvaluator {
 
-    // Recognizes a top-level import line: import [static] fq.Name[.*] [as Alias]
-    private static final Pattern IMPORT_LINE = Pattern.compile(
-            "^\\s*import\\s+(static\\s+)?([\\w$]+(?:\\.[\\w$]+)*(?:\\.\\*)?)(?:\\s+as\\s+([\\w$]+))?\\s*;?\\s*$",
-            Pattern.MULTILINE);
-
     public enum Syntax {COMPLETE, INCOMPLETE, INVALID}
 
     private final Binding binding = new Binding();
     private final GroovyClassLoader loader;
-    private final ImportCustomizer imports = new ImportCustomizer();
-    private final Set<String> knownImports = new LinkedHashSet<>();
+    private final SessionImports imports = new SessionImports();
     private final AtomicInteger cellCounter = new AtomicInteger();
     private final Object evalLock = new Object();
     private Thread evalThread;
@@ -219,8 +210,6 @@ public class GroovyEvaluator {
 
     public GroovyEvaluator(ClassLoader parent) {
         CompilerConfiguration config = new CompilerConfiguration();
-        // cell-facing display helpers available without imports
-        imports.addStaticStars("groovyx.jupyter.Notebook");
         config.addCompilationCustomizers(
                 imports,
                 new DeclarationLifting(),
@@ -243,6 +232,16 @@ public class GroovyEvaluator {
         return loader;
     }
 
+    /** The imports later cells get, as a table: the name each binds, the import, where it came from. */
+    public java.util.List<java.util.Map<String, Object>> importsTable() {
+        return imports.table();
+    }
+
+    /** A profile finished loading (see {@link SessionImports}). */
+    void endProfile(String profile) {
+        imports.endProfile(profile);
+    }
+
     public Profiles getProfiles() {
         return profiles;
     }
@@ -260,11 +259,11 @@ public class GroovyEvaluator {
      */
     public Object eval(String source) {
         // startup profiles (GROOVY_JUPYTER_PROFILE) run ahead of the first cell, once
-        Object started = evalNamed(null, null);
+        Object started = evalNamed(null, null, null);
         if (started != null) {
             System.out.println(started);
         }
-        return evalNamed(source, "Cell" + cellCounter.incrementAndGet());
+        return evalNamed(source, "Cell" + cellCounter.incrementAndGet(), null);
     }
 
     /**
@@ -272,11 +271,11 @@ public class GroovyEvaluator {
      * a cell may evaluate further source (a profile it loads) on the same thread.
      * A null source loads the pending startup profiles instead.
      */
-    Object eval(String source, String scriptName) {
-        return evalNamed(source, scriptName);
+    Object eval(String source, String scriptName, String profile) {
+        return evalNamed(source, scriptName, profile);
     }
 
-    private Object evalNamed(String source, String scriptName) {
+    private Object evalNamed(String source, String scriptName, String profile) {
         boolean outermost;
         synchronized (evalLock) {
             outermost = evalThread != Thread.currentThread();
@@ -293,6 +292,7 @@ public class GroovyEvaluator {
             if (source == null) {
                 return profiles.loadPending();
             }
+            imports.prepare(source, profile);
             Class<?> parsed = loader.parseClass(source, scriptName + ".groovy");
             Object result = null;
             if (Script.class.isAssignableFrom(parsed)) {
@@ -301,7 +301,7 @@ public class GroovyEvaluator {
                 registerCellMethods(script, parsed);
             }
             // only remember imports from cells that compiled (and, for scripts, ran)
-            rememberImports(source);
+            imports.remember(source, profile);
             return result;
         } finally {
             Thread.currentThread().setContextClassLoader(previousContextLoader);
@@ -369,42 +369,6 @@ public class GroovyEvaluator {
                     : Syntax.INVALID;
         } catch (Exception e) {
             return Syntax.COMPLETE; // abstain on unexpected probe failures
-        }
-    }
-
-    private void rememberImports(String source) {
-        Matcher m = IMPORT_LINE.matcher(source);
-        while (m.find()) {
-            String key = (m.group(1) != null ? "static " : "") + m.group(2)
-                    + (m.group(3) != null ? " as " + m.group(3) : "");
-            if (!knownImports.add(key)) {
-                continue;
-            }
-            boolean isStatic = m.group(1) != null;
-            String target = m.group(2);
-            String alias = m.group(3);
-            if (isStatic) {
-                if (target.endsWith(".*")) {
-                    imports.addStaticStars(target.substring(0, target.length() - 2));
-                } else {
-                    int lastDot = target.lastIndexOf('.');
-                    String className = target.substring(0, lastDot);
-                    String member = target.substring(lastDot + 1);
-                    if (alias != null) {
-                        imports.addStaticImport(alias, className, member);
-                    } else {
-                        imports.addStaticImport(className, member);
-                    }
-                }
-            } else {
-                if (target.endsWith(".*")) {
-                    imports.addStarImports(target.substring(0, target.length() - 2));
-                } else if (alias != null) {
-                    imports.addImport(alias, target);
-                } else {
-                    imports.addImports(target);
-                }
-            }
         }
     }
 }

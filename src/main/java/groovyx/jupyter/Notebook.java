@@ -80,6 +80,18 @@ public class Notebook extends BaseNotebookStatics {
         return sessionProfiles().available();
     }
 
+    /**
+     * The imports later cells get, as a table. A cell's import replaces an earlier
+     * one of the same name; a profile's import never replaces one the session has.
+     */
+    public static java.util.List<Map<String, Object>> imports() {
+        GroovyEvaluator evaluator = GroovyEvaluator.current();
+        if (evaluator == null) {
+            throw new IllegalStateException("imports() lists a session's imports from within a cell");
+        }
+        return evaluator.importsTable();
+    }
+
     private static Profiles sessionProfiles() {
         GroovyEvaluator evaluator = GroovyEvaluator.current();
         if (evaluator == null) {
