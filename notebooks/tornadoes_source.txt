@@ -1,0 +1,4 @@
+source: https://github.com/jtablesaw/tablesaw/blob/master/data/tornadoes_1950-2014.csv (gzipped here)
+
+Originally from NOAA's Storm Prediction Center:
+https://www.spc.noaa.gov/wcm/
