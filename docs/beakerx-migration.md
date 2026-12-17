@@ -26,6 +26,32 @@ name is already `groovy`, so the notebook files themselves need no metadata
 changes, and BeakerX's binding-style session variables (`records = ...`)
 behave identically here.
 
+## Running a notebook without porting it
+
+Add one cell at the top:
+
+```groovy
+profile 'beakerx'
+```
+
+or set `GROOVY_JUPYTER_PROFILE=beakerx` in a kernelspec's `env`, which needs no change to the
+notebook at all. Later cells can then use:
+
+| BeakerX | With the profile |
+|---|---|
+| `%%classpath add mvn`, `%classpath add mvn`, `%classpath add jar`, `%classpath config resolver` | Work as before |
+| `%import`, `%import static` | Work as before |
+| `OutputCell.HIDDEN` | Works as before |
+| `Plot` and `TimePlot` with `Line`, `Points`, `Bars`, `Stems`, `Text`, `ConstantLine` | Drawn with Vega-Lite, so they need no front-end extension but can't be zoomed or panned. An option that isn't supported is ignored, with a note |
+| `TablesawDisplayer.register()` | Not supported: that cell fails, but later ones run, showing tables as text |
+| `Histogram`, `CategoryPlot`, `HeatMap`, `TreeMap`, `CombinedPlot`, `TableDisplay`, `EasyForm`, other magics | Not supported |
+
+The profile has small stand-ins for these, not BeakerX's jars, so it adds nothing else to the
+classpath. It can't help with what a notebook's own libraries need, such as an old version that
+fails on a recent JDK or a download link that has gone.
+
+To leave BeakerX behind instead, port the notebook with the substitutions below.
+
 ## The five substitutions
 
 | BeakerX construct | Under groovy-jupyter |

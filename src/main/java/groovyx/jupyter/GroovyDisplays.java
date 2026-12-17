@@ -68,6 +68,14 @@ public final class GroovyDisplays {
         }
     }
 
+    /**
+     * For an object that draws itself as a Vega-Lite chart ({@code DisplayDataRenderable.render}):
+     * renders {@code spec}, as {@link Notebook#displayVegaLite} takes it.
+     */
+    public static void renderVegaLite(Object spec, RenderContext context) {
+        context.getOutputContainer().assign(Notebook.vegaLiteBundle(spec));
+    }
+
     private static void renderRows(List<?> rows, RenderContext context) {
         String html = tableFor(rows);
         if (html != null) {

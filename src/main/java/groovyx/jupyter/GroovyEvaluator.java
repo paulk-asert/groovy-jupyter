@@ -35,9 +35,11 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.util.Enumeration;
+import java.util.List;
 import java.lang.reflect.Modifier;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 /**
  * The evaluation engine for the Groovy kernel: a session-long {@link GroovyClassLoader}
@@ -76,6 +78,7 @@ public class GroovyEvaluator {
     private final Object evalLock = new Object();
     private Thread evalThread;
     private final Profiles profiles = new Profiles(this);
+    private Function<String, List<String>> cellRewriter; // set by rewriteCells
 
     /** The evaluator running the current thread's cell, for cell-facing helpers such as {@code profile}. */
     private static final ThreadLocal<GroovyEvaluator> CURRENT = new ThreadLocal<>();
@@ -263,7 +266,33 @@ public class GroovyEvaluator {
         if (started != null) {
             System.out.println(started);
         }
-        return evalNamed(source, "Cell" + cellCounter.incrementAndGet(), null);
+        String name = "Cell" + cellCounter.incrementAndGet();
+        List<String> parts = cellParts(source);
+        Object result = null;
+        for (int i = 0; i < parts.size(); i++) {
+            // the last part is the cell proper, as far as stack traces are concerned
+            result = evalNamed(parts.get(i), i == parts.size() - 1 ? name : name + "_" + (i + 1), null);
+        }
+        return result;
+    }
+
+    /**
+     * Lets a compatibility profile accept cells that aren't Groovy, such as BeakerX's
+     * {@code %%classpath}: {@code rewriter} gets the source of each later notebook cell
+     * (not of profiles) and returns the Groovy to run instead, as one or more parts, each
+     * compiled after the previous one ran. It must have no side effects, as it's also asked
+     * about cells still being typed; it may throw to reject a cell. Internal: there's no
+     * rewriter unless a profile sets one, and cells are then compiled just as written.
+     */
+    public void rewriteCells(Function<String, List<String>> rewriter) {
+        if (cellRewriter != null) {
+            throw new IllegalStateException("another profile already rewrites this session's cells");
+        }
+        cellRewriter = rewriter;
+    }
+
+    private List<String> cellParts(String source) {
+        return cellRewriter == null ? List.of(source) : cellRewriter.apply(source);
     }
 
     /**
@@ -353,6 +382,22 @@ public class GroovyEvaluator {
      * triggers dependency resolution.
      */
     public Syntax checkSyntax(String code) {
+        List<String> parts;
+        try {
+            parts = cellParts(code);
+        } catch (RuntimeException e) {
+            return Syntax.COMPLETE; // rejected by the rewriter: running the cell says why
+        }
+        for (String part : parts) {
+            Syntax syntax = checkPart(part);
+            if (syntax != Syntax.COMPLETE) {
+                return syntax;
+            }
+        }
+        return Syntax.COMPLETE;
+    }
+
+    private Syntax checkPart(String code) {
         CompilerConfiguration probeConfig = new CompilerConfiguration();
         probeConfig.setDisabledGlobalASTTransformations(Set.of("groovy.grape.GrabAnnotationTransformation"));
         try (GroovyClassLoader probeLoader = new GroovyClassLoader(loader, probeConfig)) {

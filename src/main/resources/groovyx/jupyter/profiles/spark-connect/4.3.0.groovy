@@ -76,6 +76,19 @@ List<Map<String, Object>> asRows(Dataset<Row> df, int limit = 20) {
     }
 }
 
+/** Runs a query and shows its first rows as a table, as asRows does; statements with no result show nothing. */
+List<Map<String, Object>> sql(String query, int limit = 100) {
+    def df = spark.sql(query)
+    if (!df.columns()) {
+        return null
+    }
+    def rows = asRows(df, limit + 1)
+    if (rows.size() > limit) {
+        println "first $limit rows; sql(query, n) fetches n"
+    }
+    rows.take(limit)
+}
+
 @groovy.transform.Field boolean groovyShipped
 
 /**
@@ -112,4 +125,4 @@ List<String> ship(Class... classes) {
     shipped
 }
 
-"Spark ${spark.version()} via Spark Connect at ${sparkRemote.replaceFirst(';.*', '')} as spark; asRows(df) shows a DataFrame, ship(SomeClass) uploads cell classes"
+"Spark ${spark.version()} via Spark Connect at ${sparkRemote.replaceFirst(';.*', '')} as spark; sql 'select ...' and asRows(df) show tables, ship(SomeClass) uploads cell classes"

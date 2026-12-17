@@ -153,13 +153,14 @@ it grabs the dependencies, checks the JVM has what they need, and binds ready-ma
 Load one in a cell of its own, as its imports apply to later cells only:
 
 ```groovy
-profile 'spark'       // Spark 4.3 driver in the kernel, bound to `spark`; asRows(df) shows a DataFrame
-profile 'spark-connect' // Spark Connect client to a server (SPARK_REMOTE), bound to `spark`; ship(Cls) uploads UDFs
+profile 'spark'       // Spark 4.3 driver in the kernel, bound to `spark`; sql 'select ...' shows a table
+profile 'spark-connect' // Spark Connect client to a server (SPARK_REMOTE), bound to `spark`; also has sql, and ship(Cls) to upload UDFs
 profile 'jitnn'       // jitNN on the CPU: Tensor, F, Grad, JitnnRuntime imported
 profile 'jitnn-gpu'   // jitNN on TornadoVM: Metal on macOS, else CUDA (no TornadoVM install needed)
 profile 'matrix'      // Matrix tables, stats and charts, at the versions its BOM pins together
 profile 'smile'       // Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded)
 profile 'dl4j'        // DeepLearning4j, with ND4J's native libraries for this machine only
+profile 'beakerx'     // runs BeakerX notebooks: %%classpath, %import, OutputCell, Plot and TimePlot
 profiles()            // what's available and what's loaded, as a table
 ```
 
@@ -211,8 +212,8 @@ No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu
   "env": {"GROOVY_JUPYTER_PROFILE": "jitnn-gpu", "GROOVY_JUPYTER_TORNADO_DRIVER": "opencl"}
   ```
 
-Migrating notebooks from BeakerX? See the
-[BeakerX migration guide](docs/beakerx-migration.md).
+Have notebooks from BeakerX? `profile 'beakerx'` runs many of them nearly as they are; the
+[BeakerX migration guide](docs/beakerx-migration.md) covers that and porting them.
 
 Hosts that launch kernels with `--transport=ipc` (Unix domain sockets — hosted
 Google Colab does) are supported: the kernel jar embeds a JeroMQ built from
@@ -226,8 +227,8 @@ in Colab, run its install cell, reload the tab.
 
 Current limitations: interrupts are cooperative — loops inside third-party
 jars can't be stopped (restart the kernel); completion doesn't yet chain through
-expressions; no `%magics` beyond the design intent that `@Grab` covers
-dependency needs.
+expressions; no `%magics`, as `@Grab` covers
+dependency needs (`profile 'beakerx'` accepts BeakerX's `%%classpath` and `%import`).
 
 Design sketch
 -------------
