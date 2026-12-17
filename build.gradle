@@ -80,6 +80,25 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// Built-in profiles live at groovyx/jupyter/profiles/<name>/<version>.groovy. A jar's
+// resources can't be listed at run time, so the build writes an index of them (Profiles.builtIns)
+def profileSources = layout.projectDirectory.dir('src/main/resources/groovyx/jupyter/profiles')
+def profilesIndex = tasks.register('profilesIndex') {
+    description = 'Indexes the built-in profiles and their versions'
+    def tree = fileTree(profileSources) { include '*/*.groovy' }
+    def out = layout.buildDirectory.dir('generated/profiles-index')
+    inputs.files(tree).withPropertyName('profiles')
+    outputs.dir(out)
+    doLast {
+        def root = profileSources.asFile.toPath()
+        def lines = tree.files.collect { root.relativize(it.toPath()).toString().replace(File.separator, '/') - ~/\.groovy$/ }.sort()
+        def index = out.get().file('groovyx/jupyter/profiles/index.txt').asFile
+        index.parentFile.mkdirs()
+        index.text = lines.join('\n') + '\n'
+    }
+}
+sourceSets.main.resources.srcDir(profilesIndex)
+
 // compile for the JDK 17 baseline on whatever JDK runs the build
 // (portable across environments like Binder where no JDK 17 toolchain exists)
 tasks.withType(JavaCompile).configureEach {

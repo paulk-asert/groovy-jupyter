@@ -128,7 +128,7 @@ class ProfilesTest {
         write("greet", GREET);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> evaluator.eval("profile 'nope'"));
-        assertTrue(e.getMessage().contains("greet, spark, spark-connect, jitnn, jitnn-gpu, matrix, smile"), e.getMessage());
+        assertTrue(e.getMessage().contains("greet, jitnn, jitnn-gpu, matrix, smile, spark, spark-connect"), e.getMessage());
     }
 
     @Test
@@ -148,11 +148,15 @@ class ProfilesTest {
         write("greet", GREET);
         evaluator.eval("profile 'greet'");
         List<Map<String, Object>> rows = (List<Map<String, Object>>) evaluator.eval("profiles()");
-        assertEquals(List.of("greet", "spark", "spark-connect", "jitnn", "jitnn-gpu", "matrix", "smile"), rows.stream().map(r -> r.get("profile")).toList());
+        assertEquals(List.of("greet", "spark", "jitnn", "jitnn-gpu", "matrix", "smile", "spark-connect"),
+                rows.stream().map(r -> r.get("profile")).toList());
         assertEquals("says hello", rows.get(0).get("description"));
-        assertEquals(true, rows.get(0).get("loaded"));
+        assertEquals("unversioned", rows.get(0).get("loaded"));
         assertEquals("my own spark", rows.get(1).get("description"));
+        assertEquals("", rows.get(1).get("loaded"));
         assertEquals("built-in", rows.get(2).get("from"));
+        // an unversioned request gets the user's file; a versioned one still finds the built-in
+        assertEquals("built-in", evaluator.getProfiles().resolve("spark:4.3").from());
         assertEquals("mine", evaluator.eval("profile 'spark'"));
     }
 
@@ -193,15 +197,96 @@ class ProfilesTest {
 
     @Test
     void builtInProfilesParseAndDescribeThemselves() {
-        for (String name : Profiles.BUILT_IN) {
-            String source = Profiles.readBuiltIn(name);
+        assertFalse(Profiles.builtIns().isEmpty());
+        Profiles.builtIns().forEach((name, versions) -> versions.forEach(version -> {
+            String source = Profiles.readBuiltIn(name, version);
             assertFalse(Profiles.description(source).isEmpty(), name);
             List<String> cells = Profiles.cells(source);
             assertTrue(cells.size() > 1, name);
             for (String cell : cells) {
                 assertEquals(GroovyEvaluator.Syntax.COMPLETE, evaluator.checkSyntax(cell), name + ":\n" + cell);
             }
+        }));
+    }
+
+    // ---- versions: lib has 4.2.0, 4.10.0, a 4.10.1 release candidate and a 5.0.0 preview
+
+    private void writeLib() throws IOException {
+        for (String version : List.of("4.2.0", "4.10.0", "4.10.1-rc1", "5.0.0-preview1")) {
+            Files.createDirectories(dir.resolve("lib"));
+            Files.writeString(dir.resolve("lib/" + version + ".groovy"),
+                    "// lib " + version + "\nlibVersion = '" + version + "'\n'lib " + version + "'");
         }
+    }
+
+    private String resolved(String request) {
+        return evaluator.getProfiles().resolve(request).version();
+    }
+
+    @Test
+    void theNewestReleaseIsPickedNumericallyNotAlphabetically() throws IOException {
+        writeLib();
+        assertEquals("4.10.0", resolved("lib"));
+    }
+
+    @Test
+    void aVersionPrefixMatchesWholeSegments() throws IOException {
+        writeLib();
+        assertEquals("4.10.0", resolved("lib:4"));
+        assertEquals("4.2.0", resolved("lib:4.2"));
+        assertEquals("4.10.0", resolved("lib:4.10"));
+        assertEquals("4.2.0", resolved("lib:4.2.0"));
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> resolved("lib:4.1"));
+        assertTrue(e.getMessage().contains("no lib profile matches 4.1; versions: 4.2.0, 4.10.0, 4.10.1-rc1, 5.0.0-preview1"),
+                e.getMessage());
+    }
+
+    @Test
+    void preReleasesOnlyWhenAskedForOrNothingElseMatches() throws IOException {
+        writeLib();
+        assertEquals("4.10.1-rc1", resolved("lib:4.10.1"));
+        assertEquals("4.10.1-rc1", resolved("lib:4.10.1-rc1"));
+        assertEquals("5.0.0-preview1", resolved("lib:5"));
+    }
+
+    @Test
+    void loadingAVersionThenAskingAgain() throws IOException {
+        writeLib();
+        assertEquals("lib 4.2.0", evaluator.eval("profile 'lib:4.2'"));
+        assertEquals("already loaded: lib", evaluator.eval("profile 'lib'"));
+        assertEquals("already loaded: lib:4.2.0", evaluator.eval("profile 'lib:4.2.0'"));
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'lib:4.10'"));
+        assertTrue(e.getMessage().contains("lib:4.2.0 is already loaded"), e.getMessage());
+        assertEquals("4.2.0", evaluator.eval("libVersion"));
+    }
+
+    @Test
+    void versionsAsNamedArguments() throws IOException {
+        writeLib();
+        write("greet", GREET);
+        assertEquals(List.of("loaded hello", "lib 4.2.0"),
+                ((List<?>) evaluator.eval("profile 'greet', lib: 4.2")).stream().map(String::valueOf).toList());
+    }
+
+    @Test
+    void anUnversionedFileIsPreferredUnlessAVersionIsAsked() throws IOException {
+        writeLib();
+        write("lib", "'my lib'");
+        assertEquals(null, resolved("lib"));
+        assertEquals("4.2.0", resolved("lib:4.2"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void profilesShowsVersions() throws IOException {
+        writeLib();
+        evaluator.eval("profile 'lib:4.2'");
+        Map<String, Object> lib = ((List<Map<String, Object>>) evaluator.eval("profiles()")).get(0);
+        assertEquals("lib", lib.get("profile"));
+        assertEquals("4.10.0", lib.get("version"));
+        assertEquals("4.2.0, 4.10.0, 4.10.1-rc1, 5.0.0-preview1", lib.get("versions"));
+        assertEquals("lib 4.10.0", lib.get("description"));
+        assertEquals("4.2.0", lib.get("loaded"));
     }
 
     @Test

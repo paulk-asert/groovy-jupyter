@@ -147,12 +147,30 @@ profiles()            // what's available and what's loaded, as a table
 ```
 
 No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu` loads
-`jitnn` itself. JVM flags can't be added to a running kernel, so a profile that needs them
+`jitnn` itself.
+
+* **Versions:** a profile is versioned after its main component (Spark's version for `spark`,
+  Matrix's BOM for `matrix`), and the kernel keeps every version it has released. Pin one to keep
+  a notebook running as it did, whatever later kernels bring:
+
+  ```groovy
+  profile 'spark'           // the newest this kernel has
+  profile 'spark:4.3'       // the newest 4.3.x (4.3 matches 4.3.0 and 4.3.2, not 4.30.0)
+  profile 'spark:4.3.0'     // exactly 4.3.0
+  profile spark: '4.3', matrix: '2.6'
+  ```
+
+  Versions compare numerically (4.10.0 comes after 4.2.0), and pre-releases (`4.4.0-rc1`) load
+  only when asked for or when nothing else matches. "Newest" means newest in the installed
+  kernel, so an unpinned notebook changes only when the kernel is upgraded. A session can't
+  unload a profile, so asking for a different version of a loaded one is an error: restart
+  the kernel. `profiles()` lists the versions of each and which is loaded. JVM flags can't be added to a running kernel, so a profile that needs them
 (Spark's `--add-opens`) stops before downloading anything and lists the flags to add to
 `argv` in the kernelspec's `kernel.json`. Similarly for JDK versions (jitNN needs 22+).
 
 * **Your own:** put `name.groovy` in `~/.groovy-jupyter/profiles` (or a directory on the
-  `GROOVY_JUPYTER_PROFILE_PATH`); it replaces a built-in profile of the same name.
+  `GROOVY_JUPYTER_PROFILE_PATH`); it replaces a built-in profile of the same name, except where
+  a version is asked for. For versions of your own, use `name/<version>.groovy` files.
   `profile '/path/to/file.groovy'` loads a file directly. A profile is Groovy code split into
   cells by `// %%` lines, each compiled after the one before it ran, so an early cell can
   check prerequisites, or add a jar that a later cell imports. Unlike in a notebook, a profile's
@@ -168,7 +186,7 @@ No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu
   (`import org.duckdb.Row as DuckdbRow`). A cell's own import, by contrast, always replaces an
   earlier one of the same name, as a later assignment replaces a variable. `imports()` lists
   what later cells get and where each import came from.
-* **Profile kernels:** set `GROOVY_JUPYTER_PROFILE` (comma-separated names) in a kernelspec's
+* **Profile kernels:** set `GROOVY_JUPYTER_PROFILE` (comma-separated, e.g. `spark:4.3,matrix`) in a kernelspec's
   `env` to load profiles before the first cell runs. Paired with that kernelspec's JDK and flags,
   this gives a "Groovy (Spark)" or "Groovy (GPU)" entry in the kernel picker. For example:
 

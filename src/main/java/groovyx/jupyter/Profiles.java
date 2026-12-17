@@ -18,19 +18,25 @@
  */
 package groovyx.jupyter;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -49,31 +55,55 @@ import java.util.stream.Stream;
  * only undeclared assignments ({@code spark = ...}), methods and imports carry
  * into the session.
  * <p>
- * {@code profile 'name'} looks for {@code name.groovy} on the profile path
+ * <b>Versions.</b> A profile is versioned after its main component (Spark's
+ * version for {@code spark}), and every released version stays available:
+ * {@code profile 'spark'} loads the newest, {@code 'spark:4'} the newest 4.x,
+ * {@code 'spark:4.3'} the newest 4.3.x, {@code 'spark:4.3.0'} exactly that
+ * (see {@link ProfileVersion} for ordering and matching; pre-releases are only
+ * picked when asked for, or when nothing else matches). "Newest" means newest in
+ * this kernel: a notebook's profiles change only when the kernel is upgraded.
+ * A released version never changes, helpers included.
+ * <p>
+ * <b>Where profiles come from.</b> Each directory on the profile path
  * ({@code groovy.jupyter.profilePath} system property or
- * {@code GROOVY_JUPYTER_PROFILE_PATH}, path-separator separated), then in
- * {@code ~/.groovy-jupyter/profiles}, then among the profiles built into the
- * kernel; the first found wins, so a user's {@code spark.groovy} replaces the
- * built-in one. A name ending in {@code .groovy} is read as a file path.
- * Loading is idempotent, and profiles may load other profiles.
+ * {@code GROOVY_JUPYTER_PROFILE_PATH}, path-separator separated), then
+ * {@code ~/.groovy-jupyter/profiles}, then the kernel's built-in profiles. A
+ * directory can hold {@code name/<version>.groovy} files, or an unversioned
+ * {@code name.groovy}, which an unversioned request prefers. The first place
+ * with a match wins, so a user's {@code spark.groovy} replaces the built-in
+ * {@code spark}, while {@code 'spark:4.3'} still finds the built-in 4.3.x. A
+ * name ending in {@code .groovy} is read as a file path.
+ * <p>
+ * Loading is idempotent: asking again for a loaded profile does nothing when the
+ * loaded version matches; asking for a different version is an error, as a
+ * session can't unload one. Profiles may load other profiles (pinned, so a
+ * profile version always loads the same ones).
  * <p>
  * Profiles named by the {@code groovy.jupyter.profile} system property or
- * {@code GROOVY_JUPYTER_PROFILE} (comma separated) load before the first cell
- * runs, which lets a kernelspec pair its JVM flags with a profile.
+ * {@code GROOVY_JUPYTER_PROFILE} (comma separated, e.g. {@code spark:4.3,matrix})
+ * load before the first cell runs, which lets a kernelspec pair its JVM flags
+ * with a profile.
  */
 public final class Profiles {
 
     /** Script class names of profile cells start with this (see {@link DeclarationLifting}). */
     static final String SCRIPT_PREFIX = "profile_";
 
-    /** Built-in profiles, shipped as resources under {@code groovyx/jupyter/profiles/}. */
-    static final List<String> BUILT_IN = List.of("spark", "spark-connect", "jitnn", "jitnn-gpu", "matrix", "smile");
+    private static final String BUILT_IN_DIR = "profiles/";
 
     private static final Pattern CELL_SEPARATOR = Pattern.compile("(?m)^//\\s*%%.*$");
 
+    /** One loadable profile: name, version (null: unversioned), where it's from, its source. */
+    record Candidate(String name, String version, String from, Supplier<String> source) {
+
+        String label() {
+            return version == null ? name : name + ":" + version;
+        }
+    }
+
     private final GroovyEvaluator evaluator;
     private final List<Path> searchPath = new ArrayList<>();
-    private final Set<String> loaded = new LinkedHashSet<>();
+    private final Map<String, Candidate> loaded = new LinkedHashMap<>();
     private final Set<String> loading = new LinkedHashSet<>();
     private final List<String> pending = new ArrayList<>();
 
@@ -110,44 +140,63 @@ public final class Profiles {
 
     /** Names of the profiles loaded so far, in load order. */
     public Set<String> loaded() {
-        return java.util.Collections.unmodifiableSet(loaded);
+        return Collections.unmodifiableSet(loaded.keySet());
     }
 
     /**
-     * Loads the named profiles, in order, skipping any already loaded.
-     * Returns what each newly loaded profile's last cell evaluated to
-     * (one value, or a list for several), or a note if there was nothing new.
+     * Loads profiles, in order: names ({@code spark}), names with a version
+     * ({@code spark:4.3}) or {@code .groovy} file paths. Skips any already loaded.
+     * Returns what each newly loaded profile's last cell evaluated to (one value,
+     * or a list for several), or a note if there was nothing new.
      */
-    public Object load(String... names) {
-        if (names.length == 0) {
+    public Object load(String... requests) {
+        if (requests.length == 0) {
             throw new IllegalArgumentException("profile name expected; profiles() lists them");
         }
         List<Object> results = new ArrayList<>();
-        for (String name : names) {
-            String key = key(name);
-            if (loaded.contains(key)) {
-                continue;
+        for (String request : requests) {
+            String name = nameOf(request);
+            Candidate current = loaded.get(name);
+            if (current != null) {
+                String wanted = versionOf(request);
+                if (wanted == null || (current.version() != null && ProfileVersion.matches(current.version(), wanted))) {
+                    continue;
+                }
+                throw new IllegalStateException(current.label() + " is already loaded, and a session can't unload it: "
+                        + "restart the kernel to load " + request);
             }
-            if (!loading.add(key)) {
+            if (!loading.add(name)) {
                 throw new IllegalStateException("profile '" + name + "' loads itself (via " + loading + ")");
             }
             try {
+                Candidate candidate = resolve(request);
                 Object result = null;
-                List<String> cells = cells(read(name));
+                List<String> cells = cells(candidate.source().get());
                 for (int i = 0; i < cells.size(); i++) {
-                    result = evaluator.eval(cells.get(i), scriptName(key, i + 1), key);
+                    result = evaluator.eval(cells.get(i), scriptName(name, i + 1), name);
                 }
-                loaded.add(key);
+                loaded.put(name, candidate);
                 results.add(result);
             } finally {
-                loading.remove(key);
-                evaluator.endProfile(key);
+                loading.remove(name);
+                evaluator.endProfile(name);
             }
         }
         if (results.isEmpty()) {
-            return "already loaded: " + String.join(", ", names);
+            return "already loaded: " + String.join(", ", requests);
         }
         return results.size() == 1 ? results.get(0) : results;
+    }
+
+    /**
+     * Loads {@code names}, then each {@code name: version} pair (a null or blank
+     * version means the newest), as in {@code profile spark: '4.3', matrix: '2.6'}.
+     */
+    public Object load(Map<String, ?> versions, String... names) {
+        List<String> requests = new ArrayList<>(List.of(names));
+        versions.forEach((name, version) -> requests.add(version == null || version.toString().isBlank()
+                ? name : name + ":" + version.toString().trim()));
+        return load(requests.toArray(new String[0]));
     }
 
     /** Loads the startup profiles, once; called before the first cell runs. */
@@ -160,37 +209,138 @@ public final class Profiles {
         return load(names);
     }
 
-    /** The profiles that {@code profile} can find: name, description, where it's from, whether it's loaded. */
-    public List<Map<String, Object>> available() {
-        Map<String, Map<String, Object>> found = new LinkedHashMap<>();
+    /** Finds the profile a request names (package-private for tests). */
+    Candidate resolve(String request) {
+        if (request.endsWith(".groovy")) {
+            Path file = Path.of(request);
+            if (!Files.isRegularFile(file)) {
+                throw new IllegalArgumentException("no profile file " + file.toAbsolutePath());
+            }
+            return new Candidate(nameOf(request), null, file.toString(), () -> readFile(file));
+        }
+        String name = nameOf(request);
+        String wanted = versionOf(request);
+        List<List<Candidate>> sources = sources(name);
+        for (List<Candidate> source : sources) {
+            Candidate pick = pick(source, wanted);
+            if (pick != null) {
+                return pick;
+            }
+        }
+        Set<String> versions = versions(sources);
+        if (!versions.isEmpty()) {
+            throw new IllegalArgumentException("no " + name + " profile matches " + wanted
+                    + "; versions: " + String.join(", ", versions));
+        }
+        Path own = searchPath.get(searchPath.size() - 1);
+        throw new IllegalArgumentException("no profile '" + name + "'; available: " + String.join(", ", names())
+                + " (add your own as " + own.resolve(name + ".groovy") + " or "
+                + own.resolve(name).resolve("<version>.groovy") + ")");
+    }
+
+    /** The newest candidate matching {@code wanted}; an unversioned request prefers an unversioned file. */
+    private static Candidate pick(List<Candidate> source, String wanted) {
+        if (wanted == null) {
+            for (Candidate candidate : source) {
+                if (candidate.version() == null) {
+                    return candidate;
+                }
+            }
+        }
+        List<Candidate> matching = new ArrayList<>();
+        for (Candidate candidate : source) {
+            if (candidate.version() != null && (wanted == null || ProfileVersion.matches(candidate.version(), wanted))) {
+                matching.add(candidate);
+            }
+        }
+        // pre-releases only when asked for, or when nothing else matches
+        boolean wantRelease = wanted == null || ProfileVersion.isRelease(wanted);
+        List<Candidate> releases = matching.stream().filter(c -> ProfileVersion.isRelease(c.version())).toList();
+        List<Candidate> pool = wantRelease && !releases.isEmpty() ? releases : matching;
+        return pool.stream().max((a, b) -> ProfileVersion.compare(a.version(), b.version())).orElse(null);
+    }
+
+    /** Each place, in search order, with its candidates for {@code name}. */
+    private List<List<Candidate>> sources(String name) {
+        List<List<Candidate>> sources = new ArrayList<>();
+        for (Path dir : searchPath) {
+            List<Candidate> found = new ArrayList<>();
+            Path plain = dir.resolve(name + ".groovy");
+            if (Files.isRegularFile(plain)) {
+                found.add(new Candidate(name, null, plain.toString(), () -> readFile(plain)));
+            }
+            for (Path file : groovyFiles(dir.resolve(name))) {
+                found.add(new Candidate(name, baseName(file), file.toString(), () -> readFile(file)));
+            }
+            if (!found.isEmpty()) {
+                sources.add(found);
+            }
+        }
+        List<Candidate> builtIn = new ArrayList<>();
+        for (String version : builtIns().getOrDefault(name, List.of())) {
+            builtIn.add(new Candidate(name, version, "built-in", () -> readBuiltIn(name, version)));
+        }
+        if (!builtIn.isEmpty()) {
+            sources.add(builtIn);
+        }
+        return sources;
+    }
+
+    private static Set<String> versions(List<List<Candidate>> sources) {
+        Set<String> versions = new TreeSet<>(ProfileVersion.ORDER);
+        for (List<Candidate> source : sources) {
+            for (Candidate candidate : source) {
+                if (candidate.version() != null) {
+                    versions.add(candidate.version());
+                }
+            }
+        }
+        return versions;
+    }
+
+    /** Every profile name: those on the profile path first, then the built-in ones. */
+    private List<String> names() {
+        Set<String> names = new LinkedHashSet<>();
         for (Path dir : searchPath) {
             if (!Files.isDirectory(dir)) {
                 continue;
             }
-            try (Stream<Path> files = Files.list(dir)) {
-                files.filter(f -> f.getFileName().toString().endsWith(".groovy"))
-                        .sorted()
-                        .forEach(f -> {
-                            String name = f.getFileName().toString().replaceFirst("\\.groovy$", "");
-                            found.computeIfAbsent(name, n -> entry(n, readFile(f), f.toString()));
-                        });
+            try (Stream<Path> entries = Files.list(dir)) {
+                entries.sorted().forEach(entry -> {
+                    if (Files.isRegularFile(entry) && entry.toString().endsWith(".groovy")) {
+                        names.add(baseName(entry));
+                    } else if (Files.isDirectory(entry) && !groovyFiles(entry).isEmpty()) {
+                        names.add(entry.getFileName().toString());
+                    }
+                });
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
         }
-        for (String name : BUILT_IN) {
-            found.computeIfAbsent(name, n -> entry(n, readBuiltIn(n), "built-in"));
-        }
-        return new ArrayList<>(found.values());
+        names.addAll(builtIns().keySet());
+        return new ArrayList<>(names);
     }
 
-    private Map<String, Object> entry(String name, String source, String from) {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("profile", name);
-        row.put("description", description(source));
-        row.put("from", from);
-        row.put("loaded", loaded.contains(name));
-        return row;
+    /**
+     * The profiles that {@code profile} can find, as table rows: name, the version an
+     * unversioned request loads, every version available, description, where it's
+     * from, and the version loaded (empty if none).
+     */
+    public List<Map<String, Object>> available() {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (String name : names()) {
+            Candidate newest = resolve(name);
+            Candidate current = loaded.get(name);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("profile", name);
+            row.put("version", newest.version() == null ? "unversioned" : newest.version());
+            row.put("versions", String.join(", ", versions(sources(name))));
+            row.put("description", description(newest.source().get()));
+            row.put("from", newest.from());
+            row.put("loaded", current == null ? "" : current.version() == null ? "unversioned" : current.version());
+            rows.add(row);
+        }
+        return rows;
     }
 
     /** The first comment line, as a one-line description. */
@@ -214,40 +364,39 @@ public final class Profiles {
         return cells;
     }
 
-    private String read(String name) {
-        if (name.endsWith(".groovy")) {
-            Path file = Path.of(name);
-            if (!Files.isRegularFile(file)) {
-                throw new IllegalArgumentException("no profile file " + file.toAbsolutePath());
-            }
-            return readFile(file);
+    /** A request's profile name: {@code spark} for {@code spark:4.3}, or a file's base name. */
+    static String nameOf(String request) {
+        if (request.endsWith(".groovy")) {
+            return baseName(Path.of(request));
         }
-        for (Path dir : searchPath) {
-            Path file = dir.resolve(name + ".groovy");
-            if (Files.isRegularFile(file)) {
-                return readFile(file);
-            }
-        }
-        if (BUILT_IN.contains(name)) {
-            return readBuiltIn(name);
-        }
-        List<String> names = new ArrayList<>();
-        for (Map<String, Object> row : available()) {
-            names.add(String.valueOf(row.get("profile")));
-        }
-        throw new IllegalArgumentException("no profile '" + name + "'; available: " + String.join(", ", names)
-                + " (add your own as " + searchPath.get(searchPath.size() - 1).resolve(name + ".groovy") + ")");
+        int colon = request.indexOf(':');
+        return (colon < 0 ? request : request.substring(0, colon)).trim();
     }
 
-    /** Files load by path; their key is the file's base name, like a named profile's. */
-    private static String key(String name) {
-        return name.endsWith(".groovy")
-                ? Path.of(name).getFileName().toString().replaceFirst("\\.groovy$", "")
-                : name;
+    /** A request's version, or null for the newest. */
+    static String versionOf(String request) {
+        int colon = request.endsWith(".groovy") ? -1 : request.indexOf(':');
+        String version = colon < 0 ? "" : request.substring(colon + 1).trim();
+        return version.isEmpty() ? null : version;
     }
 
-    private static String scriptName(String key, int cell) {
-        return SCRIPT_PREFIX + key.replaceAll("[^A-Za-z0-9_]", "_") + "_" + cell;
+    private static String baseName(Path file) {
+        return file.getFileName().toString().replaceFirst("\\.groovy$", "");
+    }
+
+    private static List<Path> groovyFiles(Path dir) {
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (Stream<Path> files = Files.list(dir)) {
+            return files.filter(f -> Files.isRegularFile(f) && f.toString().endsWith(".groovy")).sorted().toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String scriptName(String name, int cell) {
+        return SCRIPT_PREFIX + name.replaceAll("[^A-Za-z0-9_]", "_") + "_" + cell;
     }
 
     private static String readFile(Path file) {
@@ -258,10 +407,38 @@ public final class Profiles {
         }
     }
 
-    static String readBuiltIn(String name) {
-        try (InputStream in = Profiles.class.getResourceAsStream("profiles/" + name + ".groovy")) {
+    private static Map<String, List<String>> builtIns;
+
+    /**
+     * The built-in profiles and their versions, oldest first. They're listed in an
+     * index the build generates ({@code profiles/index.txt}, one {@code name/version}
+     * a line), as the resources in a jar can't be listed.
+     */
+    static synchronized Map<String, List<String>> builtIns() {
+        if (builtIns == null) {
+            Map<String, List<String>> index = new TreeMap<>();
+            try (InputStream in = Profiles.class.getResourceAsStream(BUILT_IN_DIR + "index.txt")) {
+                if (in == null) {
+                    throw new IllegalStateException("built-in profile index missing: " + BUILT_IN_DIR + "index.txt");
+                }
+                new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)).lines()
+                        .map(String::strip)
+                        .filter(line -> line.contains("/"))
+                        .forEach(line -> index.computeIfAbsent(line.substring(0, line.indexOf('/')), n -> new ArrayList<>())
+                                .add(line.substring(line.indexOf('/') + 1)));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            index.replaceAll((name, versions) -> versions.stream().sorted(ProfileVersion.ORDER).toList());
+            builtIns = Collections.unmodifiableMap(index);
+        }
+        return builtIns;
+    }
+
+    static String readBuiltIn(String name, String version) {
+        try (InputStream in = Profiles.class.getResourceAsStream(BUILT_IN_DIR + name + "/" + version + ".groovy")) {
             if (in == null) {
-                throw new IllegalStateException("built-in profile resource missing: " + name);
+                throw new IllegalStateException("built-in profile resource missing: " + name + ":" + version);
             }
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {

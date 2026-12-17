@@ -68,11 +68,20 @@ public class Notebook extends BaseNotebookStatics {
     }
 
     /**
-     * Load one or more profiles (see {@link Profiles}): {@code profile 'spark'}.
-     * Put it in a cell of its own, as a profile's imports reach only later cells.
+     * Load one or more profiles (see {@link Profiles}): {@code profile 'spark'} for the
+     * newest, {@code profile 'spark:4.3'} for the newest 4.3.x. Put it in a cell of its
+     * own, as a profile's imports reach only later cells.
      */
     public static Object profile(String... names) {
         return sessionProfiles().load(names);
+    }
+
+    /**
+     * Load profiles at given versions: {@code profile spark: '4.3', matrix: '2.6'}.
+     * Any names given as well load first ({@code profile 'smile', spark: '4.3'}).
+     */
+    public static Object profile(Map<String, ?> versions, String... names) {
+        return sessionProfiles().load(versions, names);
     }
 
     /** The profiles {@code profile} can load, as a table. */
