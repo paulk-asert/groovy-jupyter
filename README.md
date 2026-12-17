@@ -164,6 +164,7 @@ profile 'smile'       // Smile 7 machine learning (JDK 25+; GPL or commercial, d
 profile 'dl4j'        // DeepLearning4j, with ND4J's native libraries for this machine only
 profile 'tablesaw'    // Tablesaw data frames, shown as HTML tables
 profile 'dflib'       // DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+)
+profile 'slf4j-quiet' // SLF4J logging at warnings and errors, and logLevel('org.example', 'debug') to see more
 profile 'beakerx'     // runs BeakerX notebooks: %%classpath, %import, OutputCell, Plot, TimePlot and Histogram
 profiles()            // what's available and what's loaded, as a table
 ```
@@ -208,6 +209,17 @@ No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu
   (`import org.duckdb.Row as DuckdbRow`). A cell's own import, by contrast, always replaces an
   earlier one of the same name, as a later assignment replaces a variable. `imports()` lists
   what later cells get and where each import came from.
+* **Logging:** libraries that log through SLF4J need a backend for it, or SLF4J prints
+  "No SLF4J providers were found", and some bring one that prints debug messages. Load
+  `profile 'slf4j-quiet'` before them for warnings and errors only. Loaded later it adds a backend
+  if there's none, and otherwise sets the one there to warnings, unless a library has already logged:
+  then restart the kernel. To see more while you look into something, then go back:
+
+  ```groovy
+  logLevel('org.apache.parquet', 'debug')  // one library
+  logLevel('debug')                        // everything
+  logLevel('warn')                         // all back to quiet
+  ```
 * **Profile kernels:** set `GROOVY_JUPYTER_PROFILE` (comma-separated, e.g. `spark:4.3,matrix`) in a kernelspec's
   `env` to load profiles before the first cell runs. Paired with that kernelspec's JDK and flags,
   this gives a "Groovy (Spark)" or "Groovy (GPU)" entry in the kernel picker. For example:
