@@ -95,6 +95,7 @@ JDK they fail with `UnsupportedClassVersionError`. Among the example notebooks:
 |---|---|
 | `iris`, `houseprices`, `whisky`, `whisky-matrix` (Smile 7) | 25+ |
 | `iris-jitnn`, `whisky-jitnn` (jitNN) | 22+ |
+| `iris-dl4j` (DeepLearning4j) | 17+ |
 | `spark` | 17, 21 or 25 |
 
 To offer several JDKs, install the zip more than once, e.g. with `--name groovy17` and
