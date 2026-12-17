@@ -1,0 +1,8 @@
+World Bank, World Development Indicators (last updated 2026-12-16), downloaded 18 December 2026,
+licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+The files are unchanged except for their names.
+
+life-expectancy.zip  SP.DYN.LE00.IN     https://data.worldbank.org/indicator/SP.DYN.LE00.IN
+population.zip       SP.POP.TOTL        https://data.worldbank.org/indicator/SP.POP.TOTL
+gdp-per-person.xls   NY.GDP.PCAP.PP.KD  https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.KD
+countries.json       country list       https://api.worldbank.org/v2/country?format=json&per_page=400

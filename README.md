@@ -98,6 +98,7 @@ JDK they fail with `UnsupportedClassVersionError`. Among the example notebooks:
 | `tornadoes` (Tablesaw, GINQ, jitNN) | 22+, or 17+ without its GPU map |
 | `iris-dl4j` (DeepLearning4j) | 17+ |
 | `languageprocessing` (OpenNLP 3) | 21+ |
+| `life-expectancy` (DFLib 2) | 21+ |
 | `spark` | 17, 21 or 25 |
 
 To offer several JDKs, install the zip more than once, e.g. with `--name groovy17` and
