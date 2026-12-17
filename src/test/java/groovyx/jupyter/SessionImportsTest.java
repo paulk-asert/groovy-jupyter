@@ -77,6 +77,26 @@ class SessionImportsTest {
     }
 
     @Test
+    void importsAreRememberedHoweverTheyAreWritten() {
+        evaluator.eval("import java.util.concurrent.TimeUnit // a comment");
+        evaluator.eval("import java.util.zip.CRC32; import java.util.jar.JarFile");
+        evaluator.eval("import java.nio.charset .*");
+        evaluator.eval("import static java.util.Map.Entry.comparingByKey as byKey /* another */; x = 1");
+        assertEquals("DAYS CRC32 JarFile UTF-8", String.valueOf(evaluator.eval(
+                "\"$TimeUnit.DAYS $CRC32.simpleName $JarFile.simpleName $StandardCharsets.UTF_8\"")));
+        assertTrue(evaluator.eval("byKey()") instanceof java.util.Comparator);
+        evaluator.eval("text = \"\"\"\nimport java.security.KeyStore\n\"\"\"");
+        assertThrows(Exception.class, () -> evaluator.eval("KeyStore"), "only text");
+    }
+
+    @Test
+    void aCellThatLoadsAProfileKeepsItsOwnImports() throws IOException {
+        profile("dates", "import java.util.zip.CRC32");
+        evaluator.eval("import java.util.concurrent.TimeUnit\nprofile 'dates'");
+        assertEquals("TimeUnit CRC32", String.valueOf(evaluator.eval("\"$TimeUnit.simpleName $CRC32.simpleName\"")));
+    }
+
+    @Test
     void aliasesLetBothStay() {
         evaluator.eval("import java.awt.List");
         evaluator.eval("import java.util.List as UList");

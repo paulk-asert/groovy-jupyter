@@ -19,6 +19,8 @@
 package groovyx.jupyter;
 
 import org.codehaus.groovy.ast.ClassNode;
+import org.codehaus.groovy.ast.ImportNode;
+import org.codehaus.groovy.ast.ModuleNode;
 import org.codehaus.groovy.classgen.GeneratorContext;
 import org.codehaus.groovy.control.CompilePhase;
 import org.codehaus.groovy.control.SourceUnit;
@@ -26,14 +28,13 @@ import org.codehaus.groovy.control.customizers.CompilationCustomizer;
 import org.codehaus.groovy.control.customizers.ImportCustomizer;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The imports a session remembers, re-applied to each later cell.
@@ -56,22 +57,13 @@ import java.util.regex.Pattern;
  */
 final class SessionImports extends CompilationCustomizer {
 
-    // a top-level import line: import [static] fq.Name[.*] [as Alias]
-    private static final Pattern IMPORT_LINE = Pattern.compile(
-            "^\\s*import\\s+(static\\s+)?([\\w$]+(?:\\.[\\w$]+)*(?:\\.\\*)?)(?:\\s+as\\s+([\\w$]+))?\\s*;?\\s*$",
-            Pattern.MULTILINE);
-
     private static final String NOTEBOOK = "groovyx.jupyter.Notebook";
 
-    /** One remembered import; {@code origin} is "cell" or "profile 'name'". */
-    record Entry(String key, boolean isStatic, String target, String alias, String origin) {
+    /** One import; {@code key} is the name it binds, {@code alias} null unless it was given one. */
+    record Entry(String key, boolean isStatic, String target, String alias) {
 
         String source() {
             return "import " + (isStatic ? "static " : "") + target + (alias != null ? " as " + alias : "");
-        }
-
-        boolean sameImport(Entry other) {
-            return source().equals(other.source());
         }
 
         void addTo(ImportCustomizer imports) {
@@ -96,69 +88,81 @@ final class SessionImports extends CompilationCustomizer {
         }
     }
 
-    private final Map<String, Entry> remembered = new LinkedHashMap<>();
+    /** An import later cells get; {@code origin} is "cell" or "profile 'name'". */
+    record Remembered(Entry entry, String origin) {
+    }
+
+    private final Map<String, Remembered> remembered = new LinkedHashMap<>();
     // per profile being loaded: its imports that yielded to the session's, still seen by its own later cells
-    private final Map<String, Map<String, Entry>> yielded = new HashMap<>();
-    private ImportCustomizer current;
+    private final Map<String, Map<String, Remembered>> yielded = new HashMap<>();
+    private Map<String, Remembered> visible = Map.of(); // what the source being compiled may see
+    private List<Entry> declared;                       // the imports it has itself
+    private ImportCustomizer current;                   // what that leaves to add
 
     SessionImports() {
         super(CompilePhase.CONVERSION);
-        prepare("", null);
     }
 
-    static List<Entry> parse(String source, String origin) {
+    /** The imports a source declares itself, in order, from its parsed form. */
+    private static List<Entry> declaredIn(ModuleNode module) {
+        List<ImportNode> nodes = new ArrayList<>(module.getImports());
+        nodes.addAll(module.getStarImports());
+        nodes.addAll(module.getStaticImports().values());
+        nodes.addAll(module.getStaticStarImports().values());
+        nodes.sort(Comparator.comparingInt(ImportNode::getLineNumber).thenComparingInt(ImportNode::getColumnNumber));
         List<Entry> entries = new ArrayList<>();
-        Matcher m = IMPORT_LINE.matcher(source);
-        while (m.find()) {
-            boolean isStatic = m.group(1) != null;
-            String target = m.group(2);
-            String alias = m.group(3);
-            String name;
-            if (target.endsWith(".*")) {
+        for (ImportNode node : nodes) {
+            String target;
+            String name; // what it's called without an alias
+            if (node.isStar()) {
+                // a package name ends with a dot
+                target = node.isStatic() ? node.getClassName() + ".*" : node.getPackageName() + "*";
                 name = target;
+            } else if (node.isStatic()) {
+                name = node.getFieldName();
+                target = node.getClassName() + "." + name;
             } else {
-                name = alias != null ? alias : target.substring(target.lastIndexOf('.') + 1);
+                target = node.getClassName();
+                name = target.substring(target.lastIndexOf('.') + 1);
             }
-            entries.add(new Entry((isStatic ? "static " : "") + name, isStatic, target, alias, origin));
+            String alias = node.isStar() || name.equals(node.getAlias()) ? null : node.getAlias();
+            entries.add(new Entry((node.isStatic() ? "static " : "") + (alias != null ? alias : name),
+                    node.isStatic(), target, alias));
         }
         return entries;
     }
 
-    /** Sets up the imports for compiling {@code source}, a cell or (with {@code profile}) a profile's cell. */
-    void prepare(String source, String profile) {
-        Map<String, Entry> visible = new LinkedHashMap<>(remembered);
+    /** Sets up for compiling a cell or (with {@code profile}) a profile's cell. */
+    void prepare(String profile) {
+        visible = new LinkedHashMap<>(remembered);
         if (profile != null) {
             visible.putAll(yielded.getOrDefault(profile, Map.of()));
         }
-        Set<String> own = new HashSet<>();
-        for (Entry entry : parse(source, null)) {
-            own.add(entry.key());
-        }
-        ImportCustomizer imports = new ImportCustomizer();
-        imports.addStaticStars(NOTEBOOK);
-        for (Entry entry : visible.values()) {
-            if (!own.contains(entry.key())) {
-                entry.addTo(imports);
-            }
-        }
-        current = imports;
+        declared = null;
+        current = null;
     }
 
-    /** Remembers the imports of {@code source}, which compiled and ran. */
-    void remember(String source, String profile) {
+    /** The imports of the source compiled since {@link #prepare}, for {@link #remember} once it has run. */
+    List<Entry> declared() {
+        return declared == null ? List.of() : declared;
+    }
+
+    /** Remembers the imports of a source which compiled and ran. */
+    void remember(List<Entry> entries, String profile) {
         String origin = profile == null ? "cell" : "profile '" + profile + "'";
-        for (Entry entry : parse(source, origin)) {
-            Entry existing = remembered.get(entry.key());
-            if (existing != null && existing.sameImport(entry)) {
+        for (Entry entry : entries) {
+            Remembered existing = remembered.get(entry.key());
+            if (existing != null && existing.entry().equals(entry)) {
                 continue; // keeps where it first came from
             }
+            Remembered wanted = new Remembered(entry, origin);
             if (profile != null && existing != null) {
-                yielded.computeIfAbsent(profile, p -> new LinkedHashMap<>()).put(entry.key(), entry);
+                yielded.computeIfAbsent(profile, p -> new LinkedHashMap<>()).put(entry.key(), wanted);
                 System.err.println(yieldNote(profile, existing, entry));
                 continue;
             }
             remembered.remove(entry.key()); // re-added last, so imports() shows the order they took effect
-            remembered.put(entry.key(), entry);
+            remembered.put(entry.key(), wanted);
         }
     }
 
@@ -167,7 +171,7 @@ final class SessionImports extends CompilationCustomizer {
         yielded.remove(profile);
     }
 
-    static String yieldNote(String profile, Entry existing, Entry wanted) {
+    static String yieldNote(String profile, Remembered existing, Entry wanted) {
         String name = wanted.key().replaceFirst("^static ", "");
         String prefix = camel(profile);
         String alias = wanted.isStatic()
@@ -175,8 +179,8 @@ final class SessionImports extends CompilationCustomizer {
                         + Character.toUpperCase(name.charAt(0)) + name.substring(1)
                 : prefix + name;
         return "note: profile '" + profile + "' imports " + wanted.target() + ", but " + name + " stays "
-                + existing.target() + " (" + existing.origin() + "). Use the full name, or "
-                + new Entry(wanted.key(), wanted.isStatic(), wanted.target(), alias, null).source();
+                + existing.entry().target() + " (" + existing.origin() + "). Use the full name, or "
+                + new Entry(wanted.key(), wanted.isStatic(), wanted.target(), alias).source();
     }
 
     private static String camel(String name) {
@@ -192,11 +196,11 @@ final class SessionImports extends CompilationCustomizer {
     /** The remembered imports, in the order they took effect, for {@code imports()}. */
     List<Map<String, Object>> table() {
         List<Map<String, Object>> rows = new ArrayList<>();
-        for (Entry entry : remembered.values()) {
+        for (Remembered one : remembered.values()) {
             Map<String, Object> row = new LinkedHashMap<>();
-            row.put("name", entry.key());
-            row.put("import", entry.source());
-            row.put("from", entry.origin());
+            row.put("name", one.entry().key());
+            row.put("import", one.entry().source());
+            row.put("from", one.origin());
             rows.add(row);
         }
         return rows;
@@ -204,6 +208,18 @@ final class SessionImports extends CompilationCustomizer {
 
     @Override
     public void call(SourceUnit source, GeneratorContext context, ClassNode classNode) {
+        if (current == null) { // called for each class, but only the first time are all the imports its own
+            declared = declaredIn(source.getAST());
+            Set<String> own = new HashSet<>();
+            declared.forEach(entry -> own.add(entry.key()));
+            current = new ImportCustomizer();
+            current.addStaticStars(NOTEBOOK);
+            visible.forEach((key, one) -> {
+                if (!own.contains(key)) {
+                    one.entry().addTo(current);
+                }
+            });
+        }
         current.call(source, context, classNode);
     }
 }

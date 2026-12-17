@@ -321,8 +321,9 @@ public class GroovyEvaluator {
             if (source == null) {
                 return profiles.loadPending();
             }
-            imports.prepare(source, profile);
+            imports.prepare(profile);
             Class<?> parsed = loader.parseClass(source, scriptName + ".groovy");
+            List<SessionImports.Entry> declared = imports.declared(); // before running, which may load a profile
             Object result = null;
             if (Script.class.isAssignableFrom(parsed)) {
                 Script script = (Script) InvokerHelper.createScript(parsed, binding);
@@ -330,7 +331,7 @@ public class GroovyEvaluator {
                 registerCellMethods(script, parsed);
             }
             // only remember imports from cells that compiled (and, for scripts, ran)
-            imports.remember(source, profile);
+            imports.remember(declared, profile);
             return result;
         } finally {
             Thread.currentThread().setContextClassLoader(previousContextLoader);
