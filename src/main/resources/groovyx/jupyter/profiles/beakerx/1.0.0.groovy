@@ -24,15 +24,14 @@
 //   %%classpath add mvn, %classpath add mvn|jar, %classpath config resolver   fetch at once
 //   %import a.b.C, %import static a.b.C.*                                     a plain import
 // Any other BeakerX magic is an error that says what to use instead.
+//
+// The classes in packages are those that libraries written for BeakerX link against, such as
+// tablesaw-beakerx: tech.tablesaw.beakerx.TablesawDisplayer.register() then works as it is.
 import groovy.grape.Grape
 import groovyx.jupyter.GroovyDisplays
 import groovyx.jupyter.GroovyEvaluator
 import org.dflib.jjava.jupyter.kernel.display.DisplayDataRenderable
 import org.dflib.jjava.jupyter.kernel.display.RenderContext
-
-class OutputCell {
-    static final Object HIDDEN = null
-}
 
 /** What %classpath add mvn becomes: each item is a group:name:version[:type[:classifier]] or the same split by spaces. */
 String beakerxAddMvn(List<String> items) {
@@ -77,6 +76,83 @@ String beakerxResolver(String name, String url) {
 }
 
 // %%
+package com.twosigma.beakerx.jvm.object
+
+class OutputCell {
+    public static final Object HIDDEN = null
+    /** What a Displayer returns when it has displayed the value itself. */
+    public static final Map DISPLAYER_HIDDEN = Collections.emptyMap()
+}
+
+// %%
+package jupyter
+
+/** Turns a value into its representation for each MIME type (from jvm-repr, which BeakerX shares with other kernels). */
+abstract class Displayer<T> {
+    abstract Map<String, String> display(T value)
+}
+
+// %%
+package jupyter
+
+import org.dflib.jjava.jupyter.kernel.BaseKernel
+import org.dflib.jjava.jupyter.kernel.display.RenderContext
+
+class Displayers {
+    private static final Map<Class, Displayer> DISPLAYERS = new java.util.concurrent.ConcurrentHashMap<>()
+    private static final ThreadLocal<RenderContext> RENDERING = new ThreadLocal<>()
+
+    /** Displays values of the type with the displayer, replacing an earlier one. */
+    static <T> void register(Class<T> type, Displayer<T> displayer) {
+        if (DISPLAYERS.put(type, displayer) == null) {
+            BaseKernel.notebookKernel().renderer.createRegistration(type).register { value, context ->
+                def outer = RENDERING.get()
+                RENDERING.set(context)
+                try {
+                    DISPLAYERS[type].display(value).each { mime, data -> context.outputContainer.putData(mime, data) }
+                } finally {
+                    RENDERING.set(outer)
+                }
+            }
+        }
+    }
+
+    /** The value being displayed on this thread, or null: what a displayer displays itself belongs to that. */
+    static RenderContext rendering() { RENDERING.get() }
+}
+
+// %%
+package com.twosigma.beakerx.table
+
+import groovyx.jupyter.GroovyDisplays
+import groovyx.jupyter.Notebook
+import jupyter.Displayers
+
+/** An HTML table of the first rows. BeakerX's could also be sorted, filtered and formatted. */
+class TableDisplay {
+    interface Element {
+        String get(int columnIndex, int rowIndex)
+    }
+
+    private final String html
+
+    TableDisplay(int rowCount, int columnCount, List<String> columnNames, Element element) {
+        html = GroovyDisplays.tableHtml(columnNames, rowCount) { row, column -> element.get(column, row) }
+    }
+
+    void display() {
+        def context = Displayers.rendering()
+        if (context) {
+            context.outputContainer.putHTML(html)
+        } else {
+            Notebook.displayHtml(html)
+        }
+    }
+}
+
+// %%
+import com.twosigma.beakerx.jvm.object.OutputCell
+
 /** Text in a cell that BeakerX handled itself, as the Groovy to run instead (see GroovyEvaluator.rewriteCells). */
 class BeakerXCells {
 
@@ -425,6 +501,9 @@ class Plot implements BeakerXOptions, DisplayDataRenderable {
             }
             item.layer([x: x, y: y], fallback)
         }
+        if (logY) { // which has no zero for bars and stems to start at
+            layers.collectMany { it.data.values }.findAll { it.y2 != null && it.y2 <= 0 }.each { it.y2 = y.scale.domain[0] }
+        }
         def spec = [title: title, width: initWidth, height: initHeight, layer: layers]
         if (named) {
             def legend = [scale: [domain: named.keySet() as List, range: named.values() as List], title: null]
@@ -444,6 +523,83 @@ class TimePlot extends Plot {
     protected String axisType() { 'temporal' }
 }
 
+/** Counts the data in equal bins, the way BeakerX's front end did. */
+class Histogram extends Plot {
+    enum DisplayMode { OVERLAP, STACK, SIDE_BY_SIDE }
+
+    List data = [] // numbers, or a list of them for each dataset
+    List<String> names
+    def color // one for all, or a list with one for each dataset
+    int binCount = 10
+    Number rangeMin, rangeMax
+    boolean rightClose, cumulative, normed
+    DisplayMode displayMode = DisplayMode.OVERLAP
+
+    void setLog(boolean log) { logY = log }
+
+    boolean getLog() { logY }
+
+    private List<Bars> bars() {
+        def datasets = (data && data[0] instanceof Iterable ? data : [data]).collect { numbers ->
+            numbers.findAll { it != null && !Double.isNaN(it as double) }.collect { it as double }
+        }
+        def all = datasets.flatten()
+        if (!all) {
+            return []
+        }
+        double low = rangeMin != null ? rangeMin : all.min()
+        double high = rangeMax != null ? rangeMax : all.max()
+        if (low == high) {
+            (low, high) = [low - 0.5d, high + 0.5d]
+        }
+        int bins = Math.max(binCount, 1)
+        double width = (high - low) / bins
+        // a bin has the values from its start up to the next one's, and the last also has those at its end; with
+        // rightClose it's those after its start up to its end, so an extra first bin takes any at the very start
+        double start = rightClose ? low - width : low
+        int total = rightClose ? bins + 1 : bins
+        boolean several = datasets.size() > 1
+        def below = [0d] * total
+        datasets.withIndex().collect { numbers, n ->
+            def counts = [0d] * total
+            numbers.each { value ->
+                if (value >= low && value <= high) {
+                    double at = (value - low) / width
+                    counts[rightClose ? Math.min((int) Math.ceil(at), bins) : Math.min((int) at, bins - 1)]++
+                }
+            }
+            if (normed) {
+                def sum = counts.sum()
+                counts = counts.collect { sum ? it / sum : 0d }
+            }
+            if (cumulative) {
+                counts = counts.inject([]) { done, count -> done << count + (done ? done.last() : 0d) }
+            }
+            def base = [0d] * total
+            if (several && displayMode == DisplayMode.STACK) {
+                base = below
+                below = counts = [counts, base].transpose()*.sum()
+            }
+            boolean beside = several && displayMode == DisplayMode.SIDE_BY_SIDE
+            double barWidth = beside ? width / datasets.size() : width
+            double first = start + barWidth * (beside ? n + 0.5d : 0.5d)
+            def drawn = (0..<total).findAll { !logY || counts[it] > base[it] } // empty bins count for the axis range
+            new Bars(x: drawn.collect { first + it * width }, y: drawn.collect { counts[it] }, base: drawn.collect { base[it] },
+                    width: barWidth, color: color instanceof Iterable ? color[n] : color,
+                    displayName: several ? names ? names[n] : "dataset${n + 1}" : null)
+        }
+    }
+
+    Map vegaLite() {
+        items = bars()
+        def spec = super.vegaLite()
+        if (items.size() > 1 && displayMode == DisplayMode.OVERLAP && !color) {
+            spec.layer.each { it.mark.opacity = 0.6 } // BeakerX's were opaque, hiding the datasets behind
+        }
+        spec
+    }
+}
+
 // %%
 GroovyEvaluator.current().rewriteCells { BeakerXCells.rewrite(it) }
-'BeakerX notebooks: %%classpath, %import, OutputCell.HIDDEN, Plot and TimePlot work from the next cell on'
+'BeakerX notebooks: %%classpath, %import, OutputCell.HIDDEN, Plot, TimePlot and Histogram work from the next cell on'

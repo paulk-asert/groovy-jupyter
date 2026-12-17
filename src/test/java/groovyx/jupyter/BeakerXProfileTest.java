@@ -21,6 +21,7 @@ package groovyx.jupyter;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.dflib.jjava.jupyter.kernel.display.DisplayData;
+import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -60,7 +61,7 @@ class BeakerXProfileTest {
 
     private JsonObject chart(String cell) {
         DisplayData out = kernel.evalBuilder(cell).resolveMagics().renderResults().eval();
-        Object spec = out.getData(org.dflib.jjava.jupyter.kernel.display.mime.MIMEType.parse(Notebook.VEGA_LITE_MIME));
+        Object spec = out.getData(MIMEType.parse(Notebook.VEGA_LITE_MIME));
         assertNotNull(spec, "a Vega-Lite chart");
         return JsonParser.parseString(new com.google.gson.Gson().toJson(spec)).getAsJsonObject();
     }
@@ -159,6 +160,88 @@ class BeakerXProfileTest {
         assertEquals("quantitative", line.getAsJsonObject("x").get("type").getAsString());
         // bars start at zero, so the axis does too
         assertEquals(0, line.getAsJsonObject("y").getAsJsonObject("scale").getAsJsonArray("domain").get(0).getAsInt());
+    }
+
+    private static List<Double> column(JsonObject spec, int layer, String field) {
+        return spec.getAsJsonArray("layer").get(layer).getAsJsonObject().getAsJsonObject("data").getAsJsonArray("values")
+                .asList().stream().map(row -> row.getAsJsonObject().get(field).getAsDouble()).toList();
+    }
+
+    @Test
+    void histogramCountsInEqualBins() {
+        loadProfile();
+        JsonObject spec = chart("new Histogram(title: 'H', binCount: 4.0d, data: [0, 1, 1.5, 2, 2, 4, null, Double.NaN])");
+        assertEquals("H", spec.get("title").getAsString());
+        // each bin has the values at its start, and the last those at its end too
+        assertEquals(List.of(1.0, 2.0, 2.0, 1.0), column(spec, 0, "y"));
+        assertEquals(List.of(0.0, 1.0, 2.0, 3.0), column(spec, 0, "left"));
+        assertEquals(List.of(1.0, 2.0, 3.0, 4.0), column(spec, 0, "right"));
+
+        spec = chart("new Histogram(binCount: 4, rightClose: true, data: [0, 1, 1.5, 2, 2, 4])");
+        assertEquals(List.of(1.0, 1.0, 3.0, 0.0, 1.0), column(spec, 0, "y"));
+        assertEquals(List.of(-1.0, 0.0, 1.0, 2.0, 3.0), column(spec, 0, "left"));
+
+        spec = chart("new Histogram(binCount: 2, rangeMin: 0, rangeMax: 2, cumulative: true, normed: true, data: [0, 1, 1, 2, 9])");
+        assertEquals(List.of(0.25, 1.0), column(spec, 0, "y"));
+
+        spec = chart("new Histogram(binCount: 2, log: true, data: [0, 1, 1])");
+        assertTrue(column(spec, 0, "y2").get(0) > 0, "a log axis has no zero");
+
+        assertEquals(2.0, column(chart("new Histogram(binCount: 1, data: [3, 3])"), 0, "y").get(0), "values all the same");
+        assertEquals(0, chart("new Histogram()").getAsJsonArray("layer").size());
+    }
+
+    @Test
+    void histogramOfSeveralDatasets() {
+        loadProfile();
+        String data = "binCount: 2, data: [[0, 2], [0, 0, 2]]";
+        JsonObject spec = chart("new Histogram(displayMode: Histogram.DisplayMode.STACK, names: ['a', 'b'], " + data + ")");
+        assertEquals(List.of(1.0, 1.0), column(spec, 1, "y2"));
+        assertEquals(List.of(3.0, 2.0), column(spec, 1, "y"));
+        assertEquals("b", spec.getAsJsonArray("layer").get(1).getAsJsonObject().getAsJsonObject("encoding")
+                .getAsJsonObject("color").get("datum").getAsString());
+
+        spec = chart("new Histogram(displayMode: Histogram.DisplayMode.SIDE_BY_SIDE, " + data + ")");
+        assertEquals(List.of(0.0, 1.0), column(spec, 0, "left"));
+        assertEquals(List.of(0.5, 1.5), column(spec, 1, "left"));
+
+        spec = chart("new Histogram(" + data + ", color: [Color.RED, new Color(0, 0, 255, 51)])");
+        assertEquals(List.of(2.0, 1.0), column(spec, 1, "y"));
+        assertEquals("[\"rgba(255, 0, 0, 1.000)\",\"rgba(0, 0, 255, 0.200)\"]", spec.getAsJsonArray("layer").get(0).getAsJsonObject()
+                .getAsJsonObject("encoding").getAsJsonObject("color").getAsJsonObject("scale").get("range").toString());
+    }
+
+    /** As tech.tablesaw.beakerx.TablesawDisplayer does it. */
+    @Test
+    void librariesRegisterDisplayers() {
+        kernel.onStartup();
+        try {
+            loadProfile();
+            String register = """
+                    import com.twosigma.beakerx.jvm.object.OutputCell
+                    import com.twosigma.beakerx.table.TableDisplay
+                    jupyter.Displayers.register(Locale, new jupyter.Displayer<Locale>() {
+                        Map<String, String> display(Locale value) {
+                            new TableDisplay(150, 2, ['a<b', 'c'], { column, row -> "$value $column $row" as String } as TableDisplay.Element).display()
+                            OutputCell.DISPLAYER_HIDDEN
+                        }
+                    })
+                    jupyter.Displayers.register(Currency, new jupyter.Displayer<Currency>() {
+                        Map<String, String> display(Currency value) { ['text/markdown': "*$value*" as String] }
+                    })
+                    OutputCell.HIDDEN""";
+            assertNull(evaluator.eval(register));
+            assertNull(evaluator.eval(register), "a cell can be run again");
+            DisplayData out = kernel.evalBuilder("Locale.UK").resolveMagics().renderResults().eval();
+            String html = String.valueOf(out.getData(MIMEType.TEXT_HTML));
+            assertTrue(html.startsWith("<table><thead><tr><th>a&lt;b</th><th>c</th></tr></thead><tbody><tr><td>en_GB 0 0</td><td>en_GB 1 0</td></tr>"), html);
+            assertTrue(html.contains("en_GB 1 99<") && html.endsWith("showing first 100 of 150 rows</em></p>"), html);
+            assertEquals("en_GB", out.getData(MIMEType.TEXT_PLAIN));
+            out = kernel.evalBuilder("Currency.getInstance('AUD')").resolveMagics().renderResults().eval();
+            assertEquals("*AUD*", out.getData(MIMEType.TEXT_MARKDOWN));
+        } finally {
+            kernel.onShutdown(false);
+        }
     }
 
     @Test

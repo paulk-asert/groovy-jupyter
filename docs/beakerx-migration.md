@@ -43,8 +43,9 @@ notebook at all. Later cells can then use:
 | `%import`, `%import static` | Work as before |
 | `OutputCell.HIDDEN` | Works as before |
 | `Plot` and `TimePlot` with `Line`, `Points`, `Bars`, `Stems`, `Text`, `ConstantLine` | Drawn with Vega-Lite, so they need no front-end extension but can't be zoomed or panned. An option that isn't supported is ignored, with a note |
-| `TablesawDisplayer.register()` | Not supported: that cell fails, but later ones run, showing tables as text |
-| `Histogram`, `CategoryPlot`, `HeatMap`, `TreeMap`, `CombinedPlot`, `TableDisplay`, `EasyForm`, other magics | Not supported |
+| `Histogram` | Drawn the same way, with the bins BeakerX would use. Several datasets can be overlapped, stacked or side by side; `cumulative`, `normed`, `log` and `rightClose` work too |
+| `TablesawDisplayer.register()`, and other libraries' `Displayer`s | Work as before, except that a table is plain HTML showing the first 100 rows, without BeakerX's sorting and filtering |
+| `CategoryPlot`, `HeatMap`, `TreeMap`, `CombinedPlot`, `TableDisplay`, `EasyForm`, other magics | Not supported |
 
 The profile has small stand-ins for these, not BeakerX's jars, so it adds nothing else to the
 classpath. It can't help with what a notebook's own libraries need, such as an old version that

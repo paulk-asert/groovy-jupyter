@@ -28,6 +28,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 
 /**
  * Built-in rich renderers for common Groovy data shapes, emitted as plain mime
@@ -130,7 +131,7 @@ public final class GroovyDisplays {
         if (rows.isEmpty()) {
             return null;
         }
-        Set<String> columns = new LinkedHashSet<>();
+        Set<String> names = new LinkedHashSet<>();
         List<Object> sample = new ArrayList<>();
         int shown = 0;
         for (Object row : rows) {
@@ -140,22 +141,31 @@ public final class GroovyDisplays {
             if (shown++ < MAX_ROWS) {
                 sample.add(row);
             }
-            columns.addAll(columnsOf(row));
+            names.addAll(columnsOf(row));
         }
+        List<String> columns = new ArrayList<>(names);
+        return tableHtml(columns, rows.size(), (row, column) -> cellOf(sample.get(row), columns.get(column)));
+    }
+
+    /**
+     * An HTML table like those for {@code List<Map>}, for data that comes some other way:
+     * {@code cell} gets a row and a column index, and is only asked about the rows shown.
+     */
+    public static String tableHtml(List<String> columns, int rowCount, BiFunction<Integer, Integer, ?> cell) {
         StringBuilder sb = new StringBuilder("<table><thead><tr>");
         for (String column : columns) {
             sb.append("<th>").append(escape(column)).append("</th>");
         }
         sb.append("</tr></thead><tbody>");
-        for (Object row : sample) {
+        for (int row = 0; row < Math.min(rowCount, MAX_ROWS); row++) {
             sb.append("<tr>");
-            for (String column : columns) {
-                sb.append("<td>").append(escape(cellOf(row, column))).append("</td>");
+            for (int column = 0; column < columns.size(); column++) {
+                sb.append("<td>").append(escape(cell.apply(row, column))).append("</td>");
             }
             sb.append("</tr>");
         }
         sb.append("</tbody></table>");
-        appendTruncationNote(sb, rows.size());
+        appendTruncationNote(sb, rowCount);
         return sb.toString();
     }
 
