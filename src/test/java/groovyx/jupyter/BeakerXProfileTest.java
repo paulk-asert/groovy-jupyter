@@ -22,6 +22,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -53,6 +54,12 @@ class BeakerXProfileTest {
     void onlyBuiltInProfiles() {
         evaluator.getProfiles().searchPath().clear();
         evaluator.getProfiles().searchPath().add(dir);
+    }
+
+    /** Windows can't delete the temporary directory while a jar in it is open. */
+    @AfterEach
+    void closeJars() throws IOException {
+        evaluator.getClassLoader().close();
     }
 
     private void loadProfile() {
@@ -92,8 +99,17 @@ class BeakerXProfileTest {
         String path = jar.toString().replace('\\', '/');
         assertEquals("added lib one.jar", String.valueOf(evaluator.eval("%%classpath add jar\n" + path)));
         assertEquals("hi", evaluator.eval("%classpath add jar " + classes.toString().replace('\\', '/')
-                + "\nthis.class.classLoader.getResource('hello.txt').text"));
+                + "\nthis.class.classLoader.getResourceAsStream('hello.txt').text"));
         assertThrows(Exception.class, () -> evaluator.eval("%classpath add jar " + dir.resolve("none.jar").toString().replace('\\', '/')));
+    }
+
+    @Test
+    void windowsLineEndings() {
+        loadProfile();
+        assertEquals("MAY", String.valueOf(evaluator.eval("%import java.time.Month\r\nMonth.MAY\r\n")));
+        String path = dir.toString().replace('\\', '/');
+        assertEquals(2, evaluator.eval("a = 1\r\n%classpath add jar " + path + "\r\na + 1"));
+        evaluator.eval("%%classpath add jar\r\n" + path + "\r\n");
     }
 
     @Test

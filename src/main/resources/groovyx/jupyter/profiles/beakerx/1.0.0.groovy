@@ -163,7 +163,7 @@ class BeakerXCells {
             groovy: 'the cell without its %%groovy line', unimport: "an alias: import a.b.C as D"]
 
     static List<String> rewrite(String source) {
-        def lines = source.split('\n', -1) as List
+        def lines = source.split(/\r?\n/, -1) as List // a notebook file may have Windows line endings
         int first = lines.findIndexOf { it.trim() }
         if (first >= 0 && lines[first].startsWith('%%')) {
             def magic = lines[first].trim()
