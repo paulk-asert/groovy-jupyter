@@ -235,7 +235,7 @@ public final class Profiles {
         Path own = searchPath.get(searchPath.size() - 1);
         throw new IllegalArgumentException("no profile '" + name + "'; available: " + String.join(", ", names())
                 + " (add your own as " + own.resolve(name + ".groovy") + " or "
-                + own.resolve(name).resolve("<version>.groovy") + ")");
+                + own.resolve(name) + own.getFileSystem().getSeparator() + "<version>.groovy)");
     }
 
     /** The newest candidate matching {@code wanted}; an unversioned request prefers an unversioned file. */
