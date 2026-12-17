@@ -205,16 +205,24 @@ def kernelInstallDir = {
     file("${base}/kernels/groovy")
 }
 
+// JVM flags every kernelspec gets. --add-modules=ALL-SYSTEM resolves every module the JDK has,
+// incubator ones included, so e.g. jitNN finds jdk.incubator.vector (the Vector API) on JDK 17+,
+// yet it names no module, so the kernel still starts on a later JDK without that module, where
+// --add-modules=jdk.incubator.vector would stop the JVM. Override with -PdefaultJvmArgs='...'
+// ('' for none); -PjvmArgs adds to these.
+def defaultJvmArgs = ((hasProperty('defaultJvmArgs') ? findProperty('defaultJvmArgs') : '--add-modules=ALL-SYSTEM') as String).tokenize(' ')
+
 // portable kernelspec: relies on Jupyter's {resource_dir} argv substitution and
 // a `java` (17+) on the PATH, so the zip installs anywhere with
 // `jupyter kernelspec install <unzipped-dir> --user --name groovy`
 def portableSpecDir = layout.buildDirectory.dir('portable-kernelspec')
 
 tasks.register('portableKernelJson') {
+    inputs.property('defaultJvmArgs', defaultJvmArgs)
     outputs.dir(portableSpecDir)
     doLast {
         def spec = [
-                argv          : ['java', '-cp', '{resource_dir}/lib/*', 'groovyx.jupyter.GroovyKernelLauncher', '{connection_file}'],
+                argv          : ['java'] + defaultJvmArgs + ['-cp', '{resource_dir}/lib/*', 'groovyx.jupyter.GroovyKernelLauncher', '{connection_file}'],
                 display_name  : "Groovy ${groovyVersion}".toString(),
                 language      : 'groovy',
                 interrupt_mode: 'message',
@@ -275,6 +283,7 @@ tasks.register('installKernelSpec', Sync) {
     // kernel.json is written in doLast, so a JVM/args change must defeat up-to-date checking
     inputs.property('javaHome', project.findProperty('javaHome') ?: System.getProperty('java.home'))
     inputs.property('jvmArgs', project.findProperty('jvmArgs') ?: '')
+    inputs.property('defaultJvmArgs', defaultJvmArgs)
     from(tasks.jar) { into 'lib' }
     from(configurations.runtimeClasspath) { into 'lib' }
     into kernelInstallDir()
@@ -282,11 +291,11 @@ tasks.register('installKernelSpec', Sync) {
         def dir = kernelInstallDir()
         // override with -PjavaHome=/path/to/jdk to pin a different JVM into the kernelspec
         def javaExe = "${project.findProperty('javaHome') ?: System.getProperty('java.home')}/bin/java"
-        // extra JVM flags via -PjvmArgs='--add-opens=... -Dfoo=bar' (space-separated) —
-        // needed e.g. for Arrow/Spark Connect (java.nio opens) or the Vector API
+        // extra JVM flags via -PjvmArgs='--add-opens=... -Dfoo=bar' (space-separated),
+        // after defaultJvmArgs — needed e.g. for Spark (--add-opens)
         def extraArgs = ((project.findProperty('jvmArgs') ?: '') as String).tokenize(' ')
         def spec = [
-                argv          : ([javaExe] + extraArgs + ['-cp', "${dir}/lib/*".toString(), 'groovyx.jupyter.GroovyKernelLauncher', '{connection_file}']),
+                argv          : ([javaExe] + defaultJvmArgs + extraArgs + ['-cp', "${dir}/lib/*".toString(), 'groovyx.jupyter.GroovyKernelLauncher', '{connection_file}']),
                 display_name  : "Groovy ${groovyVersion}".toString(),
                 language      : 'groovy',
                 interrupt_mode: 'message',

@@ -18,14 +18,15 @@
  */
 // jitNN 0.1.0 (tensors, autograd, layers and classical ML on TornadoVM), on the CPU; JDK 22+
 //
-// The CPU backend uses the Vector API when the kernel runs with --add-modules=jdk.incubator.vector,
-// else jitNN's scalar reference backend. For a GPU, load jitnn-gpu instead (it loads this profile itself).
+// The CPU backend uses the Vector API when the kernel's JVM has the jdk.incubator.vector module
+// (the kernelspec's default --add-modules=ALL-SYSTEM adds it), else jitNN's scalar reference backend. For a GPU, load jitnn-gpu instead (it loads this profile itself).
 if (Runtime.version().feature() < 22) {
     throw new IllegalStateException("jitNN needs JDK 22+, but this kernel runs JDK ${Runtime.version()}: " +
             "point argv[0] in the kernelspec's kernel.json at a newer java")
 }
 if (ModuleLayer.boot().findModule('jdk.incubator.vector').empty) {
-    System.err.println 'note: without --add-modules=jdk.incubator.vector in the kernelspec, jitNN uses its slower scalar reference backend'
+    System.err.println 'note: this JVM lacks the jdk.incubator.vector module, so jitNN uses its slower scalar reference backend ' +
+            '(add --add-modules=ALL-SYSTEM to argv in the kernelspec\'s kernel.json, as the default kernelspec does)'
 }
 
 // %%

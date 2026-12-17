@@ -65,9 +65,16 @@ jupyter kernelspec install groovy-jupyter-kernelspec-<version> --user --name gro
 Pick "Groovy" as the kernel in your frontend, or run
 `jupyter console --kernel groovy`. The installed kernel launches the first
 `java` on the PATH; to pin a JDK or add JVM flags (needed e.g. for Spark
-Connect/Arrow or the Vector API — the Spark and `iris-jitnn` notebooks document
-the exact flags), edit `argv` in the installed `kernel.json` (`jupyter kernelspec list`
-shows where it lives).
+Connect/Arrow or classic Spark — the Spark notebooks document the exact flags), edit `argv`
+in the installed `kernel.json` (`jupyter kernelspec list` shows where it lives).
+
+`argv` starts with `--add-modules=ALL-SYSTEM`, which gives the kernel every module its JDK has,
+including incubator ones such as the Vector API (`jdk.incubator.vector`) that libraries like
+jitNN use when they find it. It names no particular module, so a JDK that drops one, as
+incubator modules are dropped when their API is finalized, still starts the kernel; naming a
+missing module with `--add-modules` stops the JVM. The JVM notes the incubator modules on
+startup (`WARNING: Using incubator modules: ...`), in Jupyter's log rather than in notebooks.
+Delete the flag to load only the JDK's default modules.
 
 The kernel jar is also on
 [Maven Central](https://central.sonatype.com/artifact/io.github.paulk-asert/groovy-jupyter)
@@ -99,7 +106,8 @@ in the kernel picker. (`installKernelSpec`, below, always installs as `groovy`.)
 installs the kernel jars and `kernel.json` into the per-user Jupyter kernels
 directory, recording the JVM that ran the build. To pin a different JVM (e.g.
 JDK 25), pass `-PjavaHome=/path/to/jdk`; extra JVM flags go in
-`-PjvmArgs='--add-opens=... -Dfoo=bar'`. `./gradlew kernelSpecZip` builds the
+`-PjvmArgs='--add-opens=... -Dfoo=bar'`, after the default `--add-modules=ALL-SYSTEM`
+(replace that with `-PdefaultJvmArgs='...'`, or drop it with `-PdefaultJvmArgs=`). `./gradlew kernelSpecZip` builds the
 same portable zip the releases ship, into `build/distributions/`.
 
 ### Rich display
