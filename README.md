@@ -76,6 +76,11 @@ missing module with `--add-modules` stops the JVM. The JVM notes the incubator m
 startup (`WARNING: Using incubator modules: ...`), in Jupyter's log rather than in notebooks.
 Delete the flag to load only the JDK's default modules.
 
+`argv` also has `--enable-native-access=ALL-UNNAMED`, which lets grabbed libraries call native
+code (jitNN's CPU backend, ND4J, TornadoVM) without the JDK warning that a future release will
+block it. It applies to every library on the classpath, not just those; delete it to have the
+JVM warn about each one instead.
+
 The kernel jar is also on
 [Maven Central](https://central.sonatype.com/artifact/io.github.paulk-asert/groovy-jupyter)
 as `io.github.paulk-asert:groovy-jupyter:<version>`, e.g. for embedding; to use the kernel
@@ -106,8 +111,9 @@ in the kernel picker. (`installKernelSpec`, below, always installs as `groovy`.)
 installs the kernel jars and `kernel.json` into the per-user Jupyter kernels
 directory, recording the JVM that ran the build. To pin a different JVM (e.g.
 JDK 25), pass `-PjavaHome=/path/to/jdk`; extra JVM flags go in
-`-PjvmArgs='--add-opens=... -Dfoo=bar'`, after the default `--add-modules=ALL-SYSTEM`
-(replace that with `-PdefaultJvmArgs='...'`, or drop it with `-PdefaultJvmArgs=`). `./gradlew kernelSpecZip` builds the
+`-PjvmArgs='--add-opens=... -Dfoo=bar'`, after the defaults `--add-modules=ALL-SYSTEM` and
+`--enable-native-access=ALL-UNNAMED` (replace them with `-PdefaultJvmArgs='...'`, or drop them
+with `-PdefaultJvmArgs=`). `./gradlew kernelSpecZip` builds the
 same portable zip the releases ship, into `build/distributions/`.
 
 ### Rich display

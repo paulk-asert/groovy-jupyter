@@ -23,7 +23,7 @@
 // kernelspec's env), else metal on macOS and cuda elsewhere. It's read once, when the profile loads.
 //
 // No TornadoVM install needed: its runtime and one driver come from Maven Central. The kernelspec
-// needs no flags beyond jitnn's (--enable-native-access=ALL-UNNAMED only silences a JDK warning).
+// needs no flags beyond its defaults (their --enable-native-access=ALL-UNNAMED only silences a JDK warning).
 // After the jitnn profile, this moves jitNN from the CPU to the GPU; tensors made before stay where they are.
 if (Runtime.version().feature() < 22) {
     throw new IllegalStateException("TornadoVM and jitNN need JDK 22+, but this kernel runs JDK ${Runtime.version()}: " +

@@ -208,9 +208,12 @@ def kernelInstallDir = {
 // JVM flags every kernelspec gets. --add-modules=ALL-SYSTEM resolves every module the JDK has,
 // incubator ones included, so e.g. jitNN finds jdk.incubator.vector (the Vector API) on JDK 17+,
 // yet it names no module, so the kernel still starts on a later JDK without that module, where
-// --add-modules=jdk.incubator.vector would stop the JVM. Override with -PdefaultJvmArgs='...'
+// --add-modules=jdk.incubator.vector would stop the JVM. --enable-native-access=ALL-UNNAMED lets
+// grabbed libraries call native code (jitNN's BLAS, ND4J, TornadoVM) without the JVM warning that
+// it will be blocked in a future release; JDK 17+ accepts it. Override with -PdefaultJvmArgs='...'
 // ('' for none); -PjvmArgs adds to these.
-def defaultJvmArgs = ((hasProperty('defaultJvmArgs') ? findProperty('defaultJvmArgs') : '--add-modules=ALL-SYSTEM') as String).tokenize(' ')
+def defaultJvmArgs = ((hasProperty('defaultJvmArgs') ? findProperty('defaultJvmArgs')
+        : '--add-modules=ALL-SYSTEM --enable-native-access=ALL-UNNAMED') as String).tokenize(' ')
 
 // portable kernelspec: relies on Jupyter's {resource_dir} argv substitution and
 // a `java` (17+) on the PATH, so the zip installs anywhere with
