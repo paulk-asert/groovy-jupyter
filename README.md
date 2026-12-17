@@ -162,6 +162,7 @@ profile 'matrix'      // Matrix tables, stats and charts, at the versions its BO
 profile 'smile'       // Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded)
 profile 'dl4j'        // DeepLearning4j, with ND4J's native libraries for this machine only
 profile 'tablesaw'    // Tablesaw data frames, shown as HTML tables
+profile 'dflib'       // DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+)
 profile 'beakerx'     // runs BeakerX notebooks: %%classpath, %import, OutputCell, Plot, TimePlot and Histogram
 profiles()            // what's available and what's loaded, as a table
 ```
