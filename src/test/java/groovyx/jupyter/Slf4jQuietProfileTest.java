@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The slf4j-quiet profile, with the SLF4J jars the kernel itself uses, so nothing is downloaded.
+ * The slf4j-fallback and slf4j-quiet profiles, with the SLF4J jars the kernel itself uses, so nothing is downloaded.
  * Each test has its own session, so its own SLF4J.
  */
 class Slf4jQuietProfileTest {
@@ -53,6 +53,7 @@ class Slf4jQuietProfileTest {
     void close() throws IOException {
         evaluator.getClassLoader().close();
         System.clearProperty("org.slf4j.simpleLogger.log.lib.a");
+        System.clearProperty("slf4j.provider");
     }
 
     private void addToSession(String jarPrefix) throws IOException {
@@ -84,6 +85,35 @@ class Slf4jQuietProfileTest {
         evaluator.eval("logLevel('lib.a', 'WARN')");
         assertEquals(false, evaluator.eval("a.isInfoEnabled()"));
         assertThrows(IllegalArgumentException.class, () -> evaluator.eval("logLevel('loud')"));
+    }
+
+    @Test
+    void fallbackLeavesABackendThatsThereAlone() throws IOException {
+        addToSession("slf4j-api-");
+        addToSession("slf4j-simple-");
+        System.setProperty("org.slf4j.simpleLogger.log.lib.a", "debug");
+        String loaded = String.valueOf(evaluator.eval("profile 'slf4j-fallback'"));
+        assertTrue(loaded.startsWith("SLF4J has a backend already"), loaded);
+        assertEquals(0, evaluator.eval("Slf4jLogging.state(Slf4jLogging.loggerFactory(false))"), "SLF4J isn't made to choose yet");
+        assertEquals(true, evaluator.eval("org.slf4j.LoggerFactory.getLogger('lib.a').isDebugEnabled()"), "its settings stand");
+        assertEquals("lib.a: info (slf4j-simple)", evaluator.eval("logLevel('lib.a', 'info')"));
+    }
+
+    @Test
+    void fallbackFollowsSlf4jsOwnSetting() throws IOException {
+        addToSession("slf4j-api-");
+        System.setProperty("slf4j.provider", "some.Provider");
+        String loaded = String.valueOf(evaluator.eval("profile 'slf4j-fallback'"));
+        assertTrue(loaded.startsWith("SLF4J's backend is the one slf4j.provider names"), loaded);
+        assertEquals(false, evaluator.getClassLoader().getResource("org/slf4j/simple/SimpleLogger.class") != null, "nothing added");
+    }
+
+    @Test
+    void tooLateIsOnlyANoteForTheFallback() throws IOException {
+        addToSession("slf4j-api-");
+        evaluator.eval("org.slf4j.LoggerFactory.getLogger('early')");
+        String loaded = String.valueOf(evaluator.eval("profile 'slf4j-fallback'"));
+        assertTrue(loaded.startsWith("note: SLF4J found no backend") && loaded.contains("restart the kernel"), loaded);
     }
 
     @Test

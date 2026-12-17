@@ -21,8 +21,8 @@
 // dflib-jupyter sets itself up as a kernel extension once this profile has loaded: it displays
 // frames as text and charts as HTML, and imports DFLib's packages and Exp.* ($col, $int, ...).
 // This adds HTML tables to that. Charts load ECharts from a CDN, so they need to be online.
-// DFLib logs through SLF4J; slf4j-simple (at the kernel's warn level) replaces the backend it brings,
-// which would print INFO messages and clash with other profiles' slf4j-simple.
+// DFLib logs through SLF4J. It brings slf4j-jdk14, which would print INFO messages, so that's left
+// out, and profile 'slf4j-fallback' brings a quiet backend instead if the session has none.
 // 2.0.0-M7 is a milestone release: DFLib 2 has no final release yet.
 if (Runtime.version().feature() < 21) {
     throw new IllegalStateException("DFLib 2 needs JDK 21+, but this kernel runs JDK ${Runtime.version()}: " +
@@ -30,8 +30,10 @@ if (Runtime.version().feature() < 21) {
 }
 
 // %%
+profile 'slf4j-fallback:1.0.0'
+
+// %%
 @Grab('org.dflib:dflib-jupyter:2.0.0-M7')
-@Grab('org.slf4j:slf4j-simple:2.0.20')
 @GrabExclude('org.slf4j:slf4j-jdk14')
 import org.dflib.DataFrame
 import org.dflib.Series

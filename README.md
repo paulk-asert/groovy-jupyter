@@ -165,6 +165,7 @@ profile 'dl4j'        // DeepLearning4j, with ND4J's native libraries for this m
 profile 'tablesaw'    // Tablesaw data frames, shown as HTML tables
 profile 'dflib'       // DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+)
 profile 'slf4j-quiet' // SLF4J logging at warnings and errors, and logLevel('org.example', 'debug') to see more
+profile 'slf4j-fallback' // as slf4j-quiet, but only if you haven't chosen a backend; profiles whose libraries log use it
 profile 'beakerx'     // runs BeakerX notebooks: %%classpath, %import, OutputCell, Plot, TimePlot and Histogram
 profiles()            // what's available and what's loaded, as a table
 ```
@@ -213,7 +214,10 @@ No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu
   "No SLF4J providers were found", and some bring one that prints debug messages. Load
   `profile 'slf4j-quiet'` before them for warnings and errors only. Loaded later it adds a backend
   if there's none, and otherwise sets the one there to warnings, unless a library has already logged:
-  then restart the kernel. To see more while you look into something, then go back:
+  then restart the kernel. Profiles whose libraries log (`tablesaw`, `dflib`, `matrix`, `smile`) load
+  `profile 'slf4j-fallback'` instead, which adds the same quiet backend only if there's none: to use
+  your own, `@Grab` it, or name it with SLF4J's `slf4j.provider` system property, before loading them.
+  Either way, to see more while you look into something, then go back:
 
   ```groovy
   logLevel('org.apache.parquet', 'debug')  // one library

@@ -21,10 +21,11 @@
 // The aggregate functions (mean, median, count, ...) aren't imported: with them imported, count = 3
 // is an error, as count is then a constant. Import those you need:
 //   import static tech.tablesaw.aggregate.AggregateFunctions.median
-// Tablesaw logs through SLF4J, and the kernel's own logging backend is hidden from cells, so this
-// brings slf4j-simple (at the kernel's warn level).
+// Tablesaw logs through SLF4J: profile 'slf4j-fallback' brings a quiet backend if the session has none.
+profile 'slf4j-fallback:1.0.0'
+
+// %%
 @Grab('tech.tablesaw:tablesaw-core:0.44.4')
-@Grab('org.slf4j:slf4j-simple:2.0.20')
 import tech.tablesaw.api.*
 
 // %%
