@@ -141,6 +141,8 @@ profile 'spark'       // Spark 4.3 driver in the kernel, bound to `spark`; asRow
 profile 'spark-connect' // Spark Connect client to a server (SPARK_REMOTE), bound to `spark`; ship(Cls) uploads UDFs
 profile 'jitnn'       // jitNN on the CPU: Tensor, F, Grad, JitnnRuntime imported
 profile 'jitnn-gpu'   // jitNN on TornadoVM: Metal on macOS, else CUDA (no TornadoVM install needed)
+profile 'matrix'      // Matrix tables, stats and charts, at the versions its BOM pins together
+profile 'smile'       // Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded)
 profiles()            // what's available and what's loaded, as a table
 ```
 

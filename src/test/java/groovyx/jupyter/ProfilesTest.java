@@ -128,7 +128,7 @@ class ProfilesTest {
         write("greet", GREET);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> evaluator.eval("profile 'nope'"));
-        assertTrue(e.getMessage().contains("greet, spark, spark-connect, jitnn, jitnn-gpu"), e.getMessage());
+        assertTrue(e.getMessage().contains("greet, spark, spark-connect, jitnn, jitnn-gpu, matrix, smile"), e.getMessage());
     }
 
     @Test
@@ -148,7 +148,7 @@ class ProfilesTest {
         write("greet", GREET);
         evaluator.eval("profile 'greet'");
         List<Map<String, Object>> rows = (List<Map<String, Object>>) evaluator.eval("profiles()");
-        assertEquals(List.of("greet", "spark", "spark-connect", "jitnn", "jitnn-gpu"), rows.stream().map(r -> r.get("profile")).toList());
+        assertEquals(List.of("greet", "spark", "spark-connect", "jitnn", "jitnn-gpu", "matrix", "smile"), rows.stream().map(r -> r.get("profile")).toList());
         assertEquals("says hello", rows.get(0).get("description"));
         assertEquals(true, rows.get(0).get("loaded"));
         assertEquals("my own spark", rows.get(1).get("description"));
