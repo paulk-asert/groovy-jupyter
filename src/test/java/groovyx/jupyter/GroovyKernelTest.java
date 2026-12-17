@@ -117,6 +117,13 @@ class GroovyKernelTest {
     }
 
     @Test
+    void reportsTheVersionTheBuildRecorded() {
+        // build.gradle's version, as Jupyter's kernel_info shows it
+        assertTrue(GroovyKernel.KERNEL_VERSION.matches("\\d+\\.\\d+\\.\\d+.*"), GroovyKernel.KERNEL_VERSION);
+        assertTrue(kernel.getBanner().contains(GroovyKernel.KERNEL_VERSION), kernel.getBanner());
+    }
+
+    @Test
     void listOfMapsRendersAsHtmlTable() {
         Object rows = kernel.evalBuilder("[[name: 'a', v: 1], [name: 'b', v: 2]]").resolveMagics().eval();
         DisplayData out = kernel.getRenderer().render(rows);

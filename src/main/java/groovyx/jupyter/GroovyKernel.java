@@ -40,6 +40,9 @@ import org.dflib.jjava.jupyter.kernel.magic.MagicsRegistry;
 import org.dflib.jjava.jupyter.kernel.magic.MagicsResolver;
 import org.dflib.jjava.jupyter.kernel.util.StringStyler;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -57,7 +60,16 @@ import java.util.regex.Pattern;
 public class GroovyKernel extends BaseKernel {
 
     static final String KERNEL_NAME = "groovy-jupyter";
-    static final String KERNEL_VERSION = "0.1.0-SNAPSHOT";
+    static final String KERNEL_VERSION = readVersion();
+
+    /** The version the build recorded (version.txt), or "unknown" if run without it. */
+    private static String readVersion() {
+        try (InputStream in = GroovyKernel.class.getResourceAsStream("version.txt")) {
+            return in == null ? "unknown" : new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        } catch (IOException e) {
+            return "unknown";
+        }
+    }
 
     private static final Set<String> KEYWORDS = Set.of(
             "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const",
@@ -333,7 +345,7 @@ public class GroovyKernel extends BaseKernel {
          * misparsed as a magic.
          */
         protected MagicsResolver buildNoOpMagicsResolver() {
-            return new MagicsResolver(" %", " %%", new MagicTranspiler()) {
+            return new MagicsResolver("\u0000%", "\u0000%%", new MagicTranspiler()) {
                 @Override
                 public String resolve(String cellSource) {
                     return cellSource;

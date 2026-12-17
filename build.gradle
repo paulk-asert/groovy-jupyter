@@ -99,6 +99,21 @@ def profilesIndex = tasks.register('profilesIndex') {
 }
 sourceSets.main.resources.srcDir(profilesIndex)
 
+// The kernel reports its version to Jupyter (kernel_info) from this, so it can't drift from the build's
+def kernelVersion = tasks.register('kernelVersion') {
+    description = 'Records the kernel version for GroovyKernel'
+    def out = layout.buildDirectory.dir('generated/kernel-version')
+    def value = project.version.toString()
+    inputs.property('version', value)
+    outputs.dir(out)
+    doLast {
+        def file = out.get().file('groovyx/jupyter/version.txt').asFile
+        file.parentFile.mkdirs()
+        file.text = value + '\n'
+    }
+}
+sourceSets.main.resources.srcDir(kernelVersion)
+
 // compile for the JDK 17 baseline on whatever JDK runs the build
 // (portable across environments like Binder where no JDK 17 toolchain exists)
 tasks.withType(JavaCompile).configureEach {
