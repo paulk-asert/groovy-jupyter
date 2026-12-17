@@ -76,15 +76,20 @@ List<Map<String, Object>> asRows(Dataset<Row> df, int limit = 20) {
     }
 }
 
-/** Runs a query and shows its first rows as a table, as asRows does; statements with no result show nothing. */
-List<Map<String, Object>> sql(String query, int limit = 100) {
+/** Runs a query and shows its first 100 rows as a table, as asRows does; statements with no result show nothing. */
+List<Map<String, Object>> sql(String query) { sqlRows(query, 100, false) }
+
+/** As sql(query), showing the first limit rows. */
+List<Map<String, Object>> sql(String query, int limit) { sqlRows(query, limit, true) }
+
+private List<Map<String, Object>> sqlRows(String query, int limit, boolean chosen) {
     def df = spark.sql(query)
     if (!df.columns()) {
         return null
     }
     def rows = asRows(df, limit + 1)
     if (rows.size() > limit) {
-        println "first $limit rows; sql(query, n) fetches n"
+        println(chosen ? "first $limit rows" : "first $limit rows: sql(query, n) shows n")
     }
     rows.take(limit)
 }
