@@ -22,12 +22,16 @@
 // (@Grab can't import a BOM). matrix-jupyter registers renderers with the kernel, so a matrix
 // shows as a table and a chart as SVG. Smile's machine learning is in the smile profile:
 // profile 'matrix', 'smile'.
+//
+// slf4j-simple (at the kernel's warn level) comes first so that it's the logging backend used: without one
+// SLF4J prints a warning, and matrix-parquet, if you add it, brings Logback, which would print debug messages.
 if (Runtime.version().feature() < 21) {
     throw new IllegalStateException("Matrix needs JDK 21+, but this kernel runs JDK ${Runtime.version()}: " +
             "point argv[0] in the kernelspec's kernel.json at a newer java")
 }
 
 // %%
+@Grab('org.slf4j:slf4j-simple:2.0.20')
 @Grab('se.alipsa.matrix:matrix-core:3.9.0')
 @Grab('se.alipsa.matrix:matrix-csv:2.5.0')
 @Grab('se.alipsa.matrix:matrix-stats:2.5.3')
