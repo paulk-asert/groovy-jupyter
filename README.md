@@ -138,6 +138,7 @@ Load one in a cell of its own, as its imports apply to later cells only:
 
 ```groovy
 profile 'spark'       // Spark 4.3 driver in the kernel, bound to `spark`; asRows(df) shows a DataFrame
+profile 'spark-connect' // Spark Connect client to a server (SPARK_REMOTE), bound to `spark`; ship(Cls) uploads UDFs
 profile 'jitnn'       // jitNN on the CPU: Tensor, F, Grad, JitnnRuntime imported
 profile 'jitnn-gpu'   // jitNN on TornadoVM: Metal on macOS, else CUDA (no TornadoVM install needed)
 profiles()            // what's available and what's loaded, as a table

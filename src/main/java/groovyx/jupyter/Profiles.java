@@ -67,7 +67,7 @@ public final class Profiles {
     static final String SCRIPT_PREFIX = "profile_";
 
     /** Built-in profiles, shipped as resources under {@code groovyx/jupyter/profiles/}. */
-    static final List<String> BUILT_IN = List.of("spark", "jitnn", "jitnn-gpu");
+    static final List<String> BUILT_IN = List.of("spark", "spark-connect", "jitnn", "jitnn-gpu");
 
     private static final Pattern CELL_SEPARATOR = Pattern.compile("(?m)^//\\s*%%.*$");
 

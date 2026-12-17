@@ -128,7 +128,7 @@ class ProfilesTest {
         write("greet", GREET);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> evaluator.eval("profile 'nope'"));
-        assertTrue(e.getMessage().contains("greet, spark, jitnn, jitnn-gpu"), e.getMessage());
+        assertTrue(e.getMessage().contains("greet, spark, spark-connect, jitnn, jitnn-gpu"), e.getMessage());
     }
 
     @Test
@@ -148,7 +148,7 @@ class ProfilesTest {
         write("greet", GREET);
         evaluator.eval("profile 'greet'");
         List<Map<String, Object>> rows = (List<Map<String, Object>>) evaluator.eval("profiles()");
-        assertEquals(List.of("greet", "spark", "jitnn", "jitnn-gpu"), rows.stream().map(r -> r.get("profile")).toList());
+        assertEquals(List.of("greet", "spark", "spark-connect", "jitnn", "jitnn-gpu"), rows.stream().map(r -> r.get("profile")).toList());
         assertEquals("says hello", rows.get(0).get("description"));
         assertEquals(true, rows.get(0).get("loaded"));
         assertEquals("my own spark", rows.get(1).get("description"));
@@ -202,6 +202,30 @@ class ProfilesTest {
                 assertEquals(GroovyEvaluator.Syntax.COMPLETE, evaluator.checkSyntax(cell), name + ":\n" + cell);
             }
         }
+    }
+
+    @Test
+    void sparkConnectChecksItsServerBeforeDownloading() {
+        // the flag check or the server check stops cell 1; either way nothing is grabbed
+        System.setProperty("spark.remote", "sc://localhost:1");
+        try {
+            IllegalStateException e = assertThrows(IllegalStateException.class,
+                    () -> evaluator.eval("profile 'spark-connect'"));
+            assertTrue(e.getMessage().contains("java.nio") || e.getMessage().contains("No Spark Connect server at sc://localhost:1"),
+                    e.getMessage());
+            assertFalse(evaluator.getBinding().hasVariable("spark"));
+        } finally {
+            System.clearProperty("spark.remote");
+        }
+    }
+
+    @Test
+    void sparkAndSparkConnectDontMix() throws IOException {
+        write("spark", "spark = 'a stand-in for the spark profile'");
+        evaluator.eval("profile 'spark'");
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> evaluator.eval("profile 'spark-connect'"));
+        assertTrue(e.getMessage().contains("can't share a session"), e.getMessage());
     }
 
     @Test

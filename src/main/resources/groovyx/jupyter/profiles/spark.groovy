@@ -21,6 +21,10 @@
 // Cell 1 checks the JVM before cell 2 downloads Spark (~300 MB, cached afterwards).
 // Spark's launcher gives a driver these flags (org.apache.spark.launcher.JavaModuleOptions);
 // an in-kernel driver needs them in the kernelspec's argv.
+if ('spark-connect' in profiles().findAll { it.loaded }*.profile) {
+    throw new IllegalStateException("spark can't share a session with the spark-connect profile: both bring " +
+            'their own org.apache.spark.sql.SparkSession. Restart the kernel to switch')
+}
 def opens = [
         'java.base'         : ['java.lang', 'java.lang.invoke', 'java.lang.reflect', 'java.io', 'java.net', 'java.nio',
                                'java.util', 'java.util.concurrent', 'java.util.concurrent.atomic', 'jdk.internal.ref',
