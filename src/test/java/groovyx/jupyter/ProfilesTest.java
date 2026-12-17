@@ -206,17 +206,33 @@ class ProfilesTest {
 
     @Test
     void sparkConnectChecksItsServerBeforeDownloading() {
-        // the flag check or the server check stops cell 1; either way nothing is grabbed
+        // cell 1 stops before cell 2 grabs anything
         System.setProperty("spark.remote", "sc://localhost:1");
         try {
             IllegalStateException e = assertThrows(IllegalStateException.class,
                     () -> evaluator.eval("profile 'spark-connect'"));
-            assertTrue(e.getMessage().contains("java.nio") || e.getMessage().contains("No Spark Connect server at sc://localhost:1"),
-                    e.getMessage());
+            assertTrue(e.getMessage().contains("No Spark Connect server at sc://localhost:1"), e.getMessage());
             assertFalse(evaluator.getBinding().hasVariable("spark"));
         } finally {
             System.clearProperty("spark.remote");
         }
+    }
+
+    @Test
+    void aSparkRemoteVariableSetBeforeLoadingPicksTheServerAndHidesItsToken() {
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> evaluator.eval("sparkRemote = 'sc://localhost:2/;token=secret'\nprofile 'spark-connect'"));
+        assertTrue(e.getMessage().contains("No Spark Connect server at sc://localhost:2/ "), e.getMessage());
+        assertFalse(e.getMessage().contains("secret"), e.getMessage());
+    }
+
+    @Test
+    void aTornadoDriverVariableIsChecked() {
+        // only on JDK 22+ does the profile get as far as the driver; either way nothing is grabbed
+        Exception e = assertThrows(Exception.class,
+                () -> evaluator.eval("tornadoDriver = 'vulkan'\nprofile 'jitnn-gpu'"));
+        String expected = Runtime.version().feature() >= 22 ? "unknown TornadoVM driver 'vulkan'" : "JDK 22+";
+        assertTrue(e.getMessage().contains(expected), e.getMessage());
     }
 
     @Test

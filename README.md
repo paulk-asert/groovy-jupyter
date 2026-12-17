@@ -156,6 +156,11 @@ No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu
   check prerequisites, or add a jar that a later cell imports. Unlike in a notebook, a profile's
   `def` variables stay local: undeclared assignments (`spark = ...`), methods and imports carry into the session.
   The first `//` comment line is its description in `profiles()`.
+* **Settings:** a profile can read a variable set before it loads, for choices that don't change
+  what it grabs. `sparkRemote = 'sc://host:15002'` before `profile 'spark-connect'` picks the server
+  (else `SPARK_REMOTE`, else `sc://localhost:15002`), and `tornadoDriver = 'opencl'` before
+  `profile 'jitnn-gpu'` picks the GPU driver (else `GROOVY_JUPYTER_TORNADO_DRIVER`, else Metal on
+  macOS and CUDA elsewhere). A profile reads its settings once, when it loads.
 * **Imports:** a profile's imports reach later cells, but never take a name the session already
   has, so whichever profile imports `Row` first keeps it. A note suggests an alias for the other
   (`import org.duckdb.Row as DuckdbRow`). A cell's own import, by contrast, always replaces an

@@ -16,7 +16,11 @@
  *  specific language governing permissions and limitations
  *  under the License.
  */
-// jitNN on a GPU via TornadoVM: Metal on macOS, else CUDA (GROOVY_JUPYTER_TORNADO_DRIVER picks cuda, opencl or metal); JDK 22+
+// jitNN on a GPU via TornadoVM: Metal on macOS, else CUDA (tornadoDriver or GROOVY_JUPYTER_TORNADO_DRIVER picks cuda, opencl or metal); JDK 22+
+//
+// The driver: a tornadoDriver variable set before loading this profile, else the
+// groovy.jupyter.tornado.driver system property, else GROOVY_JUPYTER_TORNADO_DRIVER (e.g. in the
+// kernelspec's env), else metal on macOS and cuda elsewhere. It's read once, when the profile loads.
 //
 // No TornadoVM install needed: its runtime and one driver come from Maven Central. The kernelspec
 // needs no flags beyond jitnn's (--enable-native-access=ALL-UNNAMED only silences a JDK warning).
@@ -25,8 +29,12 @@ if (Runtime.version().feature() < 22) {
     throw new IllegalStateException("TornadoVM and jitNN need JDK 22+, but this kernel runs JDK ${Runtime.version()}: " +
             "point argv[0] in the kernelspec's kernel.json at a newer java")
 }
-def driver = System.getProperty('groovy.jupyter.tornado.driver', System.getenv('GROOVY_JUPYTER_TORNADO_DRIVER'))
-        ?: (System.getProperty('os.name').startsWith('Mac') ? 'metal' : 'cuda')
+def driver = (binding.hasVariable('tornadoDriver') && tornadoDriver ? tornadoDriver
+        : System.getProperty('groovy.jupyter.tornado.driver', System.getenv('GROOVY_JUPYTER_TORNADO_DRIVER'))
+        ?: (System.getProperty('os.name').startsWith('Mac') ? 'metal' : 'cuda')).toString().toLowerCase()
+if (!(driver in ['cuda', 'opencl', 'metal'])) {
+    throw new IllegalArgumentException("unknown TornadoVM driver '$driver': use cuda, opencl or metal")
+}
 ['tornado-runtime', "tornado-drivers-$driver"].each {
     groovy.grape.Grape.grab(classLoader: this.class.classLoader,
             group: 'io.github.beehive-lab', module: it.toString(), version: '8.3.0-jdk22plus')
@@ -49,7 +57,8 @@ try {
 if (device == null) {
     JitnnRuntime.setBackend(ModuleLayer.boot().findModule('jdk.incubator.vector').present ? Backend.CPU : Backend.REFERENCE)
     throw new IllegalStateException("TornadoVM's $tornadoDriver driver found no device, so jitNN uses ${JitnnRuntime.backend()}. " +
-            'Set GROOVY_JUPYTER_TORNADO_DRIVER (cuda, opencl or metal) in the kernelspec env to try another driver')
+            'Try another driver (cuda, opencl or metal): set tornadoDriver before loading this profile, ' +
+            'or GROOVY_JUPYTER_TORNADO_DRIVER in the kernelspec env')
 }
 if (JitnnRuntime.backend() != Backend.TORNADO) {
     JitnnRuntime.setBackend(Backend.TORNADO) // the jitnn profile, loaded earlier, chose the CPU
