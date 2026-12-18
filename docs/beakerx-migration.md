@@ -51,6 +51,9 @@ The profile has small stand-ins for these, not BeakerX's jars, so it adds nothin
 classpath. It can't help with what a notebook's own libraries need, such as an old version that
 fails on a recent JDK or a download link that has gone.
 
+[`candles-beakerx.ipynb`](../notebooks/candles-beakerx.ipynb) is BeakerX's `Candles.ipynb` run this
+way: only where it reads its spreadsheets has changed.
+
 To leave BeakerX behind instead, port the notebook with the substitutions below.
 
 ## The five substitutions
