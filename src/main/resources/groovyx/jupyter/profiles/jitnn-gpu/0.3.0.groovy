@@ -58,7 +58,7 @@ if (!(driver in ['cuda', 'opencl', 'metal'])) {
 tornadoDriver = driver
 
 // %%
-profile 'jitnn:0.1.0' // the jitNN this version of the profile was made for
+profile 'jitnn:0.3.0' // the jitNN this version of the profile was made for
 
 // %%
 import ai.beestream.jitnn.Backend

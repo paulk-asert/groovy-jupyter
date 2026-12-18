@@ -16,7 +16,7 @@
  *  specific language governing permissions and limitations
  *  under the License.
  */
-// jitNN 0.1.0 (tensors, autograd, layers and classical ML on TornadoVM), on the CPU; JDK 22+
+// jitNN 0.3.0 (tensors, autograd, layers and classical ML on TornadoVM), on the CPU; JDK 22+
 //
 // The CPU backend uses the Vector API when the kernel's JVM has the jdk.incubator.vector module
 // (the kernelspec's default --add-modules=ALL-SYSTEM adds it), else jitNN's scalar reference backend. For a GPU, load jitnn-gpu instead (it loads this profile itself).
@@ -32,7 +32,7 @@ if (ModuleLayer.boot().findModule('jdk.incubator.vector').empty) {
 // %%
 // jitNN declares TornadoVM's API and library modules provided, and refers to all of them
 // whatever the backend (jitNN's docs/INSTALL.md), so they come along here
-@Grab('ai.beestream:jitnn-nn:0.1.0')
+@Grab('ai.beestream:jitnn-nn:0.3.0')
 @Grab('io.github.beehive-lab:tornado-api:8.3.0-jdk22plus')
 @Grab('io.github.beehive-lab:tornado-cublas:8.3.0-jdk22plus')
 @Grab('io.github.beehive-lab:tornado-cudnn:8.3.0-jdk22plus')
