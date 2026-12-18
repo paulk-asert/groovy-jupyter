@@ -128,7 +128,7 @@ class ProfilesTest {
         write("greet", GREET);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> evaluator.eval("profile 'nope'"));
-        assertTrue(e.getMessage().contains("greet, beakerx, dflib, dl4j, jitnn, jitnn-gpu, matrix, slf4j-fallback, slf4j-quiet, smile, spark, spark-connect, tablesaw"), e.getMessage());
+        assertTrue(e.getMessage().contains("greet, beakerx, dflib, dl4j, jitnn, jitnn-gpu, log4j-quiet, matrix, slf4j-fallback, slf4j-quiet, smile, spark, spark-connect, tablesaw"), e.getMessage());
     }
 
     @Test
@@ -148,7 +148,7 @@ class ProfilesTest {
         write("greet", GREET);
         evaluator.eval("profile 'greet'");
         List<Map<String, Object>> rows = (List<Map<String, Object>>) evaluator.eval("profiles()");
-        assertEquals(List.of("greet", "spark", "beakerx", "dflib", "dl4j", "jitnn", "jitnn-gpu", "matrix", "slf4j-fallback", "slf4j-quiet", "smile", "spark-connect", "tablesaw"),
+        assertEquals(List.of("greet", "spark", "beakerx", "dflib", "dl4j", "jitnn", "jitnn-gpu", "log4j-quiet", "matrix", "slf4j-fallback", "slf4j-quiet", "smile", "spark-connect", "tablesaw"),
                 rows.stream().map(r -> r.get("profile")).toList());
         assertEquals("says hello", rows.get(0).get("description"));
         assertEquals("unversioned", rows.get(0).get("loaded"));

@@ -42,6 +42,7 @@ profiles()   // what's available and what's loaded, as a table
 | `dflib` | DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+) |
 | `slf4j-quiet` | SLF4J logging at warnings and errors, and `logLevel(...)` to see more (see [Logging](#logging)) |
 | `slf4j-fallback` | As `slf4j-quiet`, but only if you haven't chosen a backend; profiles whose libraries log use it |
+| `log4j-quiet` | As `slf4j-quiet`, and Log4j 2 API logging (Apache POI's) sent through it |
 | `beakerx` | Runs BeakerX notebooks: `%%classpath`, `%import`, `OutputCell`, `Plot`, `TimePlot` and `Histogram` |
 
 No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu` loads
@@ -107,6 +108,10 @@ if there's none, and otherwise sets the one there to warnings, unless a library 
 then restart the kernel. Profiles whose libraries log (`tablesaw`, `dflib`, `matrix`, `smile`) load
 `profile 'slf4j-fallback'` instead, which adds the same quiet backend only if there's none: to use
 your own, `@Grab` it, or name it with SLF4J's `slf4j.provider` system property, before loading them.
+Some libraries, Apache POI among them, log through the Log4j 2 API instead, which without a
+backend prints "Log4j API could not find a logging provider". `profile 'log4j-quiet'` loads
+`slf4j-quiet` and sends Log4j's logging through it, so the same levels and `logLevel(...)` apply;
+it leaves a session that has `log4j-core` as it is. Like `slf4j-quiet`, load it before the libraries log.
 Either way, to see more while you look into something, then go back:
 
 ```groovy
