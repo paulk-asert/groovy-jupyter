@@ -98,7 +98,8 @@ the kernel does.
 | [houseprices](notebooks/houseprices.ipynb) | Predicting house prices with linear regression, using Smile | 25+ |
 | [tornadoes](notebooks/tornadoes.ipynb) | 65 years of US tornadoes with Tablesaw and GINQ, mapped on a GPU | 22+, or 17+ without the map |
 | [life-expectancy](notebooks/life-expectancy.ipynb) | World Bank data from CSV, Excel and JSON with DFLib, charted with ECharts and Matrix | 21+ |
-| [candles](notebooks/candles.ipynb) | Did COVID-19 change scented candle reviews? Excel with Apache POI, and SVG charts | 17+ |
+| [visrec](notebooks/visrec.ipynb) | Which fruit is it? Four image classifiers behind JSR 381: a closure, DuckDB, Deep Netts and jitNN | 22+, or 17+ without jitNN |
+| [candles](notebooks/candles.ipynb) | Did COVID-19 change scented candle reviews? Excel with Apache Fesod, and SVG charts | 17+ |
 | [languageprocessing](notebooks/languageprocessing.ipynb) | Language detection, named entities and more with Apache OpenNLP | 21+ |
 | [ai](notebooks/ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [spark](notebooks/spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
@@ -119,7 +120,7 @@ Load one in a cell of its own, as its imports apply to later cells. `profiles()`
 | `smile`, `dl4j` | Smile 7 and DeepLearning4j machine learning |
 | `jitnn`, `jitnn-gpu` | jitNN machine learning on the CPU, or on a GPU through TornadoVM |
 | `tablesaw`, `dflib`, `matrix` | Data frames and charts |
-| `slf4j-quiet`, `slf4j-fallback` | Quiet logging for libraries that use SLF4J, and `logLevel(...)` to see more |
+| `slf4j-quiet`, `slf4j-fallback`, `log4j-quiet` | Quiet logging for libraries that use SLF4J or the Log4j 2 API, and `logLevel(...)` to see more |
 | `beakerx` | Runs notebooks written for BeakerX nearly as they are |
 
 [Profiles](docs/profiles.md) covers versions and pinning, writing your own, settings, imports

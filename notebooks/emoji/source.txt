@@ -1,0 +1,13 @@
+One 128x128 (Noto) or 72x72 (Twemoji) image for each of eight fruit, in three emoji art styles,
+as used by https://github.com/paulk-asert/groovy-visrec:
+
+noto2d   Noto Color Emoji, 2D images. Apache License 2.0.
+         https://github.com/googlefonts/noto-emoji (2D/png/128/emoji_u<code>.png)
+noto3d   Noto Color Emoji, 3D images. Apache License 2.0.
+         https://github.com/googlefonts/noto-emoji (3D/png/128/emoji_u<code>.png)
+twemoji  Twemoji graphics, Copyright Twitter, Inc and other contributors. CC BY 4.0:
+         https://creativecommons.org/licenses/by/4.0/
+         https://github.com/jdecked/twemoji (assets/72x72/<code>.png)
+
+Codes: apple 1f34e, cherry 1f352, strawberry 1f353, orange 1f34a, peach 1f351, banana 1f34c,
+lemon 1f34b, grape 1f347. The files are unchanged except for their names.
