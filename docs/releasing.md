@@ -72,14 +72,15 @@ step logs a warning and is skipped.
    ```
    cd notebooks
    for nb in *.ipynb; do
-     jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 "$nb" \
-       || echo "FAILED: $nb"
+     jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 \
+       --ExecutePreprocessor.record_timing=False "$nb" || echo "FAILED: $nb"
    done
    ```
 
-   A notebook that fails is left as it was. Some need something running first, which each says
-   in its opening cell: a Spark Connect server, say, or Ollama. `colab-kernel-bootstrap` runs only
-   in Colab, so it always fails here; leave it as it is.
+   `record_timing=False` stops `nbconvert` stamping each cell with the time it ran, so a
+   notebook changes only where its output does. A notebook that fails is left as it was. Some
+   need something running first, which each says in its opening cell: a Spark Connect server, say,
+   or Ollama. `colab-kernel-bootstrap` runs only in Colab, so it always fails here; leave it as it is.
 
    The saved notebooks keep no stderr output, such as Spark's start-up logging. To remove it
    (on files `nbconvert` just wrote, this changes nothing else):
@@ -92,6 +93,25 @@ step logs a warning and is skipped.
        for cell in nb.cells:
            if 'outputs' in cell:
                cell.outputs = [o for o in cell.outputs if o.get('name') != 'stderr']
+       nbformat.write(nb, name)
+   EOF
+   ```
+
+   Running a notebook in JupyterLab also saves a PNG copy of each Vega-Lite chart, which is what
+   GitHub shows; running it as above doesn't. To add the copies, with `vl-convert`
+   (`pip install vl-convert-python`), which draws Vega-Lite without a browser:
+
+   ```
+   python3 - *.ipynb <<'EOF'
+   import sys, base64, nbformat, vl_convert
+   for name in sys.argv[1:]:
+       nb = nbformat.read(name, as_version=4)
+       for cell in nb.cells:
+           for output in cell.get('outputs', []):
+               data = output.get('data', {})
+               spec = data.get('application/vnd.vegalite.v5+json')
+               if spec and 'image/png' not in data:
+                   data['image/png'] = base64.b64encode(vl_convert.vegalite_to_png(spec, scale=1)).decode()
        nbformat.write(nb, name)
    EOF
    ```
