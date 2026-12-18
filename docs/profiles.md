@@ -34,7 +34,7 @@ profiles()   // what's available and what's loaded, as a table
 | `spark` | A Spark 4.3 driver in the kernel, as `spark`; `sql 'select ...'` shows a result as a table |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `sql`, and `ship(SomeClass)` to upload UDFs |
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
-| `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, else CUDA, with no TornadoVM install needed |
+| `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL, with no TornadoVM install needed |
 | `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
 | `dl4j` | DeepLearning4j, with ND4J's native libraries for this machine only |
 | `matrix` | Matrix tables, statistics and charts, at the versions its BOM pins together |
@@ -93,7 +93,7 @@ A profile can read a variable set before it loads, for choices that don't change
 what it grabs. `sparkRemote = 'sc://host:15002'` before `profile 'spark-connect'` picks the server
 (else `SPARK_REMOTE`, else `sc://localhost:15002`), and `tornadoDriver = 'opencl'` before
 `profile 'jitnn-gpu'` picks the GPU driver (else `GROOVY_JUPYTER_TORNADO_DRIVER`, else Metal on
-macOS and CUDA elsewhere). A profile reads its settings once, when it loads.
+macOS, CUDA with an NVIDIA GPU, and OpenCL otherwise). A profile reads its settings once, when it loads.
 
 ## Imports
 

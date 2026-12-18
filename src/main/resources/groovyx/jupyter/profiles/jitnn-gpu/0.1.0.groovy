@@ -16,22 +16,38 @@
  *  specific language governing permissions and limitations
  *  under the License.
  */
-// jitNN on a GPU via TornadoVM: Metal on macOS, else CUDA (tornadoDriver or GROOVY_JUPYTER_TORNADO_DRIVER picks cuda, opencl or metal); JDK 22+
+// jitNN on a GPU via TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL (tornadoDriver or GROOVY_JUPYTER_TORNADO_DRIVER picks one); JDK 22+
 //
 // The driver: a tornadoDriver variable set before loading this profile, else the
 // groovy.jupyter.tornado.driver system property, else GROOVY_JUPYTER_TORNADO_DRIVER (e.g. in the
-// kernelspec's env), else metal on macOS and cuda elsewhere. It's read once, when the profile loads.
+// kernelspec's env), else the one for this machine: metal on macOS, cuda if nvidia-smi finds an NVIDIA
+// GPU, else opencl, which Intel and AMD GPUs use (and NVIDIA's, through its display driver). It's
+// chosen before grabbing, as TornadoVM sets itself up once per JVM. It's read once, when the profile loads.
+// The cuda driver compiles with NVRTC, which comes with the CUDA Toolkit, not the display driver:
+// without the toolkit, use opencl.
 //
 // No TornadoVM install needed: its runtime and one driver come from Maven Central. The kernelspec
 // needs no flags beyond its defaults (their --enable-native-access=ALL-UNNAMED only silences a JDK warning).
 // After the jitnn profile, this moves jitNN from the CPU to the GPU; tensors made before stay where they are.
+/** Whether nvidia-smi, which comes with NVIDIA's display driver, lists a GPU. Private: not for later cells. */
+private boolean nvidiaGpu() {
+    try {
+        def process = ['nvidia-smi', '-L'].execute()
+        process.consumeProcessErrorStream(new StringBuilder())
+        def gpus = process.text
+        process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0 && gpus.contains('GPU')
+    } catch (IOException e) {
+        false // no nvidia-smi
+    }
+}
+
 if (Runtime.version().feature() < 22) {
     throw new IllegalStateException("TornadoVM and jitNN need JDK 22+, but this kernel runs JDK ${Runtime.version()}: " +
             "point argv[0] in the kernelspec's kernel.json at a newer java")
 }
 def driver = (binding.hasVariable('tornadoDriver') && tornadoDriver ? tornadoDriver
         : System.getProperty('groovy.jupyter.tornado.driver', System.getenv('GROOVY_JUPYTER_TORNADO_DRIVER'))
-        ?: (System.getProperty('os.name').startsWith('Mac') ? 'metal' : 'cuda')).toString().toLowerCase()
+        ?: (System.getProperty('os.name').startsWith('Mac') ? 'metal' : nvidiaGpu() ? 'cuda' : 'opencl')).toString().toLowerCase()
 if (!(driver in ['cuda', 'opencl', 'metal'])) {
     throw new IllegalArgumentException("unknown TornadoVM driver '$driver': use cuda, opencl or metal")
 }
@@ -56,8 +72,9 @@ try {
 }
 if (device == null) {
     JitnnRuntime.setBackend(ModuleLayer.boot().findModule('jdk.incubator.vector').present ? Backend.CPU : Backend.REFERENCE)
+    def other = tornadoDriver == 'cuda' ? 'opencl (cuda needs the CUDA Toolkit)' : tornadoDriver == 'opencl' ? 'cuda' : 'opencl'
     throw new IllegalStateException("TornadoVM's $tornadoDriver driver found no device, so jitNN uses ${JitnnRuntime.backend()}. " +
-            'Try another driver (cuda, opencl or metal): set tornadoDriver before loading this profile, ' +
+            "Try $other: set tornadoDriver before loading this profile (in a new session), " +
             'or GROOVY_JUPYTER_TORNADO_DRIVER in the kernelspec env')
 }
 if (JitnnRuntime.backend() != Backend.TORNADO) {
