@@ -64,9 +64,39 @@ step logs a warning and is skipped.
 
 ## Checklist
 
-1. **Notebooks.** With `./gradlew installKernelSpec` (plus the Spark
-   `-PjvmArgs`), run at least `iris`, `whisky` and `spark` top to bottom and
-   save them, so their metadata shows the released Groovy version.
+1. **Notebooks.** Install the kernel from `main` with the flags the Spark notebooks list
+   (`./gradlew installKernelSpec -PjavaHome=/path/to/jdk25 -PjvmArgs='...'`), then run every
+   notebook and save it, so its output comes from the release and its metadata shows the
+   released Groovy version:
+
+   ```
+   cd notebooks
+   for nb in *.ipynb; do
+     jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 "$nb" \
+       || echo "FAILED: $nb"
+   done
+   ```
+
+   A notebook that fails is left as it was. Some need something running first, which each says
+   in its opening cell: a Spark Connect server, say, or Ollama. `colab-kernel-bootstrap` runs only
+   in Colab, so it always fails here; leave it as it is.
+
+   The saved notebooks keep no stderr output, such as Spark's start-up logging. To remove it
+   (on files `nbconvert` just wrote, this changes nothing else):
+
+   ```
+   python3 - *.ipynb <<'EOF'
+   import sys, nbformat
+   for name in sys.argv[1:]:
+       nb = nbformat.read(name, as_version=4)
+       for cell in nb.cells:
+           if 'outputs' in cell:
+               cell.outputs = [o for o in cell.outputs if o.get('name') != 'stderr']
+       nbformat.write(nb, name)
+   EOF
+   ```
+
+   Then check `git diff --stat`, and look over any notebook whose output changed a lot.
 2. **Dry run.** Actions → Release → *Run workflow* on `main`. Download the
    `kernelspec` artifact and install it on a machine (or container) that
    has never had the kernel:
