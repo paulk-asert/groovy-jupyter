@@ -109,4 +109,8 @@ install cell, and reload the tab.
 ## Binder
 
 The Binder badge on the [README](../README.md) builds an image with JDK 25 and the kernel from
-`main`, as set up in [binder/](../binder/), and opens the example notebooks.
+`main`, as set up in [binder/](../binder/), and opens the example notebooks. Its kernelspec has
+the flags `spark.ipynb` needs. Binder gives each session about 2 GB of memory and no GPU, so
+jitNN runs on the CPU there. Three notebooks need things Binder doesn't have: `ai.ipynb` needs
+an Ollama server, `spark-connect.ipynb` a Spark Connect server, and
+`colab-kernel-bootstrap.ipynb` is for Colab.

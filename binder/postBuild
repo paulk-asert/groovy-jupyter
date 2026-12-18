@@ -30,8 +30,15 @@ curl -fsSL "https://api.adoptium.net/v3/binary/latest/25/ga/linux/${JDK_ARCH}/jd
     | tar xz -C "$HOME/jdk25" --strip-components=1
 "$HOME/jdk25/bin/java" -version
 
-# build the kernel and install the kernelspec (records the JDK 25 path)
-./gradlew --no-daemon installKernelSpec -PjavaHome="$HOME/jdk25"
+# build the kernel and install the kernelspec (records the JDK 25 path), with the flags
+# spark.ipynb needs, as its profile lists them
+SPARK_FLAGS="-XX:+IgnoreUnrecognizedVMOptions --sun-misc-unsafe-memory-access=allow"
+for p in java.lang java.lang.invoke java.lang.reflect java.io java.net java.nio java.util \
+         java.util.concurrent java.util.concurrent.atomic jdk.internal.ref sun.nio.ch sun.nio.cs sun.util.calendar; do
+    SPARK_FLAGS="$SPARK_FLAGS --add-opens=java.base/$p=ALL-UNNAMED"
+done
+SPARK_FLAGS="$SPARK_FLAGS --add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED"
+./gradlew --no-daemon installKernelSpec -PjavaHome="$HOME/jdk25" -PjvmArgs="$SPARK_FLAGS"
 jupyter kernelspec list
 
 # pre-warm the Grape cache for the headline notebooks so their first cell is fast
