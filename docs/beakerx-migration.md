@@ -109,7 +109,7 @@ its port in this repository:
 | `Iris.ipynb` | [`iris.ipynb`](../notebooks/iris.ipynb) | GINQ `groupby ... into` stats; Smile 7 data frame, LOOCV splits and metrics; confusion matrix as auto-table; Smile Vega-Lite scatter with misclassification rings |
 | `HousePrices.ipynb` | [`houseprices.ipynb`](../notebooks/houseprices.ipynb) | Smile 7 data frame (unzipped via `GZIPInputStream`) and OLS R² comparison table; Smile Vega-Lite histogram and layered fit-line scatter |
 | `LanguageProcessing.ipynb` | [`languageprocessing.ipynb`](../notebooks/languageprocessing.ipynb) | OpenNLP models via Maven Central `@Grab`s where available; cached classic models; results as tables |
-| `Candles.ipynb` | [`candles.ipynb`](../notebooks/candles.ipynb) | tablesaw-excel → Apache POI `@Grab`; SVG time series with reference line; error-whisker bars |
+| `Candles.ipynb` | [`candles.ipynb`](../notebooks/candles.ipynb) | tablesaw-excel → Apache Fesod `@Grab` (rows read into a Groovy class); SVG time series with reference line; error-whisker bars |
 
 Not ported: `WhiskeyWayang` (pending an Apache Wayang version refresh),
 `WhiskeyIgnite` (Ignite 2.x needs `--add-opens` JVM flags on modern JDKs),
