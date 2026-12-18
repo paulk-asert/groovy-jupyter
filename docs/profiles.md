@@ -43,6 +43,10 @@ profiles()   // what's available and what's loaded, as a table
 | `slf4j-quiet` | SLF4J logging at warnings and errors, and `logLevel(...)` to see more (see [Logging](#logging)) |
 | `slf4j-fallback` | As `slf4j-quiet`, but only if you haven't chosen a backend; profiles whose libraries log use it |
 | `log4j-quiet` | As `slf4j-quiet`, and Log4j 2 API logging (Apache POI's) sent through it |
+| `duckdb` | [DuckDB](https://duckdb.org/) as `duckdb`, a Groovy `Sql` on an in-memory database: `duckdb.rows 'select ...'` shows a table |
+| `groovy-yaml`, `groovy-toml` | YAML and TOML with Groovy's slurpers and builders (bring Jackson) |
+| `groovy-templates` | Groovy's template engines, including `MarkupTemplateEngine` |
+| `groovy-dateutil`, `groovy-contracts`, `groovy-typecheckers`, `groovy-jmx` | Groovy's other modules, from `Date` extension methods to design by contract |
 | `beakerx` | Runs BeakerX notebooks: `%%classpath`, `%import`, `OutputCell`, `Plot`, `TimePlot` and `Histogram` |
 
 No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu` loads
@@ -98,6 +102,31 @@ has, so whichever profile imports `Row` first keeps it. A note suggests an alias
 (`import org.duckdb.Row as DuckdbRow`). A cell's own import, by contrast, always replaces an
 earlier one of the same name, as a later assignment replaces a variable. `imports()` lists
 what later cells get and where each import came from.
+
+## Groovy's modules
+
+The kernel comes with Groovy's `groovy-json`, `groovy-xml`, `groovy-sql`, `groovy-csv`,
+`groovy-ginq`, `groovy-datetime` and `groovy-nio` modules, so they need no `@Grab`. Groovy's other
+modules come as profiles named after them, such as `profile 'groovy-yaml'`. Each grabs the version
+of Groovy the kernel runs, where `@Grab('org.apache.groovy:groovy-yaml:6.0.1')` would mix versions
+once the kernel is upgraded.
+
+A JDBC driver that a notebook grabs works with the bundled `groovy.sql.Sql`, as
+`Sql.newInstance('jdbc:h2:mem:')` would anywhere else.
+
+## DuckDB
+
+`profile 'duckdb'` opens an in-memory [DuckDB](https://duckdb.org/) database as `duckdb`, a Groovy
+`Sql`, so all of Groovy SQL applies. Its `rows` are a list of maps, which shows as a table, and
+DuckDB reads CSV, Parquet and JSON files directly. A GString's values become query parameters:
+
+```groovy
+minimum = 3
+duckdb.rows "select Distillery, Smoky from 'whisky.csv' where Smoky >= $minimum"
+```
+
+For a database in a file, set `duckdbUrl = 'jdbc:duckdb:data.duckdb'` before loading the profile.
+There's no `sql '...'` helper, as the Spark profiles have, so the two never clash.
 
 ## Logging
 

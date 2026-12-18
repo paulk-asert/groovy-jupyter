@@ -29,7 +29,8 @@ What you get
 ------------
 
 * **Notebook sessions:** variables, methods, classes and imports carry from cell to cell.
-* **Any library:** `@Grab` brings it from Maven Central, or your own repository.
+* **Any library:** `@Grab` brings it from Maven Central, or your own repository. Groovy's JSON,
+  XML, SQL, CSV, GINQ, date-time and NIO modules come with the kernel.
 * **Rich output:** lists of maps, maps and GINQ results show as tables, and SVG, PNG, HTML,
   Markdown and Vega-Lite charts display directly, updating in place if you like.
 * **Profiles:** one line sets a session up for one kind of work, such as `profile 'spark'`,
@@ -122,6 +123,8 @@ Load one in a cell of its own, as its imports apply to later cells. `profiles()`
 | `smile`, `dl4j` | Smile 7 and DeepLearning4j machine learning |
 | `jitnn`, `jitnn-gpu` | jitNN machine learning on the CPU, or on a GPU through TornadoVM |
 | `tablesaw`, `dflib`, `matrix` | Data frames and charts |
+| `duckdb` | DuckDB as `duckdb`, a Groovy `Sql`: `duckdb.rows "select * from 'data.csv'"` shows a table |
+| `groovy-yaml`, `groovy-toml`, `groovy-templates`, ... | Groovy's other modules, at the kernel's Groovy version |
 | `slf4j-quiet`, `slf4j-fallback`, `log4j-quiet` | Quiet logging for libraries that use SLF4J or the Log4j 2 API, and `logLevel(...)` to see more |
 | `beakerx` | Runs notebooks written for BeakerX nearly as they are |
 
