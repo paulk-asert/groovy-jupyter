@@ -27,7 +27,7 @@ kernel-side changes**. Verified against Zeppelin 0.12.1.
 ## Prerequisites
 
 1. The Groovy kernelspec installed for the user running Zeppelin
-   (`./gradlew installKernelSpec ...` — see the [README](../README.md)).
+   (`./gradlew installKernelSpec ...`: see [Installing](installing.md#build-from-source)).
 2. A Python environment for the bridge's sidecar process, findable as
    `python` on the Zeppelin daemon's `PATH` (or configured via the
    `zeppelin.python` interpreter property):

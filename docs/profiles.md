@@ -1,0 +1,131 @@
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+
+
+# Profiles
+
+A profile sets a session up for one kind of work, as the first cells of a notebook would:
+it grabs the dependencies, checks the JVM has what they need, and binds ready-made variables.
+Load one in a cell of its own, as its imports apply to later cells only:
+
+```groovy
+profile 'spark'
+profiles()   // what's available and what's loaded, as a table
+```
+
+| Profile | What it sets up |
+|---|---|
+| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `sql 'select ...'` shows a result as a table |
+| `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `sql`, and `ship(SomeClass)` to upload UDFs |
+| `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
+| `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, else CUDA, with no TornadoVM install needed |
+| `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
+| `dl4j` | DeepLearning4j, with ND4J's native libraries for this machine only |
+| `matrix` | Matrix tables, statistics and charts, at the versions its BOM pins together |
+| `tablesaw` | Tablesaw data frames, shown as HTML tables |
+| `dflib` | DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+) |
+| `slf4j-quiet` | SLF4J logging at warnings and errors, and `logLevel(...)` to see more (see [Logging](#logging)) |
+| `slf4j-fallback` | As `slf4j-quiet`, but only if you haven't chosen a backend; profiles whose libraries log use it |
+| `beakerx` | Runs BeakerX notebooks: `%%classpath`, `%import`, `OutputCell`, `Plot`, `TimePlot` and `Histogram` |
+
+No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu` loads
+`jitnn` itself.
+
+## Versions
+
+A profile is versioned after its main component (Spark's version for `spark`,
+Matrix's BOM for `matrix`), and the kernel keeps every version it has released. Pin one to keep
+a notebook running as it did, whatever later kernels bring:
+
+```groovy
+profile 'spark'           // the newest this kernel has
+profile 'spark:4.3'       // the newest 4.3.x (4.3 matches 4.3.0 and 4.3.2, not 4.30.0)
+profile 'spark:4.3.0'     // exactly 4.3.0
+profile spark: '4.3', matrix: '2.6'
+```
+
+Versions compare numerically (4.10.0 comes after 4.2.0), and pre-releases (`4.4.0-rc1`) load
+only when asked for or when nothing else matches. "Newest" means newest in the installed
+kernel, so an unpinned notebook changes only when the kernel is upgraded. A session can't
+unload a profile, so asking for a different version of a loaded one is an error: restart
+the kernel. `profiles()` lists the versions of each and which is loaded.
+
+JVM flags can't be added to a running kernel, so a profile that needs them (Spark's
+`--add-opens`) stops before downloading anything and lists the flags to add to `argv` in the
+kernelspec's `kernel.json` (see [Installing](installing.md#jvm-flags)). Similarly for JDK
+versions (jitNN needs 22+).
+
+## Your own profiles
+
+Put `name.groovy` in `~/.groovy-jupyter/profiles` (or a directory on the
+`GROOVY_JUPYTER_PROFILE_PATH`); it replaces a built-in profile of the same name, except where
+a version is asked for. For versions of your own, use `name/<version>.groovy` files.
+`profile '/path/to/file.groovy'` loads a file directly. A profile is Groovy code split into
+cells by `// %%` lines, each compiled after the one before it ran, so an early cell can
+check prerequisites, or add a jar that a later cell imports. Unlike in a notebook, a profile's
+`def` variables stay local: undeclared assignments (`spark = ...`), methods and imports carry into the
+session. The first `//` comment line is its description in `profiles()`.
+
+## Settings
+
+A profile can read a variable set before it loads, for choices that don't change
+what it grabs. `sparkRemote = 'sc://host:15002'` before `profile 'spark-connect'` picks the server
+(else `SPARK_REMOTE`, else `sc://localhost:15002`), and `tornadoDriver = 'opencl'` before
+`profile 'jitnn-gpu'` picks the GPU driver (else `GROOVY_JUPYTER_TORNADO_DRIVER`, else Metal on
+macOS and CUDA elsewhere). A profile reads its settings once, when it loads.
+
+## Imports
+
+A profile's imports reach later cells, but never take a name the session already
+has, so whichever profile imports `Row` first keeps it. A note suggests an alias for the other
+(`import org.duckdb.Row as DuckdbRow`). A cell's own import, by contrast, always replaces an
+earlier one of the same name, as a later assignment replaces a variable. `imports()` lists
+what later cells get and where each import came from.
+
+## Logging
+
+Libraries that log through SLF4J need a backend for it, or SLF4J prints
+"No SLF4J providers were found", and some bring one that prints debug messages. Load
+`profile 'slf4j-quiet'` before them for warnings and errors only. Loaded later it adds a backend
+if there's none, and otherwise sets the one there to warnings, unless a library has already logged:
+then restart the kernel. Profiles whose libraries log (`tablesaw`, `dflib`, `matrix`, `smile`) load
+`profile 'slf4j-fallback'` instead, which adds the same quiet backend only if there's none: to use
+your own, `@Grab` it, or name it with SLF4J's `slf4j.provider` system property, before loading them.
+Either way, to see more while you look into something, then go back:
+
+```groovy
+logLevel('org.apache.parquet', 'debug')  // one library
+logLevel('debug')                        // everything
+logLevel('warn')                         // all back to quiet
+```
+
+## Profile kernels
+
+Set `GROOVY_JUPYTER_PROFILE` (comma-separated, e.g. `spark:4.3,matrix`) in a kernelspec's
+`env` to load profiles before the first cell runs. Paired with that kernelspec's JDK and flags,
+this gives a "Groovy (Spark)" or "Groovy (GPU)" entry in the kernel picker. For example:
+
+```json
+"env": {"GROOVY_JUPYTER_PROFILE": "jitnn-gpu", "GROOVY_JUPYTER_TORNADO_DRIVER": "opencl"}
+```
+
+## BeakerX
+
+`profile 'beakerx'` runs many notebooks written for BeakerX nearly as they are: see the
+[BeakerX migration guide](beakerx-migration.md).
