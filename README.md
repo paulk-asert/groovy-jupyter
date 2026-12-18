@@ -100,6 +100,7 @@ the kernel does.
 | [life-expectancy](notebooks/life-expectancy.ipynb) | World Bank data from CSV, Excel and JSON with DFLib, charted with ECharts and Matrix | 21+ |
 | [visrec](notebooks/visrec.ipynb) | Which fruit is it? Four image classifiers behind JSR 381: a closure, DuckDB, Deep Netts and jitNN | 22+, or 17+ without jitNN |
 | [candles](notebooks/candles.ipynb) | Did COVID-19 change scented candle reviews? Excel with Apache Fesod, and SVG charts | 17+ |
+| [candles-svg](notebooks/candles-svg.ipynb) | The same with hand-rolled SVG charts | 17+ |
 | [languageprocessing](notebooks/languageprocessing.ipynb) | Language detection, named entities and more with Apache OpenNLP | 21+ |
 | [ai](notebooks/ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [spark](notebooks/spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
