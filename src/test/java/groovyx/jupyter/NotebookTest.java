@@ -131,9 +131,22 @@ class NotebookTest {
             svg.append("</g>");
         }
         svg.append("</defs><use xlink:href='#l7'/></svg>");
-        long start = System.nanoTime();
-        assertFalse(SvgRaster.rasterize(svg.toString()).isPresent());
-        assertTrue(System.nanoTime() - start < 10_000_000_000L, "refused without drawing it");
+        java.util.List<java.util.logging.LogRecord> logged = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.logging.Handler handler = new java.util.logging.Handler() {
+            @Override public void publish(java.util.logging.LogRecord record) { logged.add(record); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        java.util.logging.Logger jsvg = SvgRaster.JSVG_LOGGER;
+        jsvg.addHandler(handler);
+        try {
+            long start = System.nanoTime();
+            assertFalse(SvgRaster.rasterize(svg.toString()).isPresent());
+            assertTrue(System.nanoTime() - start < 10_000_000_000L, "refused without drawing it");
+            assertEquals(java.util.List.of(), logged, "and without a stack trace in the cell's output");
+        } finally {
+            jsvg.removeHandler(handler);
+        }
     }
 
     @Test

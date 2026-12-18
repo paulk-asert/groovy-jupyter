@@ -66,6 +66,17 @@ final class SvgRaster {
                     DocumentLimits.DEFAULT_MAX_USE_NESTING_DEPTH, MAX_ELEMENTS))
             .build();
 
+    /**
+     * jsvg logs a stack trace through java.util.logging when it can't read a document, which would land in
+     * the cell's output; here that only means the SVG is shown without a PNG copy, so it's turned off.
+     * Held here because java.util.logging keeps loggers only weakly, and a new one would log again.
+     */
+    static final java.util.logging.Logger JSVG_LOGGER = java.util.logging.Logger.getLogger("com.github.weisj.jsvg");
+
+    static {
+        JSVG_LOGGER.setLevel(java.util.logging.Level.OFF);
+    }
+
     private SvgRaster() {
     }
 
