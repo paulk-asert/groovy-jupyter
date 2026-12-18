@@ -110,6 +110,33 @@ class NotebookTest {
     }
 
     @Test
+    void svgWithThousandsOfElementsStillGetsAPng() { // a scatter plot, say: jsvg's own limit is 2000
+        StringBuilder svg = new StringBuilder("<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'>");
+        for (int i = 0; i < 5000; i++) {
+            svg.append("<circle cx='").append(i % 100).append("' cy='").append(i / 50).append("' r='1'/>");
+        }
+        assertTrue(SvgRaster.rasterize(svg.append("</svg>").toString()).isPresent());
+    }
+
+    @Test
+    void svgThatMultipliesUseCopiesIsStillRefused() {
+        // each level draws the one below 10 times: 10^7 circles from a few hundred bytes
+        StringBuilder svg = new StringBuilder("<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'"
+                + " width='10' height='10'><defs><circle id='l0' r='1'/>");
+        for (int level = 1; level <= 7; level++) {
+            svg.append("<g id='l").append(level).append("'>");
+            for (int i = 0; i < 10; i++) {
+                svg.append("<use xlink:href='#l").append(level - 1).append("'/>");
+            }
+            svg.append("</g>");
+        }
+        svg.append("</defs><use xlink:href='#l7'/></svg>");
+        long start = System.nanoTime();
+        assertFalse(SvgRaster.rasterize(svg.toString()).isPresent());
+        assertTrue(System.nanoTime() - start < 10_000_000_000L, "refused without drawing it");
+    }
+
+    @Test
     void svgRasterNeverLoadsExternalResources(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         java.nio.file.Path secret = dir.resolve("secret.png");
         java.awt.image.BufferedImage blue = new java.awt.image.BufferedImage(10, 10, java.awt.image.BufferedImage.TYPE_INT_RGB);

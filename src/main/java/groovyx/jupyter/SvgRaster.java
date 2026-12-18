@@ -19,6 +19,7 @@
 package groovyx.jupyter;
 
 import com.github.weisj.jsvg.SVGDocument;
+import com.github.weisj.jsvg.parser.DocumentLimits;
 import com.github.weisj.jsvg.parser.LoaderContext;
 import com.github.weisj.jsvg.parser.SVGLoader;
 import com.github.weisj.jsvg.parser.resources.ResourcePolicy;
@@ -52,8 +53,17 @@ final class SvgRaster {
     record Png(byte[] bytes, int width, int height) {
     }
 
+    /**
+     * Most elements a document may render, counting each {@code <use>} copy. jsvg's default, 2000, refuses
+     * an ordinary scatter plot of a thousand points; this still stops a document that multiplies
+     * {@code <use>} references into millions of copies.
+     */
+    static final int MAX_ELEMENTS = 200_000;
+
     private static final LoaderContext CONTEXT = LoaderContext.builder()
             .externalResourcePolicy(ResourcePolicy.DENY_EXTERNAL) // never fetch files/URLs referenced by a cell's SVG
+            .documentLimits(new DocumentLimits(DocumentLimits.DEFAULT_MAX_NESTING_DEPTH,
+                    DocumentLimits.DEFAULT_MAX_USE_NESTING_DEPTH, MAX_ELEMENTS))
             .build();
 
     private SvgRaster() {
