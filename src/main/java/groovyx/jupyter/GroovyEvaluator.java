@@ -73,6 +73,7 @@ public class GroovyEvaluator {
 
     private final Binding binding = new Binding();
     private final GroovyClassLoader loader;
+    private final SessionDrivers drivers;
     private final SessionImports imports = new SessionImports();
     private final AtomicInteger cellCounter = new AtomicInteger();
     private final Object evalLock = new Object();
@@ -225,6 +226,7 @@ public class GroovyEvaluator {
             config.setTargetDirectory(dir);
         }
         this.loader = new GroovyClassLoader(new SessionParentClassLoader(parent), config);
+        this.drivers = new SessionDrivers(loader);
     }
 
     public Binding getBinding() {
@@ -323,6 +325,7 @@ public class GroovyEvaluator {
             }
             imports.prepare(profile);
             Class<?> parsed = loader.parseClass(source, scriptName + ".groovy");
+            drivers.registerNew(); // compiling may have grabbed a JDBC driver this source uses
             List<SessionImports.Entry> declared = imports.declared(); // before running, which may load a profile
             Object result = null;
             if (Script.class.isAssignableFrom(parsed)) {

@@ -65,10 +65,12 @@ dependencies {
     ['api', 'spi', 'util', 'impl', 'connector-basic', 'transport-file', 'transport-apache'].each {
         runtimeOnly "org.apache.maven.resolver:maven-resolver-${it}:2.0.25"
     }
-    // ASF Groovy optional modules shipped with the kernel (not third-party bundling);
-    // which further modules (json, sql, ...) ship by default is pending team review
-    runtimeOnly "org.apache.groovy:groovy-csv:${groovyVersion}"
-    runtimeOnly "org.apache.groovy:groovy-ginq:${groovyVersion}"
+    // ASF Groovy optional modules shipped with the kernel (not third-party bundling): small ones with
+    // no dependencies of their own, which notebooks often use. Others come as profiles, e.g.
+    // profile 'groovy-yaml', which grab the version the kernel runs.
+    ['csv', 'ginq', 'json', 'sql', 'xml', 'datetime', 'nio'].each {
+        runtimeOnly "org.apache.groovy:groovy-${it}:${groovyVersion}"
+    }
     // SVG -> PNG for displaySvg, so plots render in untrusted notebooks (MIT, no dependencies)
     implementation 'com.github.weisj:jsvg:2.2.0'
     // slf4j-simple, NOT slf4j-jdk14: grabbed libraries that install the JUL->SLF4J

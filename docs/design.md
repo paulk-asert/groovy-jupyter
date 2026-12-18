@@ -34,7 +34,9 @@ the plan are in the [assessment](assessment.md).
   grabbed libraries bring their own versions without clashing.
 * **Dependencies arrive with `@Grab`,** through Groovy 6's maven-resolver-based
   `groovy-grape-maven` engine, and the kernel bundles no user-facing libraries (its own runtime
-  pieces, such as JSVG for SVG→PNG, aside). `groovy-csv` and `groovy-ginq` ship with the kernel.
+  pieces, such as JSVG for SVG→PNG, aside). Groovy's own small modules ship with the kernel: `groovy-json`, `groovy-xml`, `groovy-sql`,
+  `groovy-csv`, `groovy-ginq`, `groovy-datetime` and `groovy-nio`. The kernel registers a stand-in
+  for each JDBC driver a notebook grabs, so the bundled `groovy.sql.Sql` can use it.
 * **Profiles** package a library's setup as versioned Groovy scripts, so a notebook says
   `profile 'spark:4.3'` rather than copying setup cells. See [Profiles](profiles.md).
 * **Interrupts work:** cells are compiled with the `ThreadInterrupt` customizer, so stopping a

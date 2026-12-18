@@ -294,6 +294,39 @@ class GroovyEvaluatorTest {
     }
 
     @Test
+    void groovysOwnModulesNeedNoGrab() {
+        assertEquals(List.of(1, 2), evaluator.eval("new groovy.json.JsonSlurper().parseText('[1, 2]')"));
+        assertEquals("b", evaluator.eval("new groovy.xml.XmlSlurper().parseText('<a><b/></a>').children()[0].name()"));
+        assertEquals("groovy.sql.Sql", evaluator.eval("groovy.sql.Sql.name"));
+        // extension methods: groovy-datetime's LocalDate + days, and groovy-nio's Path.text
+        assertEquals("2026-01-02", String.valueOf(evaluator.eval("java.time.LocalDate.of(2026, 1, 1) + 1")));
+        assertEquals("hi", evaluator.eval("def p = java.nio.file.Files.createTempFile('nio', '.txt'); p.text = 'hi'; p.text"));
+    }
+
+    @Test
+    void bundledSqlFindsAGrabbedJdbcDriver(@TempDir Path jar) throws Exception {
+        // a driver the session declares in META-INF/services, as a grabbed jar would
+        evaluator.eval(String.join("\n",
+                "class FakeDriver implements java.sql.Driver {",
+                "    java.sql.Connection connect(String url, Properties info) {",
+                "        url.startsWith('jdbc:fake:') ? java.lang.reflect.Proxy.newProxyInstance(getClass().classLoader,",
+                "                [java.sql.Connection] as Class[], { proxy, method, args -> null }) as java.sql.Connection : null",
+                "    }",
+                "    boolean acceptsURL(String url) { url.startsWith('jdbc:fake:') }",
+                "    java.sql.DriverPropertyInfo[] getPropertyInfo(String url, Properties info) { [] }",
+                "    int getMajorVersion() { 1 }",
+                "    int getMinorVersion() { 0 }",
+                "    boolean jdbcCompliant() { false }",
+                "    java.util.logging.Logger getParentLogger() { null }",
+                "}"));
+        Path services = Files.createDirectories(jar.resolve("META-INF/services"));
+        Files.writeString(services.resolve("java.sql.Driver"), "FakeDriver\n");
+        evaluator.getClassLoader().addURL(jar.toUri().toURL());
+        // groovy.sql.Sql is the kernel's, so DriverManager wouldn't give it the session's driver
+        assertEquals(true, evaluator.eval("groovy.sql.Sql.newInstance('jdbc:fake:db').connection != null"));
+    }
+
+    @Test
     @Tag("network")
     void grabResolvesIntoSessionClassLoader() {
         Object result = evaluator.eval(

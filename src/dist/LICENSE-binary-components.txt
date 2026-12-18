@@ -9,8 +9,10 @@ shown. Jars keep their own META-INF licence and notice files. Texts of
 the licences other than Apache-2.0 are in the licenses/ directory.
 
 Apache License 2.0 (the licence above):
-  Apache Groovy                      groovy, groovy-csv, groovy-ginq,
-                                     groovy-grape-maven, groovy-macro
+  Apache Groovy                      groovy, groovy-csv, groovy-datetime,
+                                     groovy-ginq, groovy-grape-maven,
+                                     groovy-json, groovy-macro, groovy-nio,
+                                     groovy-sql, groovy-xml
   Apache Maven                       maven-api-annotations, maven-api-core,
                                      maven-api-di, maven-api-metadata,
                                      maven-api-model, maven-api-plugin,
