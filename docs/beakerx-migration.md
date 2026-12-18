@@ -64,7 +64,7 @@ To leave BeakerX behind instead, port the notebook with the substitutions below.
 | `%import a.b.C`<br>`%import static a.b.C.*` | Plain `import` / `import static` statements in any cell — imports persist to later cells. |
 | `SomethingDisplayer.register()` (e.g. `tech.tablesaw.beakerx.TablesawDisplayer`) | Delete the line. Libraries self-register renderers via the kernel's ServiceLoader `Extension` mechanism when their jar is grabbed; `List<Map>` rows, `Map`s and GINQ results already render as HTML tables out of the box. |
 | `OutputCell.HIDDEN` | End the cell with `HIDDEN` (auto-imported — often just delete the `OutputCell.` prefix), or delete the line entirely. Ending with `null` also works: a null result produces no output. |
-| `new Plot(…) << new Points(…)`, `TimePlot`, `Histogram`, `SimpleTimePlot`, … (BeakerX JS widgets) | The one non-mechanical step: produce SVG or HTML instead and pass it through — `displaySvg(svg)` / `displayHtml(html)` — or use a charting library that exports SVG/PNG (XChart, matrix-charts, ECharts-as-HTML). The [ported notebooks](../notebooks/) include hand-rolled SVG scatter plots, histograms, time series and bar charts to copy from. |
+| `new Plot(…) << new Points(…)`, `TimePlot`, `Histogram`, `SimpleTimePlot`, … (BeakerX JS widgets) | The one non-mechanical step: produce SVG or HTML instead and pass it through — `displaySvg(svg)` / `displayHtml(html)` — or use a charting library that exports SVG/PNG (XChart, matrix-charts, ECharts-as-HTML). Or build a Vega-Lite spec as a Groovy map for `displayVegaLite(spec)`: [`candles.ipynb`](../notebooks/candles.ipynb) has a layered time series with a reference line, and bars with error whiskers, and [`candles-svg.ipynb`](../notebooks/candles-svg.ipynb) draws the same charts as hand-rolled SVG. |
 
 ## Gotchas worth knowing
 
@@ -112,7 +112,7 @@ its port in this repository:
 | `Iris.ipynb` | [`iris.ipynb`](../notebooks/iris.ipynb) | GINQ `groupby ... into` stats; Smile 7 data frame, LOOCV splits and metrics; confusion matrix as auto-table; Smile Vega-Lite scatter with misclassification rings |
 | `HousePrices.ipynb` | [`houseprices.ipynb`](../notebooks/houseprices.ipynb) | Smile 7 data frame (unzipped via `GZIPInputStream`) and OLS R² comparison table; Smile Vega-Lite histogram and layered fit-line scatter |
 | `LanguageProcessing.ipynb` | [`languageprocessing.ipynb`](../notebooks/languageprocessing.ipynb) | OpenNLP models via Maven Central `@Grab`s where available; cached classic models; results as tables |
-| `Candles.ipynb` | [`candles.ipynb`](../notebooks/candles.ipynb) | tablesaw-excel → Apache Fesod `@Grab` (rows read into a Groovy class); SVG time series with reference line; error-whisker bars |
+| `Candles.ipynb` | [`candles.ipynb`](../notebooks/candles.ipynb), [`candles-svg.ipynb`](../notebooks/candles-svg.ipynb), [`candles-beakerx.ipynb`](../notebooks/candles-beakerx.ipynb) | tablesaw-excel → Apache Fesod `@Grab` (rows read into a Groovy class); Vega-Lite time series with reference line and error-whisker bars (`candles-svg`: the same as hand-rolled SVG); `candles-beakerx` is the original, run with `profile 'beakerx'` |
 
 Not ported: `WhiskeyWayang` (pending an Apache Wayang version refresh),
 `WhiskeyIgnite` (Ignite 2.x needs `--add-opens` JVM flags on modern JDKs),
