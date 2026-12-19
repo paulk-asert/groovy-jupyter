@@ -11,8 +11,8 @@ the licences other than Apache-2.0 are in the licenses/ directory.
 Apache License 2.0 (the licence above):
   Apache Groovy                      groovy, groovy-csv, groovy-datetime,
                                      groovy-ginq, groovy-grape-maven,
-                                     groovy-json, groovy-macro, groovy-nio,
-                                     groovy-sql, groovy-xml
+                                     groovy-json, groovy-lsp, groovy-macro,
+                                     groovy-nio, groovy-sql, groovy-xml
   Apache Maven                       maven-api-annotations, maven-api-core,
                                      maven-api-di, maven-api-metadata,
                                      maven-api-model, maven-api-plugin,
@@ -54,6 +54,12 @@ MIT License:
 BSD 2-Clause License:
   jnacl                              jnacl (licenses/jnacl-LICENSE.txt)
   Stax2 API                          stax2-api (licenses/stax2-api-LICENSE.txt)
+
+Eclipse Public License 2.0:
+  Eclipse LSP4J                      org.eclipse.lsp4j,
+                                     org.eclipse.lsp4j.jsonrpc
+                                     (licenses/lsp4j-LICENSE.txt; source:
+                                     https://github.com/eclipse-lsp4j/lsp4j)
 
 Code bundled inside the jars above:
   groovy bundles ANTLR 4 (BSD 3-Clause, licenses/antlr4-LICENSE.txt)

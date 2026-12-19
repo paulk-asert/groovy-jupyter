@@ -27,12 +27,19 @@ the plan are in the [assessment](assessment.md).
 
 * **A minimal core** speaking the Jupyter wire protocol, built on the
   [jjava-jupyter](https://github.com/dflib/jjava) base module (Apache-2.0).
-* **Groovy 6 on a recent JDK.** JDK 17 is the minimum; JDK 25 LTS is recommended.
+* **Groovy 7 on a recent JDK.** JDK 17 is the minimum; JDK 25 LTS is recommended.
+* **Completion and tooltips from Groovy's language server.** The kernel calls `groovy-lsp`, the
+  server behind groovysh and the Groovy Console, inside its own JVM. The server compiles the
+  session's imports, a typed declaration for each variable, and the cell being typed, and
+  resolves classes through the session class loader. So members complete along a chain of
+  calls, for the cell's own variables, and for classes from earlier cells or grabbed jars. The
+  live variables add what only a running session knows: the members of a value's actual class,
+  and methods added to its metaclass. Nothing is run or grabbed to answer.
 * **Sessions as you'd expect.** Variables, `def` declarations, methods, classes and imports
   carry from cell to cell. Each cell is compiled as its own script into one session class
   loader, which sees only the JDK and Groovy. The kernel's own dependencies stay hidden, so
   grabbed libraries bring their own versions without clashing.
-* **Dependencies arrive with `@Grab`,** through Groovy 6's maven-resolver-based
+* **Dependencies arrive with `@Grab`,** through Groovy's maven-resolver-based
   `groovy-grape-maven` engine, and the kernel bundles no user-facing libraries (its own runtime
   pieces, such as JSVG for SVG→PNG, aside). Groovy's own small modules ship with the kernel: `groovy-json`, `groovy-xml`, `groovy-sql`,
   `groovy-csv`, `groovy-ginq`, `groovy-datetime` and `groovy-nio`. The kernel registers a stand-in
@@ -49,7 +56,10 @@ the plan are in the [assessment](assessment.md).
 
 * Interrupts are cooperative: a loop inside a third-party jar can't be stopped, so restart the
   kernel.
-* Completion covers variables, keywords and members of a variable, but doesn't yet chain
-  through expressions.
+* Completion doesn't yet follow a static call (`LocalDate.now().` offers nothing, though
+  `LocalDate.` and a variable holding the date both complete), and offers a class's name only
+  once the session has imported or defined it.
+* Tooltips describe the name the cursor is in or just after, or the call whose `(` it follows,
+  but not a call from among its arguments.
 * There are no `%magics`, as `@Grab` covers dependencies (`profile 'beakerx'` accepts
   BeakerX's `%%classpath` and `%import`).

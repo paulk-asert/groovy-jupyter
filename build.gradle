@@ -32,10 +32,21 @@ repositories {
     if (findProperty('extraRepo')) {
         maven { url = findProperty('extraRepo') }
     }
+    // -PmavenLocal to try a Groovy built locally (publishToMavenLocal in a Groovy checkout)
+    if (findProperty('mavenLocal') != null) {
+        mavenLocal { content { includeGroup 'org.apache.groovy' } }
+    }
+    // Groovy's snapshot builds, for a -SNAPSHOT groovyVersion
+    maven {
+        url = 'https://repository.apache.org/content/repositories/snapshots'
+        mavenContent { snapshotsOnly() }
+        content { includeGroup 'org.apache.groovy' }
+    }
 }
 
-// override with -PgroovyVersion=x.y.z (e.g. a staged release candidate, together with -PextraRepo)
-def groovyVersion = findProperty('groovyVersion') ?: '6.0.1'
+// override with -PgroovyVersion=x.y.z (e.g. a staged release candidate, together with -PextraRepo).
+// Groovy 7 at the least: completion and inspection call groovy-lsp, which Groovy 6 doesn't have.
+def groovyVersion = findProperty('groovyVersion') ?: '7.0.0-SNAPSHOT'
 
 configurations {
     // jars whose classes are merged into the kernel jar rather than shipped alongside it
@@ -56,14 +67,17 @@ dependencies {
     embedded files('libs/jeromq-0.7.0-SNAPSHOT.jar')
     runtimeOnly 'eu.neilalexander:jnacl:1.0.0' // JeroMQ's own runtime dependency (CURVE), lost with the exclude above
     implementation "org.apache.groovy:groovy:${groovyVersion}"
+    // Groovy's language server, called in-process for completion and inspection (LanguageSupport);
+    // brings LSP4J, whose types its client returns
+    implementation "org.apache.groovy:groovy-lsp:${groovyVersion}"
     // maven-resolver-based GrapeEngine (no Ivy); discovered via ServiceLoader at runtime
     runtimeOnly "org.apache.groovy:groovy-grape-maven:${groovyVersion}"
-    // groovy-grape-maven 6.0.1's POM lists maven-resolver-provider (-> resolver 2.0.23) before
-    // maven-resolver-supplier-mvn4 2.0.25, so nearest-wins resolvers (Maven, jbang) mix the two and
-    // @Grab dies with NoSuchMethodError; Gradle picks 2.0.25 anyway. Direct deps win for POM consumers.
+    // groovy-grape-maven's POM lists maven-resolver-provider (-> resolver 2.0.23) before
+    // maven-resolver-supplier-mvn4 2.0.27, so nearest-wins resolvers (Maven, jbang) mix the two and
+    // @Grab dies with NoSuchMethodError; Gradle picks 2.0.27 anyway. Direct deps win for POM consumers.
     // Revisit on each Groovy bump: match whatever supplier-mvn4 version groovy-grape-maven declares.
     ['api', 'spi', 'util', 'impl', 'connector-basic', 'transport-file', 'transport-apache'].each {
-        runtimeOnly "org.apache.maven.resolver:maven-resolver-${it}:2.0.25"
+        runtimeOnly "org.apache.maven.resolver:maven-resolver-${it}:2.0.27"
     }
     // ASF Groovy optional modules shipped with the kernel (not third-party bundling): small ones with
     // no dependencies of their own, which notebooks often use. Others come as profiles, e.g.

@@ -22,6 +22,7 @@ import groovy.lang.GroovySystem;
 import groovy.lang.MetaClass;
 import groovy.lang.MetaMethod;
 import groovy.lang.MetaProperty;
+import groovy.lang.Script;
 import org.codehaus.groovy.runtime.InvokerHelper;
 import org.codehaus.groovy.runtime.StackTraceUtils;
 import org.dflib.jjava.jupyter.messages.Header;
@@ -45,6 +46,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -53,9 +55,9 @@ import java.util.regex.Pattern;
 /**
  * A Jupyter kernel for the Apache Groovy programming language.
  * <p>
- * Phase 0 scope: execute, text display via the renderer, rudimentary completion
- * (binding variables and keywords), syntax-based is_complete. Inspection,
- * interrupts, magics and declaration lifting are later phases.
+ * Executes cells ({@link GroovyEvaluator}), displays results via the renderer,
+ * answers is_complete from syntax, and answers completion and inspection from
+ * Groovy's language server together with the live binding ({@link LanguageSupport}).
  */
 public class GroovyKernel extends BaseKernel {
 
@@ -86,6 +88,7 @@ public class GroovyKernel extends BaseKernel {
     private static final int MAX_TRACE_LINES = 20;
 
     private final GroovyEvaluator evaluator;
+    private final LanguageSupport language;
     private int knownLoaderUrlCount = -1;
 
     protected GroovyKernel(
@@ -105,6 +108,7 @@ public class GroovyKernel extends BaseKernel {
         super(name, version, languageInfo, helpLinks, historyManager, io, commManager, renderer,
                 magicsResolver, magicsRegistry, extensionsEnabled, errorStyler);
         this.evaluator = evaluator;
+        this.language = new LanguageSupport(evaluator);
         GroovyDisplays.registerAll(renderer);
     }
 
@@ -170,7 +174,20 @@ public class GroovyKernel extends BaseKernel {
 
     @Override
     public DisplayData inspect(String code, int at, boolean extraDetail) {
-        return null; // later phase
+        String markdown = language.hover(code, at);
+        if (markdown == null) {
+            return null;
+        }
+        // plain text too, for frontends that don't render Markdown
+        DisplayData data = new DisplayData(LanguageSupport.plain(markdown));
+        data.putMarkdown(markdown);
+        return data;
+    }
+
+    @Override
+    public void onShutdown(boolean isRestarting) {
+        language.close();
+        super.onShutdown(isRestarting);
     }
 
     @Override
@@ -209,56 +226,69 @@ public class GroovyKernel extends BaseKernel {
         return lines;
     }
 
+    /**
+     * Completes the identifier ending at {@code at}. After a dot, the members
+     * of the receiver's static type, from Groovy's language server (so chains
+     * and the cell's own variables work), together with those of its runtime
+     * metaclass when the receiver is a binding variable. Otherwise binding
+     * variables, keywords, the classes the session imported or defined, what
+     * the cell declares, and what the language server finds in scope.
+     */
     @Override
     public ReplacementOptions complete(String code, int at) {
-        ReplacementOptions members = completeMember(code, at);
-        if (members != null) {
-            return members;
-        }
-        int start = at;
-        while (start > 0 && Character.isJavaIdentifierPart(code.charAt(start - 1))) {
-            start--;
-        }
-        if (start == at || (start > 0 && code.charAt(start - 1) == '.')) {
-            // no prefix, or a dot-completion we couldn't resolve to a binding variable
-            return null;
-        }
+        int start = LanguageSupport.identifierStart(code, at);
         String prefix = code.substring(start, at);
-        Set<String> matches = new TreeSet<>();
-        for (Object variable : evaluator.getBinding().getVariables().keySet()) {
-            String name = String.valueOf(variable);
-            if (name.startsWith(prefix)) {
-                matches.add(name);
-            }
+        boolean member = start > 0 && code.charAt(start - 1) == '.';
+        if (start == at && !member) {
+            return null; // nothing typed
         }
-        for (String keyword : KEYWORDS) {
-            if (keyword.startsWith(prefix)) {
-                matches.add(keyword);
+        Set<String> matches = new TreeSet<>(language.complete(code, at));
+        if (member) {
+            addRuntimeMembers(matches, code.substring(0, at));
+        } else {
+            for (Object variable : evaluator.getBinding().getVariables().keySet()) {
+                addMatch(matches, String.valueOf(variable), prefix);
+            }
+            for (String keyword : KEYWORDS) {
+                addMatch(matches, keyword, prefix);
+            }
+            // the classes the session can name: those it imported, and those earlier cells defined
+            for (Map<String, Object> row : evaluator.importsTable()) {
+                String name = String.valueOf(row.get("name"));
+                if (Character.isJavaIdentifierStart(name.charAt(0)) && name.indexOf(' ') < 0) {
+                    addMatch(matches, name, prefix);
+                }
+            }
+            for (Class<?> defined : evaluator.getClassLoader().getLoadedClasses()) {
+                if (!Script.class.isAssignableFrom(defined) && defined.getName().indexOf('.') < 0) {
+                    addMatch(matches, defined.getName(), prefix);
+                }
             }
         }
         return matches.isEmpty() ? null : new ReplacementOptions(new ArrayList<>(matches), start, at);
     }
 
     /**
-     * Member completion for {@code bindingVar.<prefix>}: offers the runtime
-     * metaclass's methods and properties (including Groovy extension methods).
+     * For {@code bindingVar.<prefix>}: the runtime metaclass's methods and
+     * properties (including Groovy extension methods), which know of members the
+     * static type doesn't have: those of the value's actual class, and methods
+     * added to its metaclass.
      */
-    private ReplacementOptions completeMember(String code, int at) {
-        Matcher m = MEMBER_ACCESS.matcher(code.substring(0, at));
+    private void addRuntimeMembers(Set<String> matches, String upToCursor) {
+        Matcher m = MEMBER_ACCESS.matcher(upToCursor);
         if (!m.find()) {
-            return null;
+            return;
         }
         String varName = m.group(1);
         String prefix = m.group(2);
         if (!evaluator.getBinding().hasVariable(varName)) {
-            return null;
+            return;
         }
         Object value = evaluator.getBinding().getVariable(varName);
         if (value == null) {
-            return null;
+            return;
         }
         MetaClass metaClass = InvokerHelper.getMetaClass(value);
-        Set<String> matches = new TreeSet<>();
         for (MetaMethod method : metaClass.getMethods()) {
             addMatch(matches, method.getName(), prefix);
         }
@@ -268,8 +298,6 @@ public class GroovyKernel extends BaseKernel {
         for (MetaProperty property : metaClass.getProperties()) {
             addMatch(matches, property.getName(), prefix);
         }
-        return matches.isEmpty() ? null
-                : new ReplacementOptions(new ArrayList<>(matches), at - prefix.length(), at);
     }
 
     private static void addMatch(Set<String> matches, String name, String prefix) {

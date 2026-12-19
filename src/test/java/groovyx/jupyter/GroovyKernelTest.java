@@ -24,6 +24,8 @@ import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -85,6 +87,82 @@ class GroovyKernelTest {
 
         ReplacementOptions dgmMethod = kernel.complete("txt.rev", 7);
         assertTrue(dgmMethod.getReplacements().contains("reverse"));
+    }
+
+    @Test
+    void memberCompletionFollowsAChainOfCalls() {
+        kernel.evalBuilder("xs = [1, 2, 3]").resolveMagics().eval();
+        String code = "xs.collect { it * 2 }.su";
+        ReplacementOptions options = kernel.complete(code, code.length());
+        assertTrue(options.getReplacements().contains("sum"), options.getReplacements().toString());
+        assertEquals(code.length() - 2, options.getSourceStart());
+    }
+
+    @Test
+    void completionKnowsWhatTheCellItselfDeclares() {
+        String code = "def greeting = 'hi'\ngreeting.toUp";
+        ReplacementOptions member = kernel.complete(code, code.length());
+        assertTrue(member.getReplacements().contains("toUpperCase"), member.getReplacements().toString());
+
+        String bare = "def greeting = 'hi'\nprintln gree";
+        ReplacementOptions name = kernel.complete(bare, bare.length());
+        assertTrue(name.getReplacements().contains("greeting"), name.getReplacements().toString());
+    }
+
+    @Test
+    void completionSeesClassesAndImportsOfEarlierCells() {
+        kernel.evalBuilder("class Point { int x; String describe() { \"at $x\" } }").resolveMagics().eval();
+        kernel.evalBuilder("import java.time.LocalDate").resolveMagics().eval();
+        kernel.evalBuilder("p = new Point(x: 1)").resolveMagics().eval();
+
+        ReplacementOptions ofVariable = kernel.complete("p.desc", 6);
+        assertTrue(ofVariable.getReplacements().contains("describe"), ofVariable.getReplacements().toString());
+
+        String fresh = "new Point().desc";
+        ReplacementOptions ofNew = kernel.complete(fresh, fresh.length());
+        assertTrue(ofNew.getReplacements().contains("describe"), ofNew.getReplacements().toString());
+
+        ReplacementOptions classNames = kernel.complete("def q = new Poi", 15);
+        assertTrue(classNames.getReplacements().contains("Point"), classNames.getReplacements().toString());
+        ReplacementOptions importNames = kernel.complete("LocalD", 6);
+        assertTrue(importNames.getReplacements().contains("LocalDate"), importNames.getReplacements().toString());
+
+        String imported = "LocalDate.no";
+        ReplacementOptions ofImport = kernel.complete(imported, imported.length());
+        assertTrue(ofImport.getReplacements().contains("now"), ofImport.getReplacements().toString());
+    }
+
+    @Test
+    void completionSurvivesACellRedeclaringABindingVariable() {
+        kernel.evalBuilder("def total = 41").resolveMagics().eval();
+        // run again while being edited: total is both in the binding and declared by the cell
+        String code = "def total = 'forty-one'\ntotal.toUp";
+        ReplacementOptions options = kernel.complete(code, code.length());
+        assertTrue(options.getReplacements().contains("toUpperCase"), options.getReplacements().toString());
+    }
+
+    @Test
+    void completionOfAValueOfANonPublicClassUsesItsPublicSupertype() {
+        kernel.evalBuilder("fixed = List.of(1, 2)").resolveMagics().eval();
+        String code = "fixed.collect { it }.su";
+        ReplacementOptions options = kernel.complete(code, code.length());
+        assertTrue(options.getReplacements().contains("sum"), options.getReplacements().toString());
+        assertEquals("java.util.List",
+                LanguageSupport.typeLiteral(List.of(1, 2).getClass(), getClass().getClassLoader()));
+    }
+
+    @Test
+    void inspectionDescribesTheSymbolAtTheCursor() {
+        kernel.evalBuilder("txt = 'hello'").resolveMagics().eval();
+        DisplayData inName = kernel.inspect("txt.toUpperCase()", 10, false);
+        assertTrue(String.valueOf(inName.getData(MIMEType.TEXT_PLAIN)).startsWith("String String.toUpperCase()"));
+        assertTrue(String.valueOf(inName.getData(MIMEType.TEXT_MARKDOWN)).contains("```groovy"));
+
+        // where a notebook's tooltip key finds the cursor: after the parenthesis of a call being typed
+        DisplayData afterParen = kernel.inspect("txt.toUpperCase(", 16, false);
+        assertTrue(String.valueOf(afterParen.getData(MIMEType.TEXT_PLAIN)).startsWith("String String.toUpperCase()"));
+
+        assertNull(kernel.inspect("   ", 1, false));
     }
 
     @Test
