@@ -55,7 +55,8 @@ BSD 2-Clause License:
   jnacl                              jnacl (licenses/jnacl-LICENSE.txt)
   Stax2 API                          stax2-api (licenses/stax2-api-LICENSE.txt)
 
-Eclipse Public License 2.0:
+Eclipse Public License 2.0 (in kernels for Groovy 7 or later, which
+have groovy-lsp):
   Eclipse LSP4J                      org.eclipse.lsp4j,
                                      org.eclipse.lsp4j.jsonrpc
                                      (licenses/lsp4j-LICENSE.txt; source:

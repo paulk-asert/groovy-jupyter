@@ -88,7 +88,7 @@ public class GroovyKernel extends BaseKernel {
     private static final int MAX_TRACE_LINES = 20;
 
     private final GroovyEvaluator evaluator;
-    private final LanguageSupport language;
+    private final LanguageSupport language; // null when this Groovy has no language server (before Groovy 7)
     private int knownLoaderUrlCount = -1;
 
     protected GroovyKernel(
@@ -108,8 +108,23 @@ public class GroovyKernel extends BaseKernel {
         super(name, version, languageInfo, helpLinks, historyManager, io, commManager, renderer,
                 magicsResolver, magicsRegistry, extensionsEnabled, errorStyler);
         this.evaluator = evaluator;
-        this.language = new LanguageSupport(evaluator);
+        this.language = hasLanguageServer() ? new LanguageSupport(evaluator) : null;
         GroovyDisplays.registerAll(renderer);
+    }
+
+    /**
+     * Whether groovy-lsp, Groovy's language server, came with the kernel: it does
+     * from Groovy 7. Without it completion knows the binding, keywords and a
+     * variable's members, and there are no tooltips.
+     */
+    static boolean hasLanguageServer() {
+        try {
+            // LanguageSupport links against the server, so it's not to be touched without it
+            Class.forName("org.apache.groovy.lsp.GroovyLanguageClient", false, GroovyKernel.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError e) {
+            return false;
+        }
     }
 
     public static Builder builder() {
@@ -174,7 +189,7 @@ public class GroovyKernel extends BaseKernel {
 
     @Override
     public DisplayData inspect(String code, int at, boolean extraDetail) {
-        String markdown = language.hover(code, at);
+        String markdown = language == null ? null : language.hover(code, at);
         if (markdown == null) {
             return null;
         }
@@ -186,7 +201,9 @@ public class GroovyKernel extends BaseKernel {
 
     @Override
     public void onShutdown(boolean isRestarting) {
-        language.close();
+        if (language != null) {
+            language.close();
+        }
         super.onShutdown(isRestarting);
     }
 
@@ -227,7 +244,8 @@ public class GroovyKernel extends BaseKernel {
     }
 
     /**
-     * Completes the identifier ending at {@code at}. After a dot, the members
+     * Completes the identifier ending at {@code at}, with the language server's
+     * help where there is one ({@link #hasLanguageServer()}). After a dot, the members
      * of the receiver's static type, from Groovy's language server (so chains
      * and the cell's own variables work), together with those of its runtime
      * metaclass when the receiver is a binding variable. Otherwise binding
@@ -236,13 +254,16 @@ public class GroovyKernel extends BaseKernel {
      */
     @Override
     public ReplacementOptions complete(String code, int at) {
-        int start = LanguageSupport.identifierStart(code, at);
+        int start = at;
+        while (start > 0 && Character.isJavaIdentifierPart(code.charAt(start - 1))) {
+            start--;
+        }
         String prefix = code.substring(start, at);
         boolean member = start > 0 && code.charAt(start - 1) == '.';
         if (start == at && !member) {
             return null; // nothing typed
         }
-        Set<String> matches = new TreeSet<>(language.complete(code, at));
+        Set<String> matches = new TreeSet<>(language == null ? List.of() : language.complete(code, at));
         if (member) {
             addRuntimeMembers(matches, code.substring(0, at));
         } else {

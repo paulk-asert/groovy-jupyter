@@ -44,9 +44,14 @@ repositories {
     }
 }
 
-// override with -PgroovyVersion=x.y.z (e.g. a staged release candidate, together with -PextraRepo).
-// Groovy 7 at the least: completion and inspection call groovy-lsp, which Groovy 6 doesn't have.
-def groovyVersion = findProperty('groovyVersion') ?: '7.0.0-SNAPSHOT'
+// override with -PgroovyVersion=x.y.z (e.g. a staged release candidate, together with -PextraRepo)
+def groovyVersion = findProperty('groovyVersion') ?: '6.0.1'
+// Groovy 7 has groovy-lsp, its language server, which the kernel then calls for completion and
+// tooltips (LanguageSupport). A Groovy 6 kernel is built without it and completes from the binding alone.
+def hasLanguageServer = (groovyVersion.tokenize('.')[0] as int) >= 7
+// what LanguageSupport is compiled against when the kernel's own Groovy has no groovy-lsp
+// (move to a release once Groovy 7 has one on Maven Central)
+def languageServerApiVersion = '7.0.0-SNAPSHOT'
 
 configurations {
     // jars whose classes are merged into the kernel jar rather than shipped alongside it
@@ -69,15 +74,21 @@ dependencies {
     implementation "org.apache.groovy:groovy:${groovyVersion}"
     // Groovy's language server, called in-process for completion and inspection (LanguageSupport);
     // brings LSP4J, whose types its client returns
-    implementation "org.apache.groovy:groovy-lsp:${groovyVersion}"
+    if (hasLanguageServer) {
+        implementation "org.apache.groovy:groovy-lsp:${groovyVersion}"
+    } else {
+        // compiled against only: the kernel finds at run time that the server isn't there
+        compileOnly("org.apache.groovy:groovy-lsp:${languageServerApiVersion}") { transitive = false }
+        compileOnly 'org.eclipse.lsp4j:org.eclipse.lsp4j:1.0.0'
+    }
     // maven-resolver-based GrapeEngine (no Ivy); discovered via ServiceLoader at runtime
     runtimeOnly "org.apache.groovy:groovy-grape-maven:${groovyVersion}"
     // groovy-grape-maven's POM lists maven-resolver-provider (-> resolver 2.0.23) before
-    // maven-resolver-supplier-mvn4 2.0.27, so nearest-wins resolvers (Maven, jbang) mix the two and
-    // @Grab dies with NoSuchMethodError; Gradle picks 2.0.27 anyway. Direct deps win for POM consumers.
+    // maven-resolver-supplier-mvn4 (2.0.25 in Groovy 6.0.1, 2.0.27 since), so nearest-wins resolvers
+    // (Maven, jbang) mix the two and @Grab dies with NoSuchMethodError; Gradle picks the later anyway. Direct deps win for POM consumers.
     // Revisit on each Groovy bump: match whatever supplier-mvn4 version groovy-grape-maven declares.
     ['api', 'spi', 'util', 'impl', 'connector-basic', 'transport-file', 'transport-apache'].each {
-        runtimeOnly "org.apache.maven.resolver:maven-resolver-${it}:2.0.27"
+        runtimeOnly "org.apache.maven.resolver:maven-resolver-${it}:${groovyVersion == '6.0.1' ? '2.0.25' : '2.0.27'}"
     }
     // ASF Groovy optional modules shipped with the kernel (not third-party bundling): small ones with
     // no dependencies of their own, which notebooks often use. Others come as profiles, e.g.
@@ -233,7 +244,9 @@ def kernelInstallDir = {
     def base = os.contains('mac') ? "${home}/Library/Jupyter"
             : os.contains('win') ? "${home}/AppData/Roaming/jupyter"
             : "${home}/.local/share/jupyter"
-    file("${base}/kernels/groovy")
+    // -PkernelName=groovy7 installs beside the 'groovy' kernel rather than over it,
+    // e.g. to keep kernels for two versions of Groovy
+    file("${base}/kernels/${findProperty('kernelName') ?: 'groovy'}")
 }
 
 // JVM flags every kernelspec gets. --add-modules=ALL-SYSTEM resolves every module the JDK has,
@@ -318,6 +331,7 @@ tasks.register('installKernelSpec', Sync) {
     inputs.property('javaHome', project.findProperty('javaHome') ?: System.getProperty('java.home'))
     inputs.property('jvmArgs', project.findProperty('jvmArgs') ?: '')
     inputs.property('defaultJvmArgs', defaultJvmArgs)
+    inputs.property('kernelName', project.findProperty('kernelName') ?: 'groovy')
     from(tasks.jar) { into 'lib' }
     from(configurations.runtimeClasspath) { into 'lib' }
     into kernelInstallDir()

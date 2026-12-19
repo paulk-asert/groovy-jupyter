@@ -29,6 +29,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class GroovyKernelTest {
 
@@ -91,6 +92,7 @@ class GroovyKernelTest {
 
     @Test
     void memberCompletionFollowsAChainOfCalls() {
+        assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
         kernel.evalBuilder("xs = [1, 2, 3]").resolveMagics().eval();
         String code = "xs.collect { it * 2 }.su";
         ReplacementOptions options = kernel.complete(code, code.length());
@@ -100,6 +102,7 @@ class GroovyKernelTest {
 
     @Test
     void completionKnowsWhatTheCellItselfDeclares() {
+        assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
         String code = "def greeting = 'hi'\ngreeting.toUp";
         ReplacementOptions member = kernel.complete(code, code.length());
         assertTrue(member.getReplacements().contains("toUpperCase"), member.getReplacements().toString());
@@ -111,6 +114,7 @@ class GroovyKernelTest {
 
     @Test
     void completionSeesClassesAndImportsOfEarlierCells() {
+        assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
         kernel.evalBuilder("class Point { int x; String describe() { \"at $x\" } }").resolveMagics().eval();
         kernel.evalBuilder("import java.time.LocalDate").resolveMagics().eval();
         kernel.evalBuilder("p = new Point(x: 1)").resolveMagics().eval();
@@ -134,6 +138,7 @@ class GroovyKernelTest {
 
     @Test
     void completionSurvivesACellRedeclaringABindingVariable() {
+        assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
         kernel.evalBuilder("def total = 41").resolveMagics().eval();
         // run again while being edited: total is both in the binding and declared by the cell
         String code = "def total = 'forty-one'\ntotal.toUp";
@@ -143,6 +148,7 @@ class GroovyKernelTest {
 
     @Test
     void completionOfAValueOfANonPublicClassUsesItsPublicSupertype() {
+        assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
         kernel.evalBuilder("fixed = List.of(1, 2)").resolveMagics().eval();
         String code = "fixed.collect { it }.su";
         ReplacementOptions options = kernel.complete(code, code.length());
@@ -153,6 +159,7 @@ class GroovyKernelTest {
 
     @Test
     void inspectionDescribesTheSymbolAtTheCursor() {
+        assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
         kernel.evalBuilder("txt = 'hello'").resolveMagics().eval();
         DisplayData inName = kernel.inspect("txt.toUpperCase()", 10, false);
         assertTrue(String.valueOf(inName.getData(MIMEType.TEXT_PLAIN)).startsWith("String String.toUpperCase()"));

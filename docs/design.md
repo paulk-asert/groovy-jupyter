@@ -27,14 +27,16 @@ the plan are in the [assessment](assessment.md).
 
 * **A minimal core** speaking the Jupyter wire protocol, built on the
   [jjava-jupyter](https://github.com/dflib/jjava) base module (Apache-2.0).
-* **Groovy 7 on a recent JDK.** JDK 17 is the minimum; JDK 25 LTS is recommended.
-* **Completion and tooltips from Groovy's language server.** The kernel calls `groovy-lsp`, the
+* **Groovy 6 on a recent JDK.** JDK 17 is the minimum; JDK 25 LTS is recommended. The kernel
+  can also be built for Groovy 7.
+* **Completion and tooltips from Groovy's language server, with Groovy 7.** The kernel calls `groovy-lsp`, the
   server behind groovysh and the Groovy Console, inside its own JVM. The server compiles the
   session's imports, a typed declaration for each variable, and the cell being typed, and
   resolves classes through the session class loader. So members complete along a chain of
   calls, for the cell's own variables, and for classes from earlier cells or grabbed jars. The
   live variables add what only a running session knows: the members of a value's actual class,
-  and methods added to its metaclass. Nothing is run or grabbed to answer.
+  and methods added to its metaclass. Nothing is run or grabbed to answer. Groovy 6 has no
+  `groovy-lsp`, so there the kernel completes from the live variables alone.
 * **Sessions as you'd expect.** Variables, `def` declarations, methods, classes and imports
   carry from cell to cell. Each cell is compiled as its own script into one session class
   loader, which sees only the JDK and Groovy. The kernel's own dependencies stay hidden, so
@@ -56,7 +58,9 @@ the plan are in the [assessment](assessment.md).
 
 * Interrupts are cooperative: a loop inside a third-party jar can't be stopped, so restart the
   kernel.
-* Completion doesn't yet follow a static call (`LocalDate.now().` offers nothing, though
+* With Groovy 6, completion covers variables, keywords and members of a variable, without
+  chaining through expressions, and there are no tooltips.
+* With Groovy 7, completion doesn't yet follow a static call (`LocalDate.now().` offers nothing, though
   `LocalDate.` and a variable holding the date both complete), and offers a class's name only
   once the session has imported or defined it.
 * Tooltips describe the name the cursor is in or just after, or the call whose `(` it follows,
