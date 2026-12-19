@@ -19,7 +19,17 @@
 package groovyx.jupyter;
 
 import groovy.lang.Script;
+import groovy.transform.CompileStatic;
+import groovy.transform.TypeChecked;
 import org.apache.groovy.lsp.GroovyLanguageClient;
+import org.codehaus.groovy.ast.AnnotationNode;
+import org.codehaus.groovy.ast.ClassHelper;
+import org.codehaus.groovy.ast.ClassNode;
+import org.codehaus.groovy.classgen.GeneratorContext;
+import org.codehaus.groovy.control.CompilePhase;
+import org.codehaus.groovy.control.CompilerConfiguration;
+import org.codehaus.groovy.control.SourceUnit;
+import org.codehaus.groovy.control.customizers.CompilationCustomizer;
 import org.codehaus.groovy.syntax.Types;
 import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.CompletionItemKind;
@@ -72,6 +82,29 @@ final class LanguageSupport implements AutoCloseable {
     record Composed(String script, int cellStart) {
     }
 
+    /**
+     * Marks every class the server compiles {@code @TypeChecked}. The server works out what a method
+     * call returns only in such code: elsewhere {@code name.trim().} is an {@code Object}. This is for
+     * the server alone: cells still run as dynamic Groovy, and what type checking rejects costs
+     * only the diagnostics, which the kernel never asks for. Not needed once the server does
+     * this itself (GROOVY-12913).
+     */
+    private static final class TypeCheck extends CompilationCustomizer {
+
+        TypeCheck() {
+            super(CompilePhase.SEMANTIC_ANALYSIS);
+        }
+
+        @Override
+        public void call(SourceUnit source, GeneratorContext context, ClassNode classNode) {
+            ClassNode typeChecked = ClassHelper.make(TypeChecked.class);
+            if (classNode.getAnnotations(typeChecked).isEmpty()
+                    && classNode.getAnnotations(ClassHelper.make(CompileStatic.class)).isEmpty()) {
+                classNode.addAnnotation(new AnnotationNode(typeChecked));
+            }
+        }
+    }
+
     private final GroovyEvaluator evaluator;
     private final ExecutorService queries = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "groovy-jupyter-language");
@@ -112,7 +145,10 @@ final class LanguageSupport implements AutoCloseable {
                     }
                 }
             }
-            Composed composed = compose(code, declared);
+            // a dot with no name after it doesn't parse, and the server's repair of that isn't type checked (GROOVY-12913)
+            boolean nameless = member && start == at
+                    && (at == code.length() || !Character.isJavaIdentifierPart(code.charAt(at)));
+            Composed composed = compose(nameless ? code.substring(0, at) + "lsp" + code.substring(at) : code, declared);
             int[] position = GroovyLanguageClient.positionOf(composed.script(), composed.cellStart() + at);
             for (CompletionItem item : language.complete(composed.script(), position[0], position[1])) {
                 String label = item.getLabel();
@@ -281,6 +317,9 @@ final class LanguageSupport implements AutoCloseable {
                 GroovyLanguageClient opened = GroovyLanguageClient.open(BUFFER_URI, "", true);
                 // classes from earlier cells and from grabbed jars both resolve through this loader
                 opened.parentLoader(evaluator.getClassLoader());
+                CompilerConfiguration typed = new CompilerConfiguration();
+                typed.addCompilationCustomizers(new TypeCheck());
+                opened.hostConfiguration(typed);
                 client = opened;
             } catch (Exception | LinkageError e) {
                 unavailable = true;

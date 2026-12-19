@@ -35,7 +35,10 @@ the plan are in the [assessment](assessment.md).
   resolves classes through the session class loader. So members complete along a chain of
   calls, for the cell's own variables, and for classes from earlier cells or grabbed jars. The
   live variables add what only a running session knows: the members of a value's actual class,
-  and methods added to its metaclass. Nothing is run or grabbed to answer. Groovy 6 has no
+  and methods added to its metaclass. Nothing is run or grabbed to answer. The server knows what a
+  call returns only in type-checked code
+  ([GROOVY-12913](https://issues.apache.org/jira/browse/GROOVY-12913)), so the kernel has it type
+  check what it compiles; cells still run as dynamic Groovy. Groovy 6 has no
   `groovy-lsp`, so there the kernel completes from the live variables alone.
 * **Sessions as you'd expect.** Variables, `def` declarations, methods, classes and imports
   carry from cell to cell. Each cell is compiled as its own script into one session class
@@ -60,9 +63,9 @@ the plan are in the [assessment](assessment.md).
   kernel.
 * With Groovy 6, completion covers variables, keywords and members of a variable, without
   chaining through expressions, and there are no tooltips.
-* With Groovy 7, completion doesn't yet follow a static call (`LocalDate.now().` offers nothing, though
-  `LocalDate.` and a variable holding the date both complete), and offers a class's name only
-  once the session has imported or defined it.
+* With Groovy 7, completion after a call offers a compiled class's getters but not the properties they
+  stand for (`LocalDate.now().getY` completes, `LocalDate.now().ye` doesn't), and a class's name is
+  offered only once the session has imported or defined it.
 * Tooltips describe the name the cursor is in or just after, or the call whose `(` it follows,
   but not a call from among its arguments.
 * There are no `%magics`, as `@Grab` covers dependencies (`profile 'beakerx'` accepts

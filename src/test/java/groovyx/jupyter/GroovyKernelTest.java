@@ -101,6 +101,51 @@ class GroovyKernelTest {
     }
 
     @Test
+    void memberCompletionKnowsWhatACallReturns() {
+        assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
+        kernel.evalBuilder("txt = 'hello'; nums = [1, 2, 3]").resolveMagics().eval();
+        kernel.evalBuilder("class Mole { String name; Mole friend() { this } }").resolveMagics().eval();
+        kernel.evalBuilder("specs = new Mole(name: 'Specs')").resolveMagics().eval();
+        assertCompletes("txt.toUpperCase().sub", "substring", "subList");
+        assertCompletes("txt.trim().toUpperCase().sub", "substring", "subList");
+        assertCompletes("def t = txt.trim()\nt.sub", "substring", "subList");
+        assertCompletes("nums.collect { it * 2 }.sub", "subList", "substring");
+        assertCompletes("specs.friend().fri", "friend", null);
+        // straight after the dot, with nothing typed yet
+        assertCompletes("txt.trim().", "substring", "subList");
+        assertCompletes("txt.", "substring", "subList");
+        ReplacementOptions inside = kernel.complete("println(txt.trim().)", 19);
+        assertTrue(inside.getReplacements().contains("substring"), inside.getReplacements().toString());
+        assertCompletes("specs.friend().name.trim().sub", "substring", "subList");
+    }
+
+    @Test
+    void completionCopesWithCodeThatTypeCheckingRejects() {
+        assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
+        kernel.evalBuilder("txt = 'hello'; nums = [1, 2, 3]").resolveMagics().eval();
+        // each runs, or may, as dynamic Groovy
+        for (String before : List.of(
+                "nobodyDeclaredThis = 3",
+                "nums.nosuchMethod(1).other.thing()",
+                "String.metaClass.shout = { -> delegate.toUpperCase() + '!' }\ntxt.shout()",
+                "new groovy.json.JsonBuilder().call { a 1; b { c 2 } }",
+                "nums.each { it.foo.bar = it }",
+                "GQ { from n in nums select n, n * n }",
+                "def (a, b) = [1, 'x']\nb.toUpperCase()",
+                "class Local { def methodMissing(String n, args) { n } }\nnew Local().anything().more()")) {
+            assertCompletes(before + "\ntxt.trim().sub", "substring", "subList");
+        }
+    }
+
+    /** Completing at the end of {@code code} offers {@code wanted}, and not {@code unwanted} if that isn't null. */
+    private void assertCompletes(String code, String wanted, String unwanted) {
+        ReplacementOptions options = kernel.complete(code, code.length());
+        List<String> offered = options == null ? List.of() : options.getReplacements();
+        assertTrue(offered.contains(wanted), code + " offers " + offered);
+        assertTrue(unwanted == null || !offered.contains(unwanted), code + " offers " + offered);
+    }
+
+    @Test
     void completionKnowsWhatTheCellItselfDeclares() {
         assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
         String code = "def greeting = 'hi'\ngreeting.toUp";
