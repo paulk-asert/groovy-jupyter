@@ -90,9 +90,9 @@ dependencies {
     ['api', 'spi', 'util', 'impl', 'connector-basic', 'transport-file', 'transport-apache'].each {
         runtimeOnly "org.apache.maven.resolver:maven-resolver-${it}:${groovyVersion == '6.0.1' ? '2.0.25' : '2.0.27'}"
     }
-    // ASF Groovy optional modules shipped with the kernel (not third-party bundling): small ones with
-    // no dependencies of their own, which notebooks often use. Others come as profiles, e.g.
-    // profile 'groovy-yaml', which grab the version the kernel runs.
+    // ASF Groovy optional modules shipped with the kernel: small ones which notebooks often use. Most
+    // need only Groovy itself, but groovy-ginq brings groovy-macro, and groovy-csv brings Jackson.
+    // Others come as profiles, e.g. profile 'groovy-yaml', which grab the version the kernel runs.
     ['csv', 'ginq', 'json', 'sql', 'xml', 'datetime', 'nio'].each {
         runtimeOnly "org.apache.groovy:groovy-${it}:${groovyVersion}"
     }
