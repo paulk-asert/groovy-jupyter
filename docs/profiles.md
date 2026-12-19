@@ -37,6 +37,7 @@ profiles()   // what's available and what's loaded, as a table
 | `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL, with no TornadoVM install needed |
 | `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
 | `dl4j` | DeepLearning4j, with ND4J's native libraries for this machine only |
+| `djl` | [DJL](https://djl.ai/) running PyTorch (TorchScript) models on the CPU, with PyTorch's native libraries for this machine only; `Classifications` show as a table and `Image` as a picture |
 | `matrix` | Matrix tables, statistics and charts, at the versions its BOM pins together |
 | `tablesaw` | Tablesaw data frames, shown as HTML tables |
 | `dflib` | DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+) |

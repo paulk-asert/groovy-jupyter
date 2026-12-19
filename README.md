@@ -96,6 +96,7 @@ the kernel does.
 | [iris](notebooks/iris.ipynb) | Classifying iris flowers with k-nearest neighbours, using Smile | 25+ |
 | [iris-jitnn](notebooks/iris-jitnn.ipynb) | The same with jitNN | 22+ |
 | [iris-dl4j](notebooks/iris-dl4j.ipynb) | A neural network with DeepLearning4j | 17+ |
+| [resnet-djl](notebooks/resnet-djl.ipynb) | What's in the photo? A pretrained PyTorch ResNet run with DJL | 17+ |
 | [houseprices](notebooks/houseprices.ipynb) | Predicting house prices with linear regression, using Smile | 25+ |
 | [tornadoes](notebooks/tornadoes.ipynb) | 65 years of US tornadoes with Tablesaw and GINQ, mapped on a GPU | 22+, or 17+ without the map |
 | [life-expectancy](notebooks/life-expectancy.ipynb) | World Bank data from CSV, Excel and JSON with DFLib, charted with ECharts and Matrix | 21+ |
@@ -121,6 +122,7 @@ Load one in a cell of its own, as its imports apply to later cells. `profiles()`
 |---|---|
 | `spark`, `spark-connect` | Apache Spark 4.3, in the kernel or as a Spark Connect client, with `sql 'select ...'` |
 | `smile`, `dl4j` | Smile 7 and DeepLearning4j machine learning |
+| `djl` | DJL running PyTorch models, with `Classifications` shown as a table and `Image` as a picture |
 | `jitnn`, `jitnn-gpu` | jitNN machine learning on the CPU, or on a GPU through TornadoVM |
 | `tablesaw`, `dflib`, `matrix` | Data frames and charts |
 | `duckdb` | DuckDB as `duckdb`, a Groovy `Sql`: `duckdb.rows "select * from 'data.csv'"` shows a table |
