@@ -93,6 +93,12 @@ And `profile 'widgets'` puts controls on a closure:
 
 ![Dragging a slider changes how many rows a table has](demos/slider.gif)
 
+While `profile 'plotly'` draws 3D charts you can turn:
+
+![Turning a 3D surface chart](demos/surface.gif)
+
+[Display](docs/display.md) has more on both.
+
 Example notebooks
 -----------------
 
