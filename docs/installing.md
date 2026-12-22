@@ -109,8 +109,8 @@ you only need the zip.
 ## Google Colab and other `ipc` hosts
 
 Hosts that launch kernels with `--transport=ipc` (Unix domain sockets, as hosted Google Colab
-does) are supported: the kernel jar embeds a JeroMQ built from master with real Unix-socket
-`ipc://` (see [libs/README.md](../libs/README.md)), and the launcher bridges the
+does) are supported: the kernel uses a [fork of JeroMQ](https://github.com/fbacchella/jeromq) which
+has real Unix-socket `ipc://`, as JeroMQ's own releases don't, and the launcher bridges the
 socket-naming gap in jjava-jupyter ≤ 1.0-a8
 ([dflib/jjava#134](https://github.com/dflib/jjava/issues/134)).
 

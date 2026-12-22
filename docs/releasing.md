@@ -158,9 +158,7 @@ step logs a warning and is skipped.
 
 ## Licensing notes for the zip
 
-Everything in `lib/` is Apache-2.0, MIT or BSD, except the JeroMQ classes
-merged into the kernel jar (MPL-2.0, see [libs/README.md](../libs/README.md)).
-The jar carries the MPL licence text and a pointer to the exact source commit
-under `META-INF/jeromq/`, which covers MPL's binary-distribution terms. Once
-JeroMQ 0.7.0 is on Maven Central, swap the `embedded` dependency for the
-released artifact and delete `libs/`.
+Everything in `lib/` is Apache-2.0, MIT or BSD, except JeroMQ (MPL-2.0). The zip has the MPL
+licence text, and its `LICENSE` says where the source is, which covers MPL's binary-distribution
+terms. It's `fr.loghub:jeromq`, a fork by the author of JeroMQ's Unix-socket support, as JeroMQ
+itself hasn't released that. If it ever does, prefer its own release.

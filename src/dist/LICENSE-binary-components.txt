@@ -55,6 +55,11 @@ BSD 2-Clause License:
   jnacl                              jnacl (licenses/jnacl-LICENSE.txt)
   Stax2 API                          stax2-api (licenses/stax2-api-LICENSE.txt)
 
+Mozilla Public License 2.0:
+  JeroMQ (Fabrice Bacchella's fork)  jeromq (licenses/jeromq-LICENSE.txt;
+                                     source: tag v0.7.0 of
+                                     https://github.com/fbacchella/jeromq)
+
 Eclipse Public License 2.0 (in kernels for Groovy 7 or later, which
 have groovy-lsp):
   Eclipse LSP4J                      org.eclipse.lsp4j,
@@ -69,7 +74,3 @@ Code bundled inside the jars above:
     licenses/FastDoubleParser-LICENSE.txt and
     licenses/FastDoubleParser-ThirdParty-LICENSE.txt) and Schubfach
     (MIT, licenses/Schubfach-LICENSE.txt)
-  the groovy-jupyter jar embeds JeroMQ 0.7.0-SNAPSHOT, unmodified
-    (Mozilla Public License 2.0, licenses/jeromq-LICENSE.txt; source:
-    https://github.com/zeromq/jeromq, build details in the project's
-    libs/README.md)

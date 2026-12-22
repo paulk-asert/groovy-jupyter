@@ -54,24 +54,16 @@ def hasLanguageServer = (groovyVersion.tokenize('.')[0] as int) >= 7
 // what LanguageSupport is compiled against when the kernel's own Groovy has no groovy-lsp
 def languageServerApiVersion = '7.0.0-alpha-1'
 
-configurations {
-    // jars whose classes are merged into the kernel jar rather than shipped alongside it
-    embedded
-    compileOnly.extendsFrom embedded
-    testRuntimeOnly.extendsFrom embedded
-}
-
 dependencies {
     implementation('org.dflib.jjava:jjava-jupyter:1.0-a8') {
-        // released JeroMQ (0.6.0) fakes ipc:// over loopback TCP; the vendored build below has real Unix sockets
+        // JeroMQ's own releases (0.6.0) fake ipc:// over loopback TCP; the fork below has real Unix sockets
         exclude group: 'org.zeromq', module: 'jeromq'
     }
-    // JeroMQ built from master (zeromq/jeromq#998: Unix-domain-socket ipc on JDK 16+) — see libs/README.md.
-    // Needed for hosts that launch kernels with --transport=ipc (Google Colab); drop once 0.7.0 is on Central.
-    // Embedded (unrelocated — jjava-jupyter links against org.zeromq directly) so no snapshot jar ships;
-    // cells can't see it either way (GroovyEvaluator.SHARED_PREFIXES), so a @Grab-bed JeroMQ can't clash.
-    embedded files('libs/jeromq-0.7.0-SNAPSHOT.jar')
-    runtimeOnly 'eu.neilalexander:jnacl:1.0.0' // JeroMQ's own runtime dependency (CURVE), lost with the exclude above
+    // JeroMQ's unreleased 0.7.0 (zeromq/jeromq#998: Unix-domain-socket ipc on JDK 16+), as released by the author
+    // of that change. Needed for hosts that launch kernels with --transport=ipc (Google Colab). Its later
+    // versions are to break the API, which jjava-jupyter links against, so check any upgrade.
+    // Cells can't see it (GroovyEvaluator.SHARED_PREFIXES), so a @Grab-bed JeroMQ can't clash.
+    implementation 'fr.loghub:jeromq:0.7.0'
     implementation "org.apache.groovy:groovy:${groovyVersion}"
     // Groovy's language server, called in-process for completion and inspection (LanguageSupport);
     // brings LSP4J, whose types its client returns
@@ -103,7 +95,6 @@ dependencies {
     // bridge (Spark does) would loop infinitely with a JUL-bound slf4j (StackOverflowError)
     runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
 
-    testImplementation files('libs/jeromq-0.7.0-SNAPSHOT.jar') // the jar embeds it; KernelProtocolTest is a client
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -150,16 +141,6 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 jar {
-    // JeroMQ's real Unix-socket ipc lives in META-INF/versions/16 — dead weight unless our manifest says so
-    manifest { attributes 'Multi-Release': 'true' }
-    from({ configurations.embedded.collect { zipTree(it) } }) {
-        exclude 'META-INF/MANIFEST.MF', 'META-INF/maven/**'
-    }
-    // MPL-2.0 binary distribution: ship the licence and say where the exact source is (libs/README.md)
-    from('libs') {
-        include 'jeromq-LICENSE.txt', 'README.md'
-        into 'META-INF/jeromq'
-    }
     from('LICENSE') { into 'META-INF' }
     from('NOTICE') { into 'META-INF' }
 }
@@ -167,7 +148,6 @@ jar {
 // Maven Central (Central Portal). Uploads only: a deployment goes public when
 // "Publish" is clicked on central.sonatype.com. Credentials and the signing key
 // come from ORG_GRADLE_PROJECT_* environment variables — see docs/releasing.md.
-// The embedded configuration is compileOnly, so JeroMQ never appears in the POM.
 mavenPublishing {
     publishToMavenCentral()
     signAllPublications()
