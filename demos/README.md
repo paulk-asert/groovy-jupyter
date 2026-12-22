@@ -35,7 +35,10 @@ groovy demos/record.groovy --jupyter 'uvx --from jupyterlab --with jupyterlab_wi
 
 `--kernel`, `--out` and `--format mp4` are there too: see `--help`. Record them again when a
 change to the kernel shows in one, and before a release. A recording fails if a cell does, so
-it's also a quick check of the kernel in JupyterLab.
+it's also a quick check of the kernel in JupyterLab; `<demo>-failed.png` shows the page as it was.
+
+The completion demo needs a second kernel, built for Groovy 7:
+`./gradlew installKernelSpec -PgroovyVersion=7.0.0-alpha-1 -PkernelName=groovy7`.
 
 `geb-playwright` is experimental and not in a Geb release yet, so the script takes a snapshot from
 Apache's repository. Move it to a release once there is one.
@@ -49,4 +52,11 @@ Apache's repository. Move it to a release once there is one.
 * `drag=.noUi-handle:165,-95`: drag the element a selector finds sideways, by each distance in turn
 
 `// %demo height=440 typing=12` on the first line sets the height of the window, and the milliseconds
-each key takes. Lines have to fit the window: about 60 characters.
+each key takes; `kernel=groovy7` runs the demo with that kernel, whatever `--kernel` says. Lines
+have to fit the window: about 60 characters.
+
+Within a line, these press keys rather than being typed:
+
+* `«tab»`: asks for completions, and waits for the list
+* `«pick name»`: moves down the list to `name` and picks it
+* `«tooltip»`: shows the tooltip for the call the cursor is in, until the next key

@@ -57,6 +57,7 @@ for p in java.lang java.lang.invoke java.lang.reflect java.io java.net java.nio 
          java.util.concurrent java.util.concurrent.atomic jdk.internal.ref sun.nio.ch sun.nio.cs sun.util.calendar; do
     KERNEL_JAVA_OPTIONS="$KERNEL_JAVA_OPTIONS --add-opens=java.base/$p=ALL-UNNAMED"
 done
+KERNEL_JAVA_OPTIONS="$KERNEL_JAVA_OPTIONS --add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED"
 KERNEL_JAVA_OPTIONS="$KERNEL_JAVA_OPTIONS" python3 - <<'EOF'
 import json, os
 path = os.path.expanduser('~/.local/share/jupyter/kernels/groovy/kernel.json')

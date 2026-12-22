@@ -50,7 +50,7 @@ while (given) {
     } else {
         println """usage: groovy record.groovy [options] [demo.groovy ...]
   --jupyter 'jupyter lab'  the command that starts JupyterLab
-  --kernel groovy          the kernel to run the demos with
+  --kernel groovy          the kernel to run the demos with, but for one which names its own
   --out dir                where the recordings go (default: beside this script)
   --format gif             gif or mp4"""
         return
@@ -106,7 +106,7 @@ class Recorder {
     void record(Demo demo) {
         def notebook = "${demo.name}.ipynb"
         new File(work, "notebooks/$notebook").text = JsonOutput.toJson([nbformat: 4, nbformat_minor: 5,
-                metadata: [kernelspec: [name: kernel, display_name: 'Groovy', language: 'groovy']],
+                metadata: [kernelspec: [name: demo.options.kernel ?: kernel, display_name: 'Groovy', language: 'groovy']],
                 cells: [[id: 'first', cell_type: 'code', source: '', metadata: [:], outputs: [], execution_count: null]]])
         def driver = PlaywrightDriver.create {
             channel = 'chrome' // the one that's installed, so there's no browser to download
@@ -120,6 +120,11 @@ class Recorder {
         String crop
         try {
             crop = play(demo, browser, "$base/doc/tree/$notebook?token=$token", frames)
+        } catch (Throwable e) {
+            def picture = new File(out, "${demo.name}-failed.png")
+            driver.page.screenshot(new Page.ScreenshotOptions().setPath(picture.toPath()))
+            println "$demo.name failed: $picture shows the page as it was"
+            throw e
         } finally {
             browser.quit()
         }
@@ -174,7 +179,10 @@ class Recorder {
                 page.keyboard().press('Shift+Home') // so typing replaces any indent the editor added
                 if (!line) page.keyboard().press('Delete')
             }
-            page.keyboard().type(line, typing)
+            line.split(/(?=«)|(?<=»)/).each { part ->
+                def action = part =~ /«(\w+) ?(.*)»/
+                action.matches() ? act(page, action.group(1), action.group(2)) : page.keyboard().type(part, typing)
+            }
             follow(element)
         }
         if (page.evaluate("Array.from(document.querySelectorAll('.cm-scroller')).some(e => e.scrollWidth > e.clientWidth + 1)")) {
@@ -197,6 +205,36 @@ class Recorder {
             drag(page, browser, selector, moves.split(',')*.toDouble())
         }
         page.waitForTimeout((cell.options.pause ?: 900) as double)
+    }
+
+    /** What a line has between « and »: tab, pick or tooltip. */
+    private static void act(Page page, String action, String what) {
+        def popup = page.locator('.jp-Completer:not(.lm-mod-hidden) .jp-Completer-item')
+        switch (action) {
+            case 'tab':
+                page.keyboard().press('Tab')
+                popup.first().waitFor()
+                page.waitForTimeout(1200)
+                break
+            case 'pick':
+                page.waitForTimeout(500)
+                def active = page.locator('.jp-Completer-item.jp-mod-active .jp-Completer-match')
+                for (int i = popup.count(); active.innerText() != what; i--) {
+                    if (!i) throw new IllegalStateException("completion doesn't offer $what")
+                    page.keyboard().press('ArrowDown')
+                    page.waitForTimeout(350)
+                }
+                page.keyboard().press('Enter')
+                page.waitForTimeout(500)
+                break
+            case 'tooltip':
+                page.keyboard().press('Shift+Tab')
+                page.locator('.jp-Tooltip').waitFor()
+                page.waitForTimeout(2500) // it goes when the next key is typed; Escape would leave the cell too
+                break
+            default:
+                throw new IllegalArgumentException("no such action: $action")
+        }
     }
 
     // scrolls the end of a cell into the part of the page that's recorded

@@ -94,6 +94,8 @@ tooltips. To keep kernels for two versions, give the second its own name:
 ./gradlew installKernelSpec -PgroovyVersion=7.0.0-alpha-1 -PkernelName=groovy7
 ```
 
+![Completing a chain of calls, then showing a method's signature, with a Groovy 7 kernel](../demos/completion.gif)
+
 Each shows its Groovy version in the kernel picker. Notebooks record the kernel's name, so keep
 `groovy` for the one most of your notebooks should open with.
 

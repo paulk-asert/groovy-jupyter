@@ -24,6 +24,8 @@ Groovy 6 in JupyterLab, Jupyter Notebook, VS Code, or anything else that runs Ju
 
 **Try it without installing anything:** the Binder badge above opens JupyterLab in your
 browser, with the kernel and the [example notebooks](#example-notebooks) ready to run.
+(Binder [limits downloads](https://discourse.jupyter.org/t/mybinder-org-outbound-restrictions/39300)
+for now, so notebooks that grab further libraries may not run there; `whisky` does.)
 
 ![Typing a GINQ query, a progress bar and an animated SVG chart into JupyterLab](demos/live.gif)
 
@@ -43,7 +45,8 @@ What you get
 * **The basics done well:** interrupting a cell stops it, failed `assert`s show Groovy's power
   assertions, and completion knows your variables. A kernel
   [built for Groovy 7](docs/installing.md#build-from-source) gets completion and tooltips from
-  Groovy's own language server, which also knows your classes and grabbed libraries.
+  Groovy's own language server, which also knows your classes and grabbed libraries
+  ([see it at work](docs/installing.md#build-from-source)).
 * **Runs on JDK 17 or later;** JDK 25 is recommended.
 
 Install
