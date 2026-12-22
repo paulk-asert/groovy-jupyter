@@ -117,7 +117,7 @@ what later cells get and where each import came from.
 The kernel comes with Groovy's `groovy-json`, `groovy-xml`, `groovy-sql`, `groovy-csv`,
 `groovy-ginq`, `groovy-datetime` and `groovy-nio` modules, so they need no `@Grab`. Groovy's other
 modules come as profiles named after them, such as `profile 'groovy-yaml'`. Each grabs the version
-of Groovy the kernel runs, where `@Grab('org.apache.groovy:groovy-yaml:6.0.1')` would mix versions
+of Groovy the kernel runs, where `@Grab('org.apache.groovy:groovy-yaml:6.0.2')` would mix versions
 once the kernel is upgraded.
 
 A JDBC driver that a notebook grabs works with the bundled `groovy.sql.Sql`, as
