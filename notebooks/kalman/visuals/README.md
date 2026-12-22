@@ -1,8 +1,8 @@
-# Kalman blog post visuals
+# Kalman notebook and blog post visuals
 
 Scripts for the confidence circles and the kart race animation in the
 [Kalman filter blog post](https://groovy.apache.org/blog/groovy-kalman), made from the same code and
-seeds as [`kalman.ipynb`](../../kalman.ipynb):
+seeds as [`kalman.ipynb`](../../kalman.ipynb), which shows them too, as `confidence.svg` and `kart-race.gif`:
 
 ```
 groovy kalman_data.groovy                                       # JDK 21+; writes kalman-data.json

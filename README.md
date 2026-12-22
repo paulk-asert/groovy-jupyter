@@ -120,7 +120,7 @@ the kernel does.
 | [resnet-djl](notebooks/resnet-djl.ipynb) | What's in the photo? A pretrained PyTorch ResNet run with DJL | 17+ |
 | [houseprices](notebooks/houseprices.ipynb) | Predicting house prices with linear regression, using Smile | 25+ |
 | [tornadoes](notebooks/tornadoes.ipynb) | 65 years of US tornadoes with Tablesaw and GINQ, mapped on a GPU | 22+, or 17+ without the map |
-| [life-expectancy](notebooks/life-expectancy.ipynb) | World Bank data from CSV, Excel and JSON with DFLib, charted with ECharts and Matrix | 21+ |
+| [life-expectancy](notebooks/life-expectancy.ipynb) | World Bank data from CSV, Excel and JSON with DFLib, charted with ECharts and Matrix, moving bubbles included | 21+ |
 | [visrec](notebooks/visrec.ipynb) | Which fruit is it? Four image classifiers behind JSR 381: a closure, DuckDB, Deep Netts and jitNN | 22+, or 17+ without jitNN |
 | [candles](notebooks/candles.ipynb) | Did COVID-19 change scented candle reviews? Excel with Apache Fesod, and Vega-Lite charts | 17+ |
 | [candles-svg](notebooks/candles-svg.ipynb) | The same with hand-rolled SVG charts | 17+ |
