@@ -95,11 +95,17 @@ print(found[0] if found else "")
     def output = new StringBuffer()
     def process
     try {
-        process = [command, '-c', script].execute()
+        process = [command, '-'].execute()
     } catch (IOException e) {
         throw new IllegalStateException("can't run Python as '$command'. $advice", e)
     }
     def readers = [process.consumeProcessOutputStream(output), process.consumeProcessErrorStream(output)]
+    try {
+        // not as an argument: Windows would lose its double quotes
+        process.outputStream.withStream { it << script }
+    } catch (IOException ignored) {
+        // it ended without reading the script: what it said instead is reported below
+    }
     if (!process.waitFor(60, TimeUnit.SECONDS)) {
         process.destroyForcibly()
         throw new IllegalStateException("'$command' didn't answer within a minute. $advice")
