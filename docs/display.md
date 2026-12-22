@@ -59,6 +59,52 @@ displayVegaLite([mark: 'point', data: [values: rows],
   animate the frames of a simulation.
 * Also: `displayHtml`, `displayMarkdown`.
 
+## Progress
+
+`progress` goes through a number of steps, or the items of a collection, with a bar that shows how
+far it is and how long it has taken:
+
+```groovy
+progress(100) { i -> train(i) }
+progress(files, 'Reading') { file -> read(file) }
+```
+
+A cell whose `@Grab` or `profile` takes a while to download shows the file it's on, then how many
+there were. Nothing shows for what's already downloaded.
+
+## Plotly charts
+
+`profile 'plotly'` adds `displayPlotly(traces, layout, config)`, which takes Groovy maps with the
+names [plotly.js](https://plotly.com/javascript/reference/) uses:
+
+```groovy
+displayPlotly([type: 'surface', z: rows], [title: 'Heights'])
+```
+
+![Turning a 3D surface chart](../demos/surface.gif)
+
+The chart is HTML with a script that loads plotly.js from its CDN, so it draws only when online and
+in a trusted notebook, and GitHub doesn't show it. Where Vega-Lite has the chart you want, prefer it.
+
+## Widgets
+
+`profile 'widgets'` adds `interact`, which shows a control for each value it's given and runs the
+closure again when one changes:
+
+```groovy
+interact(n: 1..25, squared: true) { n, squared -> squared ? n * n : n }
+```
+
+A range is a slider, a boolean a checkbox, a list a dropdown and a string a text box;
+`slider(5, 1..25)` is a slider that starts at 5. What the closure returns, prints or displays
+replaces what it showed before.
+
+![Dragging a slider changes how many rows a table has](../demos/slider.gif)
+
+The controls are ipywidgets' own, so the frontend needs its extension: `pip install
+jupyterlab_widgets` for JupyterLab and Notebook. They work only while the kernel runs, and a
+control changed while a cell runs takes effect once the cell finishes.
+
 ## Libraries that display themselves
 
 A library can register renderers for its own types with the kernel, through a ServiceLoader
@@ -66,5 +112,5 @@ A library can register renderers for its own types with the kernel, through a Se
 [Matrix](https://github.com/Alipsa/matrix)'s tables and charts work this way. Some profiles
 add renderers too, such as `tablesaw`, which shows Tablesaw tables as HTML.
 
-The kernel sends only standard Jupyter output: HTML, SVG, PNG, Markdown and Vega-Lite. There
-is no custom JavaScript and there are no widgets, so output works the same in any frontend.
+Unless you load one of those two profiles, the kernel sends only standard Jupyter output: HTML,
+SVG, PNG, Markdown and Vega-Lite, which works the same in any frontend.

@@ -45,6 +45,8 @@ profiles()   // what's available and what's loaded, as a table
 | `slf4j-fallback` | As `slf4j-quiet`, but only if you haven't chosen a backend; profiles whose libraries log use it |
 | `log4j-quiet` | As `slf4j-quiet`, and Log4j 2 API logging (Apache POI's) sent through it |
 | `duckdb` | [DuckDB](https://duckdb.org/) as `duckdb`, a Groovy `Sql` on an in-memory database: `duckdb.rows 'select ...'` shows a table |
+| `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
+| `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
 | `groovy-yaml`, `groovy-toml` | YAML and TOML with Groovy's slurpers and builders (bring Jackson) |
 | `groovy-templates` | Groovy's template engines, including `MarkupTemplateEngine` |
 | `groovy-dateutil`, `groovy-contracts`, `groovy-typecheckers`, `groovy-jmx` | Groovy's other modules, from `Date` extension methods to design by contract |
@@ -78,6 +80,11 @@ kernelspec's `kernel.json` (see [Installing](installing.md#jvm-flags)). Similarl
 versions (jitNN needs 22+).
 
 ## Your own profiles
+
+For setup that a few notebooks share, another notebook will do: `runNotebook 'setup.ipynb'`, in a
+cell of its own, runs its code cells in this session, and its variables, methods, classes and
+imports carry over. A relative path starts from the kernel's directory, usually this notebook's.
+For anything more, write a profile.
 
 Put `name.groovy` in `~/.groovy-jupyter/profiles` (or a directory on the
 `GROOVY_JUPYTER_PROFILE_PATH`); it replaces a built-in profile of the same name, except where

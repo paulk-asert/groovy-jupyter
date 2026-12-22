@@ -116,6 +116,9 @@ step logs a warning and is skipped.
    EOF
    ```
 
+   Record the [demos](../demos/README.md) again too, with `groovy demos/record.groovy`, if what they
+   show has changed.
+
    Then check `git diff --stat`, and look over any notebook whose output changed a lot.
 2. **Dry run.** Actions → Release → *Run workflow* on `main`. Download the
    `kernelspec` artifact and install it on a machine (or container) that

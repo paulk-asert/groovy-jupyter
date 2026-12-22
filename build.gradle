@@ -102,6 +102,7 @@ dependencies {
     // bridge (Spark does) would loop infinitely with a JUL-bound slf4j (StackOverflowError)
     runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
 
+    testImplementation files('libs/jeromq-0.7.0-SNAPSHOT.jar') // the jar embeds it; KernelProtocolTest is a client
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

@@ -18,25 +18,23 @@
  */
 package groovyx.jupyter;
 
+import groovy.lang.Closure;
 import org.dflib.jjava.jupyter.kernel.BaseKernel;
 import org.dflib.jjava.jupyter.kernel.BaseNotebookStatics;
 import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.JsonPrimitive;
 import com.google.gson.TypeAdapter;
 import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 
 import java.util.Base64;
-import java.lang.reflect.Array;
+import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
 
@@ -107,6 +105,55 @@ public class Notebook extends BaseNotebookStatics {
             throw new IllegalStateException("profiles load from within a cell");
         }
         return evaluator.getProfiles();
+    }
+
+    /**
+     * Run another notebook's code cells in this session, e.g. one with setup shared by
+     * several: {@code runNotebook 'setup.ipynb'}. Its variables, methods, classes and imports
+     * carry over, and what it displays shows below this cell. A relative path starts from
+     * the kernel's directory, usually this notebook's. Put it in a cell of its own, as the
+     * imports reach only later cells.
+     *
+     * @return the value of its last code cell
+     */
+    public static Object runNotebook(String path) {
+        GroovyEvaluator evaluator = GroovyEvaluator.current();
+        if (evaluator == null) {
+            throw new IllegalStateException("runNotebook runs a notebook from within a cell");
+        }
+        return evaluator.getNotebookRunner().run(java.nio.file.Path.of(path));
+    }
+
+    /** Call {@code body} with 0 up to {@code total - 1}, showing a progress bar: {@code progress(100) { i -> ... }}. */
+    public static void progress(int total, Closure<?> body) {
+        progress(total, null, body);
+    }
+
+    /** As {@link #progress(int, Closure)}, with a label before the bar. */
+    public static void progress(int total, String label, Closure<?> body) {
+        ProgressBar bar = new ProgressBar(label, total);
+        for (int i = 0; i < total; i++) {
+            body.call((Object) i);
+            bar.done(i + 1);
+        }
+    }
+
+    /** Call {@code body} with each of {@code items}, showing a progress bar: {@code progress(files) { file -> ... }}. */
+    public static void progress(Iterable<?> items, Closure<?> body) {
+        progress(items, null, body);
+    }
+
+    /** As {@link #progress(Iterable, Closure)}, with a label before the bar. */
+    public static void progress(Iterable<?> items, String label, Closure<?> body) {
+        ProgressBar bar = new ProgressBar(label, items instanceof Collection<?> known ? known.size() : -1);
+        int count = 0;
+        for (Object item : items) {
+            body.call(item);
+            bar.done(++count);
+        }
+        if (!(items instanceof Collection<?>)) {
+            bar.finish(count);
+        }
     }
 
     public static String displayHtml(String html) {
@@ -254,43 +301,9 @@ public class Notebook extends BaseNotebookStatics {
             throw new IllegalArgumentException("a Vega-Lite spec is required");
         }
         if (spec instanceof JsonElement || spec instanceof Map<?, ?>) {
-            return toJson(spec);
+            return Json.of(spec);
         }
         return JsonParser.parseString(spec.toString());
-    }
-
-    /** Maps, lists, arrays and scalars to JSON; GStrings and other CharSequences become strings. */
-    private static JsonElement toJson(Object value) {
-        if (value == null) {
-            return JsonNull.INSTANCE;
-        }
-        if (value instanceof JsonElement json) {
-            return json;
-        }
-        if (value instanceof Map<?, ?> map) {
-            JsonObject obj = new JsonObject();
-            map.forEach((k, v) -> obj.add(String.valueOf(k), toJson(v)));
-            return obj;
-        }
-        if (value instanceof Iterable<?> items) {
-            JsonArray arr = new JsonArray();
-            items.forEach(v -> arr.add(toJson(v)));
-            return arr;
-        }
-        if (value.getClass().isArray()) {
-            JsonArray arr = new JsonArray();
-            for (int i = 0, n = Array.getLength(value); i < n; i++) {
-                arr.add(toJson(Array.get(value, i)));
-            }
-            return arr;
-        }
-        if (value instanceof Number n) {
-            return new JsonPrimitive(n);
-        }
-        if (value instanceof Boolean b) {
-            return new JsonPrimitive(b);
-        }
-        return new JsonPrimitive(value.toString());
     }
 
     private static String displayMime(String mime, Object content) {

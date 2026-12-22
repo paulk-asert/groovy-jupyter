@@ -40,6 +40,7 @@ import java.lang.reflect.Modifier;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * The evaluation engine for the Groovy kernel: a session-long {@link GroovyClassLoader}
@@ -79,6 +80,7 @@ public class GroovyEvaluator {
     private final Object evalLock = new Object();
     private Thread evalThread;
     private final Profiles profiles = new Profiles(this);
+    private final NotebookRunner notebookRunner = new NotebookRunner(this);
     private Function<String, List<String>> cellRewriter; // set by rewriteCells
 
     /** The evaluator running the current thread's cell, for cell-facing helpers such as {@code profile}. */
@@ -247,6 +249,10 @@ public class GroovyEvaluator {
         imports.endProfile(profile);
     }
 
+    NotebookRunner getNotebookRunner() {
+        return notebookRunner;
+    }
+
     public Profiles getProfiles() {
         return profiles;
     }
@@ -268,7 +274,11 @@ public class GroovyEvaluator {
         if (started != null) {
             System.out.println(started);
         }
-        String name = "Cell" + cellCounter.incrementAndGet();
+        return evalCell(source, "Cell" + cellCounter.incrementAndGet());
+    }
+
+    /** Runs the source of a notebook cell, this notebook's or another's, as {@code name}. */
+    Object evalCell(String source, String name) {
         List<String> parts = cellParts(source);
         Object result = null;
         for (int i = 0; i < parts.size(); i++) {
@@ -306,20 +316,16 @@ public class GroovyEvaluator {
         return evalNamed(source, scriptName, profile);
     }
 
+    /** Runs code a cell left behind, such as a widget's listener, the way a cell runs. */
+    void callback(Runnable body) {
+        inSession(() -> {
+            body.run();
+            return null;
+        });
+    }
+
     private Object evalNamed(String source, String scriptName, String profile) {
-        boolean outermost;
-        synchronized (evalLock) {
-            outermost = evalThread != Thread.currentThread();
-            evalThread = Thread.currentThread();
-        }
-        GroovyEvaluator previousCurrent = CURRENT.get();
-        CURRENT.set(this);
-        // TCCL must be the session classloader while cell code runs: grabbed
-        // libraries that use ServiceLoader/TCCL discovery (Spark's SparkSession
-        // facade, JDBC DriverManager, logging bindings, ...) look there
-        ClassLoader previousContextLoader = Thread.currentThread().getContextClassLoader();
-        Thread.currentThread().setContextClassLoader(loader);
-        try {
+        return inSession(() -> {
             if (source == null) {
                 return profiles.loadPending();
             }
@@ -336,6 +342,24 @@ public class GroovyEvaluator {
             // only remember imports from cells that compiled (and, for scripts, ran)
             imports.remember(declared, profile);
             return result;
+        });
+    }
+
+    private Object inSession(Supplier<Object> body) {
+        boolean outermost;
+        synchronized (evalLock) {
+            outermost = evalThread != Thread.currentThread();
+            evalThread = Thread.currentThread();
+        }
+        GroovyEvaluator previousCurrent = CURRENT.get();
+        CURRENT.set(this);
+        // TCCL must be the session classloader while cell code runs: grabbed
+        // libraries that use ServiceLoader/TCCL discovery (Spark's SparkSession
+        // facade, JDBC DriverManager, logging bindings, ...) look there
+        ClassLoader previousContextLoader = Thread.currentThread().getContextClassLoader();
+        Thread.currentThread().setContextClassLoader(loader);
+        try {
+            return body.get();
         } finally {
             Thread.currentThread().setContextClassLoader(previousContextLoader);
             CURRENT.set(previousCurrent);

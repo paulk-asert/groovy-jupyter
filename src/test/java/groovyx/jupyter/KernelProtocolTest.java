@@ -1,0 +1,275 @@
+/*
+ *  Licensed to the Apache Software Foundation (ASF) under one
+ *  or more contributor license agreements.  See the NOTICE file
+ *  distributed with this work for additional information
+ *  regarding copyright ownership.  The ASF licenses this file
+ *  to you under the Apache License, Version 2.0 (the
+ *  "License"); you may not use this file except in compliance
+ *  with the License.  You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing,
+ *  software distributed under the License is distributed on an
+ *  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ *  KIND, either express or implied.  See the License for the
+ *  specific language governing permissions and limitations
+ *  under the License.
+ */
+package groovyx.jupyter;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.dflib.jjava.jupyter.kernel.KernelConnectionProperties;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.zeromq.SocketType;
+import org.zeromq.ZMQ;
+
+import java.net.ServerSocket;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Talks to a kernel over its sockets, as Jupyter does. */
+@Timeout(120)
+class KernelProtocolTest {
+
+    private record Msg(String type, String parent, JsonObject content) {
+    }
+
+    private final ZMQ.Context context = ZMQ.context(1);
+    private ZMQ.Socket shell;
+    private ZMQ.Socket iopub;
+    private KernelConnection connection;
+    private GroovyKernel kernel;
+    private int sent;
+
+    @BeforeEach
+    void connect() throws Exception {
+        int[] ports = new int[5];
+        List<ServerSocket> held = new ArrayList<>();
+        for (int i = 0; i < ports.length; i++) {
+            ServerSocket socket = new ServerSocket(0);
+            held.add(socket);
+            ports[i] = socket.getLocalPort();
+        }
+        for (ServerSocket socket : held) {
+            socket.close();
+        }
+        connection = new KernelConnection(KernelConnectionProperties.parse(("{'ip':'127.0.0.1','transport':'tcp','key':'',"
+                + "'signature_scheme':'hmac-sha256','shell_port':" + ports[0] + ",'iopub_port':" + ports[1] + ",'stdin_port':" + ports[2]
+                + ",'control_port':" + ports[3] + ",'hb_port':" + ports[4] + "}").replace('\'', '"')));
+        kernel = GroovyKernel.builder().build();
+        kernel.onStartup();
+        kernel.becomeHandlerForConnection(connection);
+        connection.connect();
+        shell = context.socket(SocketType.DEALER);
+        shell.connect("tcp://127.0.0.1:" + ports[0]);
+        iopub = context.socket(SocketType.SUB);
+        iopub.subscribe("");
+        iopub.connect("tcp://127.0.0.1:" + ports[1]);
+        // until the subscription is in place, nothing published arrives
+        iopub.setReceiveTimeOut(200);
+        while (true) {
+            reply(send("kernel_info_request", "{}"));
+            Msg status = receive(iopub);
+            if (status != null) {
+                while (status != null) {
+                    status = receive(iopub);
+                }
+                break;
+            }
+        }
+        iopub.setReceiveTimeOut(20_000);
+        shell.setReceiveTimeOut(20_000);
+    }
+
+    @AfterEach
+    void disconnect() {
+        kernel.onShutdown(false);
+        shell.close();
+        iopub.close();
+        context.close();
+        connection.close();
+    }
+
+    private String send(String type, String content) {
+        String id = "m" + ++sent;
+        shell.sendMore("<IDS|MSG>");
+        shell.sendMore("");
+        shell.sendMore("{\"msg_id\":\"" + id + "\",\"username\":\"u\",\"session\":\"s\",\"date\":\"2026-01-01T00:00:00.000000Z\","
+                + "\"msg_type\":\"" + type + "\",\"version\":\"5.3\"}");
+        shell.sendMore("{}");
+        shell.sendMore("{}");
+        shell.send(content.getBytes(StandardCharsets.UTF_8));
+        return id;
+    }
+
+    private String execute(String code, boolean silent, boolean stopOnError) {
+        JsonObject content = new JsonObject();
+        content.addProperty("code", code);
+        content.addProperty("silent", silent);
+        content.addProperty("store_history", !silent);
+        content.add("user_expressions", new JsonObject());
+        content.addProperty("allow_stdin", false);
+        content.addProperty("stop_on_error", stopOnError);
+        return send("execute_request", content.toString());
+    }
+
+    private static Msg receive(ZMQ.Socket socket) {
+        String frame = socket.recvStr();
+        if (frame == null) {
+            return null;
+        }
+        while (!frame.equals("<IDS|MSG>")) {
+            frame = socket.recvStr();
+        }
+        socket.recvStr(); // signature
+        JsonObject header = JsonParser.parseString(socket.recvStr()).getAsJsonObject();
+        JsonObject parent = JsonParser.parseString(socket.recvStr()).getAsJsonObject();
+        socket.recvStr(); // metadata
+        JsonObject content = JsonParser.parseString(socket.recvStr()).getAsJsonObject();
+        return new Msg(header.get("msg_type").getAsString(),
+                parent.has("msg_id") ? parent.get("msg_id").getAsString() : null, content);
+    }
+
+    private Msg reply(String id) {
+        Msg reply = receive(shell);
+        assertEquals(id, reply == null ? "no reply" : reply.parent());
+        return reply;
+    }
+
+    /** What was published for the request, up to its idle status. */
+    private List<Msg> published(String id) {
+        List<Msg> messages = new ArrayList<>();
+        while (true) {
+            Msg message = receive(iopub);
+            assertTrue(message != null, "no idle status for " + id);
+            if (id.equals(message.parent())) {
+                if (message.type().equals("status") && message.content().get("execution_state").getAsString().equals("idle")) {
+                    return messages;
+                }
+                messages.add(message);
+            }
+        }
+    }
+
+    private static List<String> types(List<Msg> messages) {
+        return messages.stream().map(Msg::type).collect(Collectors.toList());
+    }
+
+    private static String status(Msg reply) {
+        return reply.content().get("status").getAsString();
+    }
+
+    @Test
+    void aFailedCellAbortsThoseQueuedBehindIt() {
+        String failing = execute("sleep 300; throw new RuntimeException('x')", false, true);
+        String second = execute("second = 'ran'", false, true);
+        String completion = send("complete_request", "{\"code\":\"thro\",\"cursor_pos\":4}");
+        String third = execute("third = 'ran'", false, true);
+        assertEquals("error", status(reply(failing)));
+        assertEquals("aborted", status(reply(second)));
+        assertTrue(reply(completion).content().getAsJsonArray("matches").toString().contains("throw"));
+        assertEquals("aborted", status(reply(third)));
+        // a cell run after the failure is known about does run
+        String next = execute("[binding.hasVariable('second'), binding.hasVariable('third')].toString()", false, true);
+        Msg reply = reply(next);
+        assertEquals("ok", status(reply));
+        assertEquals(2, reply.content().get("execution_count").getAsInt()); // aborted cells take no number
+        List<Msg> shown = published(next);
+        assertTrue(shown.get(shown.size() - 1).content().toString().contains("[false, false]"), shown.toString());
+    }
+
+    @Test
+    void queuedCellsRunWhenTheFrontendAsksThemTo() {
+        String failing = execute("sleep 300; throw new RuntimeException('x')", false, false);
+        String second = execute("second = 'ran'", false, false);
+        assertEquals("error", status(reply(failing)));
+        assertEquals("ok", status(reply(second)));
+    }
+
+    @Test
+    void aSilentRequestShowsNothingAndTakesNoNumber() {
+        String silent = execute("6 * 7", true, false);
+        assertEquals("ok", status(reply(silent)));
+        assertEquals(List.of("status"), types(published(silent)));
+        assertEquals(1, reply(execute("6 * 7", false, false)).content().get("execution_count").getAsInt());
+    }
+
+    @Test
+    void historyIsEmptyRatherThanUnanswered() {
+        String id = send("history_request", "{\"output\":false,\"raw\":true,\"hist_access_type\":\"tail\",\"n\":5}");
+        assertEquals(0, reply(id).content().getAsJsonArray("history").size());
+    }
+
+    @Test
+    void cursorPositionsCountCharactersNotChars() {
+        reply(execute("foobar = 1", false, false));
+        String code = "s = '\uD83C\uDF4E\uD83C\uDF4E'; foob";
+        int cursor = code.codePointCount(0, code.length());
+        JsonObject content = new JsonObject();
+        content.addProperty("code", code);
+        content.addProperty("cursor_pos", cursor);
+        JsonObject reply = reply(send("complete_request", content.toString())).content();
+        assertEquals("[\"foobar\"]", reply.getAsJsonArray("matches").toString());
+        assertEquals(cursor - 4, reply.get("cursor_start").getAsInt());
+        assertEquals(cursor, reply.get("cursor_end").getAsInt());
+    }
+
+    @Test
+    void progressRedrawsOneDisplay() {
+        String id = execute("progress(3, 'Doing') { sleep 120 }", false, false);
+        assertEquals("ok", status(reply(id)));
+        List<Msg> shown = published(id);
+        assertEquals(List.of("status", "execute_input", "display_data", "update_display_data", "update_display_data", "update_display_data"),
+                types(shown));
+        assertEquals("Doing 3 / 3", shown.get(5).content().getAsJsonObject("data").get("text/plain").getAsString());
+    }
+
+    @Test
+    void interactReactsToItsControls() {
+        String id = execute("profile 'widgets'\ninteract(n: 1..9, loud: false) { n, loud -> print 'p'; loud ? \"$n!\" : n }", false, false);
+        assertEquals("ok", status(reply(id)));
+        String slider = null;
+        String checkbox = null;
+        String output = null;
+        for (Msg message : published(id)) {
+            if (message.type().equals("comm_open")) {
+                String comm = message.content().get("comm_id").getAsString();
+                JsonObject state = message.content().getAsJsonObject("data").getAsJsonObject("state");
+                switch (state.get("_model_name").getAsString()) {
+                    case "IntSliderModel" -> {
+                        slider = comm;
+                        assertEquals(5, state.get("value").getAsInt());
+                    }
+                    case "CheckboxModel" -> checkbox = comm;
+                    case "OutputModel" -> {
+                        output = comm;
+                        assertTrue(state.get("outputs").toString().contains("\"text/plain\":\"5\""), state.toString());
+                    }
+                    default -> {
+                        // layouts and the box around it all
+                    }
+                }
+            }
+        }
+        published(send("comm_msg", "{\"comm_id\":\"" + slider + "\",\"data\":{\"method\":\"update\",\"state\":{\"value\":7}}}"));
+        String last = send("comm_msg", "{\"comm_id\":\"" + checkbox + "\",\"data\":{\"method\":\"update\",\"state\":{\"value\":true}}}");
+        List<Msg> updates = published(last).stream().filter(m -> m.type().equals("comm_msg")).toList();
+        assertEquals(1, updates.size());
+        assertEquals(output, updates.get(0).content().get("comm_id").getAsString());
+        String outputs = updates.get(0).content().getAsJsonObject("data").getAsJsonObject("state").get("outputs").toString();
+        assertTrue(outputs.contains("\"text/plain\":\"7!\""), outputs);
+        assertTrue(outputs.contains("\"text\":\"p\""), outputs);
+        assertFalse(outputs.contains("error"), outputs);
+    }
+}

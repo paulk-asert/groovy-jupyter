@@ -18,7 +18,6 @@
  */
 package groovyx.jupyter;
 
-import org.dflib.jjava.jupyter.channels.JupyterConnection;
 import org.dflib.jjava.jupyter.kernel.KernelConnectionProperties;
 
 import java.nio.file.Files;
@@ -48,7 +47,7 @@ public final class GroovyKernelLauncher {
 
         String connectionFile = Files.readString(Path.of(args[0]));
         KernelConnectionProperties connProps = KernelConnectionProperties.parse(connectionFile);
-        JupyterConnection connection = new JupyterConnection(connProps);
+        KernelConnection connection = new KernelConnection(connProps);
 
         GroovyKernel kernel = GroovyKernel.builder().build();
         kernel.onStartup();
@@ -59,6 +58,7 @@ public final class GroovyKernelLauncher {
         connection.connect();
         // ipc transport (e.g. hosted Google Colab): expose the bound sockets under Jupyter's socket names
         IpcSocketShim.install(connProps);
+        ParentWatch.install();
         connection.waitUntilClose();
     }
 }

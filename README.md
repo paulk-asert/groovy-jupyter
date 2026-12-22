@@ -25,6 +25,8 @@ Groovy 6 in JupyterLab, Jupyter Notebook, VS Code, or anything else that runs Ju
 **Try it without installing anything:** the Binder badge above opens JupyterLab in your
 browser, with the kernel and the [example notebooks](#example-notebooks) ready to run.
 
+![Typing a GINQ query, a progress bar and an animated SVG chart into JupyterLab](demos/live.gif)
+
 What you get
 ------------
 
@@ -32,9 +34,12 @@ What you get
 * **Any library:** `@Grab` brings it from Maven Central, or your own repository. Groovy's JSON,
   XML, SQL, CSV, GINQ, date-time and NIO modules come with the kernel.
 * **Rich output:** lists of maps, maps and GINQ results show as tables, and SVG, PNG, HTML,
-  Markdown and Vega-Lite charts display directly, updating in place if you like.
+  Markdown and Vega-Lite charts display directly, updating in place if you like. Loops can show a
+  [progress bar](docs/display.md#progress), and slow downloads say how far they've got.
 * **Profiles:** one line sets a session up for one kind of work, such as `profile 'spark'`,
-  `profile 'tablesaw'` or `profile 'jitnn-gpu'`.
+  `profile 'tablesaw'` or `profile 'jitnn-gpu'`. `profile 'widgets'` adds sliders, and
+  `profile 'plotly'` 3D charts.
+* **Shared setup:** `runNotebook 'setup.ipynb'` runs another notebook's cells in this session.
 * **The basics done well:** interrupting a cell stops it, failed `assert`s show Groovy's power
   assertions, and completion knows your variables. A kernel
   [built for Groovy 7](docs/installing.md#build-from-source) gets completion and tooltips from
@@ -84,6 +89,10 @@ StringUtils.abbreviate('Groovy in Jupyter notebooks', 20)   // Groovy in Jupyter
 For bigger libraries, a profile does the setup: `profile 'tablesaw'` in a cell of its own grabs
 Tablesaw, imports its classes, and shows its tables as HTML.
 
+And `profile 'widgets'` puts controls on a closure:
+
+![Dragging a slider changes how many rows a table has](demos/slider.gif)
+
 Example notebooks
 -----------------
 
@@ -128,6 +137,8 @@ Load one in a cell of its own, as its imports apply to later cells. `profiles()`
 | `djl` | DJL running PyTorch models, with `Classifications` shown as a table and `Image` as a picture |
 | `jitnn`, `jitnn-gpu` | jitNN machine learning on the CPU, or on a GPU through TornadoVM |
 | `tablesaw`, `dflib`, `matrix` | Data frames and charts |
+| `widgets` | Sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` |
+| `plotly` | Plotly charts, 3D ones included, with `displayPlotly` |
 | `duckdb` | DuckDB as `duckdb`, a Groovy `Sql`: `duckdb.rows "select * from 'data.csv'"` shows a table |
 | `groovy-yaml`, `groovy-toml`, `groovy-templates`, ... | Groovy's other modules, at the kernel's Groovy version |
 | `slf4j-quiet`, `slf4j-fallback`, `log4j-quiet` | Quiet logging for libraries that use SLF4J or the Log4j 2 API, and `logLevel(...)` to see more |
@@ -146,6 +157,7 @@ More documentation
 * [Coming from BeakerX](docs/beakerx-migration.md): running BeakerX notebooks, or porting them
 * [Apache Zeppelin](docs/zeppelin.md): using the kernel through Zeppelin's Jupyter bridge
 * [Design](docs/design.md): how the kernel is built, and its current limitations
+* [Demos](demos/README.md): how the animations here are recorded
 * [Releasing](docs/releasing.md): for maintainers
 
 License

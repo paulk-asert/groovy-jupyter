@@ -25,7 +25,18 @@ import groovy.lang.MetaProperty;
 import groovy.lang.Script;
 import org.codehaus.groovy.runtime.InvokerHelper;
 import org.codehaus.groovy.runtime.StackTraceUtils;
+import org.dflib.jjava.jupyter.channels.JupyterConnection;
+import org.dflib.jjava.jupyter.channels.ShellReplyEnvironment;
 import org.dflib.jjava.jupyter.messages.Header;
+import org.dflib.jjava.jupyter.messages.Message;
+import org.dflib.jjava.jupyter.messages.reply.CompleteReply;
+import org.dflib.jjava.jupyter.messages.reply.ErrorReply;
+import org.dflib.jjava.jupyter.messages.reply.HistoryReply;
+import org.dflib.jjava.jupyter.messages.reply.InspectReply;
+import org.dflib.jjava.jupyter.messages.request.CompleteRequest;
+import org.dflib.jjava.jupyter.messages.request.ExecuteRequest;
+import org.dflib.jjava.jupyter.messages.request.HistoryRequest;
+import org.dflib.jjava.jupyter.messages.request.InspectRequest;
 import org.dflib.jjava.jupyter.kernel.BaseKernel;
 import org.dflib.jjava.jupyter.kernel.BaseKernelBuilder;
 import org.dflib.jjava.jupyter.kernel.HelpLink;
@@ -49,6 +60,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -89,7 +101,10 @@ public class GroovyKernel extends BaseKernel {
 
     private final GroovyEvaluator evaluator;
     private final LanguageSupport language; // null when this Groovy has no language server (before Groovy 7)
+    private final GrabProgress grabProgress;
     private int knownLoaderUrlCount = -1;
+    private KernelConnection connection;
+    private CapturedOutput capturing; // when set, takes what's displayed
 
     protected GroovyKernel(
             String name,
@@ -110,6 +125,114 @@ public class GroovyKernel extends BaseKernel {
         this.evaluator = evaluator;
         this.language = hasLanguageServer() ? new LanguageSupport(evaluator) : null;
         GroovyDisplays.registerAll(renderer);
+        this.grabProgress = new GrabProgress((first, data) -> {
+            if (first) {
+                io.display.display(data);
+            } else {
+                io.display.updateDisplay(data);
+            }
+        });
+    }
+
+    @Override
+    public void onStartup() {
+        super.onStartup();
+        grabProgress.install();
+    }
+
+    @Override
+    public void becomeHandlerForConnection(JupyterConnection connection) {
+        super.becomeHandlerForConnection(connection);
+        this.connection = connection instanceof KernelConnection own ? own : null;
+    }
+
+    /**
+     * Adds what jjava-jupyter leaves out of running a cell: a failed cell aborts those
+     * queued behind it ({@code stop_on_error}), silent requests show nothing, and only
+     * requests stored in the history use up an execution count.
+     */
+    @Override
+    protected synchronized void handleExecuteRequest(ShellReplyEnvironment env, Message<ExecuteRequest> message) {
+        ExecuteRequest request = message.getContent();
+        ExecuteEnvironment watched = new ExecuteEnvironment(env, request.isSilent());
+        super.handleExecuteRequest(watched, message);
+        if (request.isSilent() || !request.shouldStoreHistory()) {
+            executionCount.decrementAndGet();
+        }
+        if (watched.failed() && request.shouldStopOnError() && connection != null) {
+            // taken before the failure is reported, so that no request sent in response to it is among them
+            List<Message<?>> queued = connection.takeQueued();
+            env.resolveDeferrals();
+            connection.abort(queued);
+        }
+    }
+
+    /** The kernel keeps no history, and says so, where jjava-jupyter leaves the frontend waiting for a reply. */
+    @Override
+    protected void handleHistoryRequest(ShellReplyEnvironment env, Message<HistoryRequest> message) {
+        if (getHistoryManager() != null) {
+            super.handleHistoryRequest(env, message);
+            return;
+        }
+        env.setBusyDeferIdle();
+        env.reply(new HistoryReply(List.of()));
+    }
+
+    // Jupyter counts a cursor position in characters (code points), and Java in chars, two for an emoji
+
+    @Override
+    protected void handleCompleteRequest(ShellReplyEnvironment env, Message<CompleteRequest> message) {
+        String code = message.getContent().getCode();
+        int cursor = message.getContent().getCursorPos();
+        env.setBusyDeferIdle();
+        try {
+            ReplacementOptions options = complete(code, charIndex(code, cursor));
+            env.reply(options == null ? new CompleteReply(List.of(), cursor, cursor, Map.of())
+                    : new CompleteReply(options.getReplacements(), code.codePointCount(0, options.getSourceStart()),
+                            code.codePointCount(0, options.getSourceEnd()), Map.of()));
+        } catch (Throwable e) {
+            env.replyError(CompleteReply.MESSAGE_TYPE.error(), ErrorReply.of(e instanceof Error error ? new CellError(error) : (Exception) e));
+        }
+    }
+
+    @Override
+    protected void handleInspectRequest(ShellReplyEnvironment env, Message<InspectRequest> message) {
+        InspectRequest request = message.getContent();
+        env.setBusyDeferIdle();
+        try {
+            DisplayData found = inspect(request.getCode(), charIndex(request.getCode(), request.getCursorPos()),
+                    request.getDetailLevel() > 0);
+            env.reply(new InspectReply(found != null, DisplayData.emptyIfNull(found)));
+        } catch (Throwable e) {
+            env.replyError(InspectReply.MESSAGE_TYPE.error(), ErrorReply.of(e instanceof Error error ? new CellError(error) : (Exception) e));
+        }
+    }
+
+    static int charIndex(String code, int codePoints) {
+        return code.offsetByCodePoints(0, Math.max(0, Math.min(codePoints, code.codePointCount(0, code.length()))));
+    }
+
+    @Override
+    public void display(DisplayData data) {
+        if (capturing != null) {
+            capturing.add(data);
+        } else {
+            super.display(data);
+        }
+    }
+
+    /**
+     * Runs {@code body}, returning what it prints, displays and returns (or the error it
+     * fails with) as notebook outputs, rather than showing it. For profiles, e.g. {@code widgets}.
+     */
+    public List<Map<String, Object>> capture(Callable<?> body) {
+        CapturedOutput outer = capturing;
+        capturing = new CapturedOutput(this);
+        try {
+            return capturing.of(body);
+        } finally {
+            capturing = outer;
+        }
     }
 
     /**
@@ -156,6 +279,8 @@ public class GroovyKernel extends BaseKernel {
             // would kill the shell-channel loop and hang the kernel. Wrap it so the
             // normal error path applies; formatError unwraps for display.
             throw new CellError(e);
+        } finally {
+            grabProgress.finish();
         }
         // A grab may have grown the session classpath: newly reachable Extension
         // services (renderer SPI jars) get installed, idempotently.
@@ -360,6 +485,7 @@ public class GroovyKernel extends BaseKernel {
                     .pygments("groovy")
                     .codemirror("groovy")
                     .build();
+            GroovyEvaluator evaluator = new GroovyEvaluator();
 
             return new GroovyKernel(
                     name != null ? name : KERNEL_NAME,
@@ -368,13 +494,13 @@ public class GroovyKernel extends BaseKernel {
                     buildHelpLinks(),
                     buildHistoryManager(),
                     buildJupyterIO(buildJupyterIOEncoding()),
-                    buildCommManager(),
+                    new SessionComms(evaluator),
                     buildRenderer(),
                     buildNoOpMagicsResolver(),
                     buildMagicsRegistry(),
                     buildExtensionsEnabled(),
                     buildErrorStyler(),
-                    new GroovyEvaluator());
+                    evaluator);
         }
 
         @Override

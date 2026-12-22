@@ -205,7 +205,7 @@ public final class GroovyDisplays {
         }
     }
 
-    private static String escape(Object value) {
+    static String escape(Object value) {
         return String.valueOf(value)
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")

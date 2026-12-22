@@ -55,10 +55,19 @@ the plan are in the [assessment](assessment.md).
   runaway cell works on modern JDKs, where `Thread.stop` is gone.
 * **Display through plain Jupyter output** (HTML, SVG with a PNG copy, PNG, Markdown,
   Vega-Lite), with a ServiceLoader extension mechanism so libraries register their own
-  renderers. No custom JavaScript and no widgets. See [Display](display.md).
+  renderers. The kernel ships no frontend extension, which would have to keep up with JupyterLab's
+  releases, as BeakerX's did. The optional `widgets` profile drives the controls ipywidgets already
+  has, and `plotly` loads plotly.js with a few lines of script. See [Display](display.md).
+* **Stays in step with the frontend.** When a cell fails, the cells queued after it by Run All are
+  skipped, and when Jupyter dies without stopping its kernels, the kernel notices and exits.
+  `jjava-jupyter` has no support for these yet, so the kernel fills them in (`KernelConnection`,
+  `ExecuteEnvironment`, `ParentWatch`), to be deleted once it does.
 
 ## Limitations
 
+* A widget's closure runs between cells, so moving a slider while a cell runs has no effect until
+  the cell finishes.
+* The kernel keeps no history between sessions, so `jupyter console` can't recall earlier ones.
 * Interrupts are cooperative: a loop inside a third-party jar can't be stopped, so restart the
   kernel.
 * With Groovy 6, completion covers variables, keywords and members of a variable, without

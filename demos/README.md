@@ -1,0 +1,52 @@
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+
+# Demos
+
+The animations in the [README](../README.md) and docs are recorded from a real JupyterLab, by
+[record.groovy](record.groovy). It types and runs the cells of each demo script here, with
+[Geb](https://groovy.apache.org/geb/) driving Chrome through its Playwright module, and turns
+what the browser drew into a GIF with ffmpeg.
+
+You need Groovy 5 or later, Chrome, ffmpeg, the kernel (`./gradlew installKernelSpec`), and a
+JupyterLab with `jupyterlab_widgets`:
+
+```
+groovy demos/record.groovy                     # all of them
+groovy demos/record.groovy demos/slider.groovy # one
+groovy demos/record.groovy --jupyter 'uvx --from jupyterlab --with jupyterlab_widgets jupyter-lab'
+```
+
+`--kernel`, `--out` and `--format mp4` are there too: see `--help`. Record them again when a
+change to the kernel shows in one, and before a release. A recording fails if a cell does, so
+it's also a quick check of the kernel in JupyterLab.
+
+`geb-playwright` is experimental and not in a Geb release yet, so the script takes a snapshot from
+Apache's repository. Move it to a release once there is one.
+
+## Demo scripts
+
+`// %%` starts a cell, and can be followed by options:
+
+* `pause=2000`: how long to wait after the cell ran, in milliseconds
+* `wait=.js-plotly-plot`: a CSS selector to wait for, for output that takes a moment to draw
+* `drag=.noUi-handle:165,-95`: drag the element a selector finds sideways, by each distance in turn
+
+`// %demo height=440 typing=12` on the first line sets the height of the window, and the milliseconds
+each key takes. Lines have to fit the window: about 60 characters.
