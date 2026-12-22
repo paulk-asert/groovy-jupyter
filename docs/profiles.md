@@ -153,6 +153,7 @@ df
 `-i` passes Groovy variables in, and `-o` brings Python ones back. From a Groovy cell,
 `python('print(n)', n: 3)` and `fromPython('df')` do the same. Python's variables last from cell to cell,
 and its output, tables and matplotlib figures show as they would in a Python notebook.
+The [whisky-python](../notebooks/whisky-python.ipynb) notebook is an example.
 
 Values are copied, as JSON, so what passes is numbers, text, booleans, lists and maps. Going to Python,
 GINQ results become lists of dicts and dates become text. Coming back, a pandas `DataFrame` is a list of maps,

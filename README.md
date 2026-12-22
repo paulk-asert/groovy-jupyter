@@ -110,6 +110,7 @@ the kernel does.
 | [whisky](notebooks/whisky.ipynb) | Clustering Scotch whiskies by flavour with Smile, and GINQ | 25+ |
 | [whisky-matrix](notebooks/whisky-matrix.ipynb) | The same with Matrix's tables and charts | 25+ |
 | [whisky-jitnn](notebooks/whisky-jitnn.ipynb) | k-means, PCA, t-SNE and an autoencoder with jitNN | 22+ |
+| [whisky-python](notebooks/whisky-python.ipynb) | Experimental: Groovy and Python in one notebook, with a seaborn heatmap; needs Python with pandas, seaborn and SciPy, so not on Binder | 17+ |
 | [iris](notebooks/iris.ipynb) | Classifying iris flowers with k-nearest neighbours, using Smile | 25+ |
 | [iris-jitnn](notebooks/iris-jitnn.ipynb) | The same with jitNN | 22+ |
 | [iris-dl4j](notebooks/iris-dl4j.ipynb) | A neural network with DeepLearning4j | 17+ |
