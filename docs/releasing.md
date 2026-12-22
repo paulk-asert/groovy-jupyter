@@ -64,9 +64,9 @@ step logs a warning and is skipped.
 
 ## Checklist
 
-1. **Dependencies.** `./gradlew profileUpdates` lists later releases of what the profiles and
-   notebooks grab, and those held back, with the reason (kept in
-   [profile-updates.gradle](../gradle/profile-updates.gradle)). It only reports. A profile's file is
+1. **Dependencies.** `./gradlew profileUpdates` lists later releases of what the profiles grab, and
+   `./gradlew notebookUpdates` of what the notebooks do, and those held back, with the reason (kept in
+   [profile-updates.gradle](../gradle/profile-updates.gradle)). They only report. A profile's file is
    named after its main component's version: give a new version a new file if the old one has been
    released, and rename it if not.
 2. **Notebooks.** Install the kernel from `main` with the flags the Spark notebooks list

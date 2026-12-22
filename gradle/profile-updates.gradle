@@ -17,9 +17,9 @@
  *  under the License.
  */
 
-// ./gradlew profileUpdates: what the profiles and notebooks grab, which plugins that check a
-// build's own dependencies can't see. It only reports. Not covered: versions worked out at run
-// time, such as Groovy's own modules, which follow the kernel's.
+// ./gradlew profileUpdates notebookUpdates: later releases of what the profiles grab, and of what the
+// notebooks do, which plugins that check a build's own dependencies can't see. They only report. Not
+// covered: versions worked out at run time, such as Groovy's own modules, which follow the kernel's.
 
 /** Orders versions: by number, and 1.0-rc before 1.0 before 1.0.1. */
 class VersionOrder implements Comparator<String> {
@@ -47,17 +47,33 @@ class VersionOrder implements Comparator<String> {
     static String flavour(String version) { version.find(/(?<=[-.])jdk\d+\w*$/) ?: '' }
 }
 
-tasks.register('profileUpdates') {
-    description = 'Reports later releases of what the profiles and notebooks @Grab'
+// each task's description, and the code it checks: a map of what to call it to its text
+def newest = { File dir ->
+    // earlier versions of a profile stay as they were released
+    def order = new VersionOrder()
+    dir.listFiles().findAll { it.name.endsWith('.groovy') }.max { a, b -> order.compare(a.name - '.groovy', b.name - '.groovy') }
+}
+def profiles = file('src/main/resources/groovyx/jupyter/profiles')
+def notebooks = file('notebooks')
+def prewarm = file('binder/prewarm.groovy')
+def checks = [
+        profileUpdates : ['Reports later releases of what the profiles @Grab',
+                          { profiles.listFiles().findAll { it.directory }.collectEntries { [it.name, newest(it).text] } }],
+        notebookUpdates: ['Reports later releases of what the notebooks @Grab or add with %classpath, and what Binder caches for them',
+                          { notebooks.listFiles().findAll { it.name.endsWith('.ipynb') }.collectEntries { file ->
+                              def cells = new groovy.json.JsonSlurper().parse(file).cells.findAll { it.cell_type == 'code' }
+                              [file.name - '.ipynb', cells.collect { [it.source].flatten().join('') }.join('\n\f\n')] // a form feed ends each cell
+                          } + [(prewarm.name): prewarm.text] }]]
+
+checks.each { task, check -> tasks.register(task) {
+    description = check[0]
     group = 'help'
-    def profiles = file('src/main/resources/groovyx/jupyter/profiles')
-    def notebooks = file('notebooks')
     // later releases that don't suit, by the user and dependency they're for
     def held = [
             (/dl4j org\.(bytedeco|slf4j):.*/)        : "the versions DL4J's own release uses",
+            (/candles-beakerx .*/)                   : 'the notebook is as it was written for BeakerX',
             (/python org\.scala-lang:scala-library/) : 'almond and ScalaPy are built for Scala 2.13',
             (/python me\.shadaj:scalapy-core_2\.13/) : 'the version almond is built with',
-            (/plotly plotly\.js/)                    : 'charts need trying with a new major version',
     ]
     doLast {
         def order = new VersionOrder()
@@ -67,16 +83,14 @@ tasks.register('profileUpdates') {
                     // a module worked out at run time stands for its group's API
                     code.findAll(/group: '([\w.-]+)', module: (?:'([\w.-]+)'|[^,]+), version: '([\w.-]+)'/) { [it[1], it[2] ?: 'tornado-api', it[3]] } +
                     code.findAll(/cdn\.plot\.ly\/plotly-([\d.]+)\.min/) { ['', 'plotly.js', it[1]] }
+            // BeakerX's magics: %%classpath add mvn, with a library a line to the end of the cell, and %classpath add mvn
+            // for one, each as group:name:version or the same split by spaces
+            def added = code.findAll(/(?m)^%%classpath[ \t]+add[ \t]+mvn\b([^\f]*)/) { it[1].readLines() }.flatten() +
+                    code.findAll(/(?m)^[ \t]*%classpath[ \t]+add[ \t]+mvn[ \t]+(.+)$/) { it[1] }
+            found += added*.trim()*.split(/[\s:]+/)*.toList().findAll { it.size() >= 3 }*.take(3)
             found.each { users.computeIfAbsent(it*.toString()) { new TreeSet<String>() } << user }
         }
-        profiles.eachDir { dir ->
-            // earlier versions of a profile stay as they were released
-            def newest = dir.listFiles().findAll { it.name.endsWith('.groovy') }.max { a, b -> order.compare(a.name - '.groovy', b.name - '.groovy') }
-            scan(newest.text, dir.name)
-        }
-        notebooks.eachFileMatch(~/.*\.ipynb/) { file ->
-            new groovy.json.JsonSlurper().parse(file).cells.findAll { it.cell_type == 'code' }.each { scan([it.source].flatten().join(''), file.name) }
-        }
+        check[1]().each { user, code -> scan(code, user) }
 
         def versionsOf = { String group, String module ->
             def url = group ? "https://repo1.maven.org/maven2/${group.replace('.', '/')}/$module/maven-metadata.xml" : "https://registry.npmjs.org/$module/latest"
@@ -113,6 +127,6 @@ tasks.register('profileUpdates') {
         show('Later releases:', updates)
         show('Later releases, held back:', heldBack)
         show("Couldn't check:", failed)
-        println "$current of ${users.size()} are up to date"
+        println "$task: $current of ${users.size()} are up to date"
     }
-}
+} }
