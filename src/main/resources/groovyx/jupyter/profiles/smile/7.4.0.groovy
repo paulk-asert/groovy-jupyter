@@ -16,7 +16,7 @@
  *  specific language governing permissions and limitations
  *  under the License.
  */
-// Smile 7.3 machine learning (core and plotting, with Vega-Lite specs for displayVegaLite); JDK 25+; GPL or commercial licence
+// Smile 7.4 machine learning (core and plotting, with Vega-Lite specs for displayVegaLite); JDK 25+; GPL or commercial licence
 //
 // Smile is licensed under the GPL (or commercially): this profile downloads it to your machine
 // when you load it, and the kernel itself never includes it. Smile logs through SLF4J: profile
@@ -31,8 +31,8 @@ if (Runtime.version().feature() < 25) {
 profile 'slf4j-fallback:1.0.0'
 
 // %%
-@Grab('com.github.haifengl:smile-core:7.3.0')
-@Grab('com.github.haifengl:smile-plot:7.3.0')
+@Grab('com.github.haifengl:smile-core:7.4.0')
+@Grab('com.github.haifengl:smile-plot:7.4.0')
 import smile.math.MathEx
 
-"Smile ${MathEx.package.implementationVersion ?: '7.3.0'}: e.g. import smile.clustering.KMeans"
+"Smile ${MathEx.package.implementationVersion ?: '7.4.0'}: e.g. import smile.clustering.KMeans"

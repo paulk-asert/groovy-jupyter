@@ -33,14 +33,14 @@ if (ModuleLayer.boot().findModule('jdk.incubator.vector').empty) {
 // jitNN declares TornadoVM's API and library modules provided, and refers to all of them
 // whatever the backend (jitNN's docs/INSTALL.md), so they come along here
 @Grab('ai.beestream:jitnn-nn:0.3.0')
-@Grab('io.github.beehive-lab:tornado-api:8.3.0-jdk22plus')
-@Grab('io.github.beehive-lab:tornado-cublas:8.3.0-jdk22plus')
-@Grab('io.github.beehive-lab:tornado-cudnn:8.3.0-jdk22plus')
-@Grab('io.github.beehive-lab:tornado-cufft:8.3.0-jdk22plus')
-@Grab('io.github.beehive-lab:tornado-cusparse:8.3.0-jdk22plus')
-@Grab('io.github.beehive-lab:tornado-cutlass:8.3.0-jdk22plus')
-@Grab('io.github.beehive-lab:tornado-mlx:8.3.0-jdk22plus')
-@Grab('io.github.beehive-lab:tornado-nccl:8.3.0-jdk22plus')
+@Grab('io.github.beehive-lab:tornado-api:8.3.1-jdk22plus')
+@Grab('io.github.beehive-lab:tornado-cublas:8.3.1-jdk22plus')
+@Grab('io.github.beehive-lab:tornado-cudnn:8.3.1-jdk22plus')
+@Grab('io.github.beehive-lab:tornado-cufft:8.3.1-jdk22plus')
+@Grab('io.github.beehive-lab:tornado-cusparse:8.3.1-jdk22plus')
+@Grab('io.github.beehive-lab:tornado-cutlass:8.3.1-jdk22plus')
+@Grab('io.github.beehive-lab:tornado-mlx:8.3.1-jdk22plus')
+@Grab('io.github.beehive-lab:tornado-nccl:8.3.1-jdk22plus')
 import ai.beestream.jitnn.Backend
 import ai.beestream.jitnn.F
 import ai.beestream.jitnn.Grad

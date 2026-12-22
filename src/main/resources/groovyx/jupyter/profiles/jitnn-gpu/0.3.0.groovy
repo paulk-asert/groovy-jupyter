@@ -53,7 +53,7 @@ if (!(driver in ['cuda', 'opencl', 'metal'])) {
 }
 ['tornado-runtime', "tornado-drivers-$driver"].each {
     groovy.grape.Grape.grab(classLoader: this.class.classLoader,
-            group: 'io.github.beehive-lab', module: it.toString(), version: '8.3.0-jdk22plus')
+            group: 'io.github.beehive-lab', module: it.toString(), version: '8.3.1-jdk22plus')
 }
 tornadoDriver = driver
 
