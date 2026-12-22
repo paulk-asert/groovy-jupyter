@@ -30,15 +30,42 @@ curl -fsSL "https://api.adoptium.net/v3/binary/latest/25/ga/linux/${JDK_ARCH}/jd
     | tar xz -C "$HOME/jdk25" --strip-components=1
 "$HOME/jdk25/bin/java" -version
 
-# build the kernel and install the kernelspec (records the JDK 25 path), with the flags
-# spark.ipynb needs, as its profile lists them
-SPARK_FLAGS="-XX:+IgnoreUnrecognizedVMOptions --sun-misc-unsafe-memory-access=allow"
+# mybinder.org kills a process within milliseconds if its command line has JVM flags like
+# --add-opens=...=ALL-UNNAMED in it, so no JVM here gets flags on its command line; they go
+# in gradle.properties and JDK_JAVA_OPTIONS instead.
+#
+# Gradle: build in the wrapper's own JVM. Gradle forks a build daemon (with --add-opens on its
+# command line) unless this JVM's settings match org.gradle.jvmargs exactly, and forks a
+# compiler worker (with --add-exports) unless this JVM can run javac itself. -Xms64m is the
+# wrapper's own setting; JAVA_OPTS raises its -Xmx64m to match.
+GRADLE_EXPORTS="--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED"
+mkdir -p "$HOME/.gradle"
+cat >> "$HOME/.gradle/gradle.properties" <<EOF
+org.gradle.jvmargs=-Xms64m -Xmx1g -Dfile.encoding=UTF-8 $GRADLE_EXPORTS
+org.gradle.internal.instrumentation.agent=false
+EOF
+# build the kernel and install the kernelspec (records the JDK 25 path), with no JVM flags
+# in its argv (-PdefaultJvmArgs= drops the default ones)
+JDK_JAVA_OPTIONS="$GRADLE_EXPORTS -Dfile.encoding=UTF-8" JAVA_OPTS="-Xmx1g" \
+    ./gradlew --no-daemon installKernelSpec -PjavaHome="$HOME/jdk25" -PdefaultJvmArgs=
+
+# the kernel's flags instead go in JDK_JAVA_OPTIONS in kernel.json: the usual defaults, plus
+# those spark.ipynb needs, as its profile lists them
+KERNEL_JAVA_OPTIONS="--add-modules=ALL-SYSTEM --enable-native-access=ALL-UNNAMED"
+KERNEL_JAVA_OPTIONS="$KERNEL_JAVA_OPTIONS -XX:+IgnoreUnrecognizedVMOptions --sun-misc-unsafe-memory-access=allow"
 for p in java.lang java.lang.invoke java.lang.reflect java.io java.net java.nio java.util \
          java.util.concurrent java.util.concurrent.atomic jdk.internal.ref sun.nio.ch sun.nio.cs sun.util.calendar; do
-    SPARK_FLAGS="$SPARK_FLAGS --add-opens=java.base/$p=ALL-UNNAMED"
+    KERNEL_JAVA_OPTIONS="$KERNEL_JAVA_OPTIONS --add-opens=java.base/$p=ALL-UNNAMED"
 done
-SPARK_FLAGS="$SPARK_FLAGS --add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED"
-./gradlew --no-daemon installKernelSpec -PjavaHome="$HOME/jdk25" -PjvmArgs="$SPARK_FLAGS"
+KERNEL_JAVA_OPTIONS="$KERNEL_JAVA_OPTIONS" python3 - <<'EOF'
+import json, os
+path = os.path.expanduser('~/.local/share/jupyter/kernels/groovy/kernel.json')
+with open(path) as f:
+    spec = json.load(f)
+spec.setdefault('env', {})['JDK_JAVA_OPTIONS'] = os.environ['KERNEL_JAVA_OPTIONS']
+with open(path, 'w') as f:
+    json.dump(spec, f, indent=4)
+EOF
 jupyter kernelspec list
 
 # pre-warm the Grape cache for the headline notebooks so their first cell is fast
