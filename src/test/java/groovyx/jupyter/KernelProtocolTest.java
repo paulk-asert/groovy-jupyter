@@ -306,6 +306,21 @@ class KernelProtocolTest {
     }
 
     @Test
+    void plotlyChartsKeepStringTitlesAndOfferNoUpload() {
+        assertEquals("ok", status(reply(execute("profile 'plotly'", false, false))));
+        String id = execute("def n = 1; displayPlotly([x: [1], y: [2], customdata: [[title: 'mine']], marker: [colorbar: [title: 'Bar']]], "
+                + "[title: \"Chart $n\", xaxis: [title: 'X'], yaxis: [title: [text: 'Y']]]); null", false, false);
+        assertEquals("ok", status(reply(id)));
+        String html = published(id).stream().filter(m -> m.type().equals("display_data")).findFirst().orElseThrow()
+                .content().getAsJsonObject("data").get("text/html").getAsString();
+        for (String title : List.of("Chart 1", "X", "Y", "Bar")) {
+            assertTrue(html.contains("\"title\":{\"text\":\"" + title + "\"}"), html);
+        }
+        assertTrue(html.contains("\"customdata\":[{\"title\":\"mine\"}]"), html);
+        assertTrue(html.contains("\"showSendToCloud\":false"), html);
+    }
+
+    @Test
     void interactReactsToItsControls() {
         String id = execute("profile 'widgets'\ninteract(n: 1..9, loud: false) { n, loud -> print 'p'; loud ? \"$n!\" : n }", false, false);
         assertEquals("ok", status(reply(id)));

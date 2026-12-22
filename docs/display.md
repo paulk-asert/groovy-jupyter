@@ -86,6 +86,10 @@ displayPlotly([type: 'surface', z: rows], [title: 'Heights'])
 The chart is HTML with a script that loads plotly.js from its CDN, so it draws only when online and
 in a trusted notebook, and GitHub doesn't show it. Where Vega-Lite has the chart you want, prefer it.
 
+plotly.js 4 dropped some of what version 2 had, such as `scattermapbox` (use `scattermap`): `profile 'plotly:2.35'`
+still brings version 2. The profile leaves out plotly.js 4's button to upload a chart to Plotly's site; `[showSendToCloud: true]`
+as the config brings it back.
+
 ## Widgets
 
 `profile 'widgets'` adds `interact`, which shows a control for each value it's given and runs the
