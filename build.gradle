@@ -21,6 +21,8 @@ plugins {
     id 'com.vanniktech.maven.publish' version '0.37.0'
 }
 
+apply from: 'gradle/profile-updates.gradle' // the profileUpdates task
+
 // Maven coordinates io.github.paulk-asert:groovy-jupyter (the Java package stays groovyx.jupyter)
 group = 'io.github.paulk-asert'
 // releases pass -PreleaseVersion=x.y.z (the release workflow derives it from the vX.Y.Z tag)

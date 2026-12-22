@@ -64,7 +64,12 @@ step logs a warning and is skipped.
 
 ## Checklist
 
-1. **Notebooks.** Install the kernel from `main` with the flags the Spark notebooks list
+1. **Dependencies.** `./gradlew profileUpdates` lists later releases of what the profiles and
+   notebooks grab, and those held back, with the reason (kept in
+   [profile-updates.gradle](../gradle/profile-updates.gradle)). It only reports. A profile's file is
+   named after its main component's version: give a new version a new file if the old one has been
+   released, and rename it if not.
+2. **Notebooks.** Install the kernel from `main` with the flags the Spark notebooks list
    (`./gradlew installKernelSpec -PjavaHome=/path/to/jdk25 -PjvmArgs='...'`), then run every
    notebook and save it, so its output comes from the release and its metadata shows the
    released Groovy version:
@@ -120,7 +125,7 @@ step logs a warning and is skipped.
    show has changed.
 
    Then check `git diff --stat`, and look over any notebook whose output changed a lot.
-2. **Dry run.** Actions → Release → *Run workflow* on `main`. Download the
+3. **Dry run.** Actions → Release → *Run workflow* on `main`. Download the
    `kernelspec` artifact and install it on a machine (or container) that
    has never had the kernel:
 
@@ -130,7 +135,7 @@ step logs a warning and is skipped.
    jupyter console --kernel groovy     # try: 6 * 7, then an @Grab
    ```
 
-3. **Tag.** Push `main` as well, or the repo's front page and Binder lag behind
+4. **Tag.** Push `main` as well, or the repo's front page and Binder lag behind
    the tag:
 
    ```
@@ -141,14 +146,14 @@ step logs a warning and is skipped.
    Don't create the GitHub release yourself: the workflow makes a draft with the
    files attached, and a hand-made one would be a second release without them.
 
-4. **Publish.** On the Central Portal's
+5. **Publish.** On the Central Portal's
    [Deployments](https://central.sonatype.com/publishing/deployments) page,
    wait for the deployment to show *Validated*, then click *Publish*. It
    takes 10–30 minutes to appear on Maven Central. On GitHub, edit the
    draft's generated notes (headline changes, the Groovy and minimum-JDK
    versions, known limitations) and publish it. Tick *pre-release* while the
    version is 0.x if you want it kept out of "latest".
-5. **Afterwards.** Bump the default `version` in `build.gradle` to the next
+6. **Afterwards.** Bump the default `version` in `build.gradle` to the next
    `-SNAPSHOT`.
 
 ## Licensing notes for the zip

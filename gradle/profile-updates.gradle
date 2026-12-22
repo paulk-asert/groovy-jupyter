@@ -1,0 +1,118 @@
+/*
+ *  Licensed to the Apache Software Foundation (ASF) under one
+ *  or more contributor license agreements.  See the NOTICE file
+ *  distributed with this work for additional information
+ *  regarding copyright ownership.  The ASF licenses this file
+ *  to you under the Apache License, Version 2.0 (the
+ *  "License"); you may not use this file except in compliance
+ *  with the License.  You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing,
+ *  software distributed under the License is distributed on an
+ *  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ *  KIND, either express or implied.  See the License for the
+ *  specific language governing permissions and limitations
+ *  under the License.
+ */
+
+// ./gradlew profileUpdates: what the profiles and notebooks grab, which plugins that check a
+// build's own dependencies can't see. It only reports. Not covered: versions worked out at run
+// time, such as Groovy's own modules, which follow the kernel's.
+
+/** Orders versions: by number, and 1.0-rc before 1.0 before 1.0.1. */
+class VersionOrder implements Comparator<String> {
+    private static final String PRE_RELEASE = /(?i).*(?:alpha|beta|snapshot|preview|incubating|[.-](?:rc|cr|m|ea|b)[.-]?\d).*/
+
+    int compare(String a, String b) {
+        def (x, y) = [parts(a), parts(b)]
+        for (int i = 0; i < Math.max(x.size(), y.size()); i++) {
+            def (p, q) = [x[i] == null ? 0G : x[i], y[i] == null ? 0G : y[i]]
+            int order = p.class == q.class ? p <=> q : p instanceof String ? -1 : 1
+            if (order) {
+                return order
+            }
+        }
+        0
+    }
+
+    private static List parts(String version) {
+        version.toLowerCase().findAll(/\d+|[a-z]+/).collect { it.isNumber() ? it as BigInteger : it }
+    }
+
+    static boolean preRelease(String version) { version ==~ PRE_RELEASE }
+
+    /** What picks a build rather than a version, e.g. jdk22plus in 8.3.1-jdk22plus. */
+    static String flavour(String version) { version.find(/(?<=[-.])jdk\d+\w*$/) ?: '' }
+}
+
+tasks.register('profileUpdates') {
+    description = 'Reports later releases of what the profiles and notebooks @Grab'
+    group = 'help'
+    def profiles = file('src/main/resources/groovyx/jupyter/profiles')
+    def notebooks = file('notebooks')
+    // later releases that don't suit, by the user and dependency they're for
+    def held = [
+            (/dl4j org\.(bytedeco|slf4j):.*/)        : "the versions DL4J's own release uses",
+            (/python org\.scala-lang:scala-library/) : 'almond and ScalaPy are built for Scala 2.13',
+            (/python me\.shadaj:scalapy-core_2\.13/) : 'the version almond is built with',
+            (/plotly plotly\.js/)                    : 'charts need trying with a new major version',
+    ]
+    doLast {
+        def order = new VersionOrder()
+        def users = new TreeMap<List<String>, Set<String>>({ a, b -> a.join(' ') <=> b.join(' ') } as Comparator)
+        def scan = { String code, String user ->
+            def found = code.findAll(/@Grab\(['"]([\w.-]+):([\w.-]+):([\w.-]+)/) { it.tail() } +
+                    // a module worked out at run time stands for its group's API
+                    code.findAll(/group: '([\w.-]+)', module: (?:'([\w.-]+)'|[^,]+), version: '([\w.-]+)'/) { [it[1], it[2] ?: 'tornado-api', it[3]] } +
+                    code.findAll(/cdn\.plot\.ly\/plotly-([\d.]+)\.min/) { ['', 'plotly.js', it[1]] }
+            found.each { users.computeIfAbsent(it*.toString()) { new TreeSet<String>() } << user }
+        }
+        profiles.eachDir { dir ->
+            // earlier versions of a profile stay as they were released
+            def newest = dir.listFiles().findAll { it.name.endsWith('.groovy') }.max { a, b -> order.compare(a.name - '.groovy', b.name - '.groovy') }
+            scan(newest.text, dir.name)
+        }
+        notebooks.eachFileMatch(~/.*\.ipynb/) { file ->
+            new groovy.json.JsonSlurper().parse(file).cells.findAll { it.cell_type == 'code' }.each { scan([it.source].flatten().join(''), file.name) }
+        }
+
+        def versionsOf = { String group, String module ->
+            def url = group ? "https://repo1.maven.org/maven2/${group.replace('.', '/')}/$module/maven-metadata.xml" : "https://registry.npmjs.org/$module/latest"
+            def text = new URI(url).toURL().getText([connectTimeout: 10_000, readTimeout: 30_000], 'UTF-8')
+            group ? text.findAll(/<version>([^<]+)<\/version>/) { it[1] } : [new groovy.json.JsonSlurper().parseText(text).version]
+        }
+        def pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+        def answers = users.keySet().collectEntries { gav -> [gav, pool.submit({ versionsOf(gav[0], gav[1]) } as java.util.concurrent.Callable)] }
+        pool.shutdown()
+
+        def (updates, heldBack, failed) = [[], [], []]
+        int current = 0
+        users.each { gav, by ->
+            def (group, module, version) = gav
+            def name = group ? "$group:$module" : module
+            def later
+            try {
+                later = answers[gav].get().findAll { VersionOrder.flavour(it) == VersionOrder.flavour(version) && order.compare(it, version) > 0 }
+            } catch (java.util.concurrent.ExecutionException e) {
+                failed << "$name: ${e.cause}"
+                return
+            }
+            // a pre-release only for what is one already
+            def latest = later.findAll { VersionOrder.preRelease(version) || !VersionOrder.preRelease(it) }.max(order)
+            if (!latest) {
+                current++
+                return
+            }
+            def line = "$name $version -> $latest (${by.join(', ')})"
+            def reason = held.find { pattern, why -> by.every { "$it $name" ==~ pattern } }?.value
+            reason ? heldBack << "$line: $reason" : updates << line
+        }
+        def show = { String title, List lines -> if (lines) println "$title\n${lines.collect { "  $it" }.join('\n')}\n" }
+        show('Later releases:', updates)
+        show('Later releases, held back:', heldBack)
+        show("Couldn't check:", failed)
+        println "$current of ${users.size()} are up to date"
+    }
+}
