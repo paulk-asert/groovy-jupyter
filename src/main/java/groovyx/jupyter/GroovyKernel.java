@@ -156,6 +156,7 @@ public class GroovyKernel extends BaseKernel {
         ExecuteRequest request = message.getContent();
         ExecuteEnvironment watched = new ExecuteEnvironment(env, request.isSilent());
         super.handleExecuteRequest(watched, message);
+        watched.finish();
         if (request.isSilent() || !request.shouldStoreHistory()) {
             executionCount.decrementAndGet();
         }

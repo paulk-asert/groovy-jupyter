@@ -25,14 +25,37 @@ import org.dflib.jjava.jupyter.messages.MessageContext;
 import org.dflib.jjava.jupyter.messages.MessageType;
 import org.dflib.jjava.jupyter.messages.publish.PublishExecuteInput;
 import org.dflib.jjava.jupyter.messages.publish.PublishExecuteResult;
+import org.dflib.jjava.jupyter.messages.publish.PublishStream;
 import org.dflib.jjava.jupyter.messages.reply.ErrorReply;
+
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Passes one execute request's replies on, noting whether it failed, and leaving out
  * the input and result of a silent one (code a frontend runs for itself).
+ * <p>
+ * Each line printed arrives here by itself. The first is passed on at once, and those that
+ * follow within {@link #BATCH_MILLIS} go together, as a message for each would swamp the
+ * frontend. Whatever else the cell sends goes after what it had printed by then.
  */
 class ExecuteEnvironment extends ShellReplyEnvironment {
 
+    static final int BATCH_MILLIS = 50;
+    private static final int BATCH_CHARS = 1 << 16;
+    private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(task -> {
+        Thread thread = new Thread(task, "cell-output");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private final StringBuilder printed = new StringBuilder();
+    private PublishStream.StreamType printedTo;
+    private long lastSent = System.nanoTime() - TimeUnit.MILLISECONDS.toNanos(BATCH_MILLIS);
+    private boolean flushDue;
+    private boolean deferring; // the target holds back the next message it's given, so that mustn't be printed text
+    private boolean finished;
     private final ShellReplyEnvironment target;
     private final boolean silent;
     private boolean failed;
@@ -52,36 +75,82 @@ class ExecuteEnvironment extends ShellReplyEnvironment {
         return target.getContext();
     }
 
-    @Override
-    public void publish(Message<?> message) {
-        target.publish(message);
+    private synchronized void print(PublishStream text) {
+        if (printedTo != text.getStreamType()) {
+            flush();
+            printedTo = text.getStreamType();
+        }
+        printed.append(text.getText());
+        long wait = BATCH_MILLIS - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - lastSent);
+        if (finished || wait <= 0 || printed.length() >= BATCH_CHARS) {
+            flush();
+        } else if (!flushDue) {
+            flushDue = true;
+            TIMER.schedule(this::flushOnTime, wait, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private synchronized void flushOnTime() {
+        flushDue = false;
+        flush();
+    }
+
+    private synchronized void flush() {
+        if (!printed.isEmpty() && !deferring) {
+            String text = printed.toString();
+            printed.setLength(0);
+            target.publish(new PublishStream(printedTo, text));
+            lastSent = System.nanoTime();
+        }
+    }
+
+    /** Sends what's still to be sent. Anything printed later, by a thread the cell left running, isn't held back. */
+    synchronized void finish() {
+        finished = true;
+        flush();
     }
 
     @Override
-    public <T extends ContentType<T>> void publish(T content) {
-        if (!silent || !(content instanceof PublishExecuteInput || content instanceof PublishExecuteResult)) {
+    public synchronized void publish(Message<?> message) {
+        flush();
+        target.publish(message);
+        deferring = false;
+    }
+
+    @Override
+    public synchronized <T extends ContentType<T>> void publish(T content) {
+        if (content instanceof PublishStream text) {
+            print(text);
+        } else if (!silent || !(content instanceof PublishExecuteInput || content instanceof PublishExecuteResult)) {
+            flush();
             target.publish(content);
+            deferring = false;
         }
     }
 
     @Override
-    public void reply(Message<?> message) {
+    public synchronized void reply(Message<?> message) {
         target.reply(message);
+        deferring = false;
     }
 
     @Override
-    public <T extends ContentType<T>> void reply(T content) {
+    public synchronized <T extends ContentType<T>> void reply(T content) {
         target.reply(content);
+        deferring = false;
     }
 
     @Override
-    public void replyError(MessageType<?> type, ErrorReply error) {
+    public synchronized void replyError(MessageType<?> type, ErrorReply error) {
         failed = true;
         target.replyError(type, error);
+        deferring = false;
     }
 
     @Override
-    public ShellReplyEnvironment defer() {
+    public synchronized ShellReplyEnvironment defer() {
+        flush();
+        deferring = true;
         target.defer();
         return this;
     }
@@ -98,6 +167,7 @@ class ExecuteEnvironment extends ShellReplyEnvironment {
 
     @Override
     public String readFromStdIn(String prompt, boolean isPassword) {
+        flush();
         return target.readFromStdIn(prompt, isPassword);
     }
 }

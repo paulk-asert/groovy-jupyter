@@ -36,12 +36,16 @@ import java.util.Map;
 /**
  * A connection that can abort the cells queued behind one that failed, as
  * {@code stop_on_error} asks: a frontend's "Run All" sends every cell at once.
+ * It also publishes all of a cell's output, however much there is.
  * To be dropped once jjava-jupyter does this itself.
  */
 class KernelConnection extends JupyterConnection {
 
     KernelConnection(KernelConnectionProperties properties) throws NoSuchAlgorithmException, InvalidKeyException {
         super(properties);
+        // ZeroMQ discards what's published while 1000 messages wait to go out, by default. One of
+        // them could be the idle status, without which a cell looks as if it's still running.
+        iopub.setSndHWM(0);
     }
 
     /** Takes the requests already waiting on the shell channel. Only for the shell channel's own thread. */

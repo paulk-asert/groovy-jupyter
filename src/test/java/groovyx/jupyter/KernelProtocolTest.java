@@ -33,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -223,6 +224,75 @@ class KernelProtocolTest {
         assertEquals("[\"foobar\"]", reply.getAsJsonArray("matches").toString());
         assertEquals(cursor - 4, reply.get("cursor_start").getAsInt());
         assertEquals(cursor, reply.get("cursor_end").getAsInt());
+    }
+
+    private static String printed(List<Msg> messages, String stream) {
+        return messages.stream().filter(m -> m.type().equals("stream") && m.content().get("name").getAsString().equals(stream))
+                .map(m -> m.content().get("text").getAsString()).collect(Collectors.joining());
+    }
+
+    @Test
+    void everyLineOfALotOfOutputArrives() {
+        String id = execute("(1..50000).each { println it }; null", false, false);
+        assertEquals("ok", status(reply(id)));
+        List<Msg> messages = published(id);
+        String expected = IntStream.rangeClosed(1, 50_000).mapToObj(i -> i + "\n").collect(Collectors.joining());
+        assertEquals(expected, printed(messages, "stdout").replace("\r", ""));
+        assertTrue(messages.size() < 1000, messages.size() + " messages");
+    }
+
+    @Test
+    void nothingIsDiscardedWhenLinesCannotBeBatched() {
+        // changing between the streams sends a message each time, faster than they're read
+        String id = execute("20000.times { System.out.print 'o'; System.out.flush(); System.err.print 'e'; System.err.flush() }", false, false);
+        assertEquals("ok", status(reply(id)));
+        List<Msg> messages = published(id);
+        assertEquals(20_000, printed(messages, "stdout").length());
+        assertEquals(20_000, printed(messages, "stderr").length());
+    }
+
+    @Test
+    void outputKeepsItsOrder() {
+        String id = execute("println 1; println 2; displayHtml '<b>3</b>'; println 4; println 5; System.err.println 6; println 7; 8", false, false);
+        assertEquals("ok", status(reply(id)));
+        List<String> order = new ArrayList<>();
+        for (Msg message : published(id)) {
+            switch (message.type()) {
+                case "stream" -> order.add(message.content().get("text").getAsString().replaceAll("\\s", ""));
+                case "display_data", "execute_result" -> order.add(message.type());
+                default -> {
+                    // status and input
+                }
+            }
+        }
+        assertEquals("12 display_data 45 6 7 execute_result",
+                String.join(" ", order).replaceAll("(?<=\\b[14]) (?=[25]\\b)", ""));
+    }
+
+    @Test
+    void outputBeforeAPauseShowsDuringIt() {
+        String id = execute("println 'a'; println 'b'; sleep 3000; println 'c'", false, false);
+        long started = System.nanoTime();
+        String seen = "";
+        while (!seen.contains("b")) {
+            Msg message = receive(iopub);
+            if (id.equals(message.parent()) && message.type().equals("stream")) {
+                seen += message.content().get("text").getAsString();
+            }
+        }
+        assertFalse(seen.contains("c"), seen);
+        assertTrue(System.nanoTime() - started < 2_900_000_000L);
+        assertEquals("ok", status(reply(id)));
+        assertEquals("c", printed(published(id), "stdout").trim());
+    }
+
+    @Test
+    void outputBeforeAFailureComesFirst() {
+        String id = execute("println 'a'; println 'b'; throw new IOException('no')", false, false);
+        assertEquals("error", status(reply(id)));
+        List<Msg> messages = published(id);
+        assertEquals("ab", printed(messages, "stdout").replaceAll("\\s", ""));
+        assertEquals("error", messages.get(messages.size() - 1).type());
     }
 
     @Test
