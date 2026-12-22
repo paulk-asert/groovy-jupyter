@@ -137,6 +137,9 @@ def (executable, version, library) = describePython(command.toString())
 // what ScalaPy reads when it loads Python
 System.setProperty('scalapy.python.library', library)
 System.setProperty('scalapy.python.programname', executable)
+if (!System.getProperty('jna.encoding')) {
+    System.setProperty('jna.encoding', 'UTF-8') // what Python takes its code in, where JNA would use the system's, e.g. Cp1252 on Windows
+}
 pythonCommand = executable
 
 // %%

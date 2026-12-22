@@ -82,6 +82,9 @@ class PythonProfileTest {
                 evaluator.eval("back.toString()"));
 
         assertEquals(6, evaluator.eval("python('total = total * k', k: 2); fromPython('total')"));
+        // in the code itself, which goes to Python another way
+        evaluator.evalCell("%%python -o fruit\n# caf\u00e9\nfruit = ['caf\u00e9 \uD83C\uDF4E', len('\uD83C\uDF4E')]", "PythonCell3");
+        assertEquals("[caf\u00e9 \uD83C\uDF4E, 1]", evaluator.eval("fruit.toString()"));
         RuntimeException failure = assertThrows(RuntimeException.class, () -> evaluator.evalCell("%%python\n1 / 0", "PythonCell2"));
         assertTrue(failure.getMessage().endsWith("ZeroDivisionError: division by zero"), failure.getMessage());
         failure = assertThrows(RuntimeException.class, () -> evaluator.eval("fromPython('object()')"));
