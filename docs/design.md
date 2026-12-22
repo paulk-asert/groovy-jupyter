@@ -63,6 +63,9 @@ the plan are in the [assessment](assessment.md).
   `jjava-jupyter` has no support for these yet, so the kernel fills them in (`KernelConnection`,
   `ExecuteEnvironment`, `ParentWatch`), to be deleted once it does.
 
+* **Python cells are an experiment,** in the optional `python` profile. It relies on classes inside almond's
+  Python support that aren't a public API, so its versions are pinned, and it may go if they stop working.
+
 ## Limitations
 
 * A widget's closure runs between cells, so moving a slider while a cell runs has no effect until

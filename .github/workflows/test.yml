@@ -51,8 +51,13 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
       - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-python@v7 # for PythonProfileTest
+        with:
+          python-version: '3.13'
       - name: Build and test
         shell: bash # the same command on Windows, in Git Bash
+        env:
+          GROOVY_JUPYTER_PYTHON_TESTS: 'true'
         run: ./gradlew --no-daemon build
       - name: Keep the test reports
         if: failure()

@@ -139,6 +139,7 @@ Load one in a cell of its own, as its imports apply to later cells. `profiles()`
 | `tablesaw`, `dflib`, `matrix` | Data frames and charts |
 | `widgets` | Sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` |
 | `plotly` | Plotly charts, 3D ones included, with `displayPlotly` |
+| `python` | Experimental: `%%python` cells, run by your own Python, passing values to and from Groovy |
 | `duckdb` | DuckDB as `duckdb`, a Groovy `Sql`: `duckdb.rows "select * from 'data.csv'"` shows a table |
 | `groovy-yaml`, `groovy-toml`, `groovy-templates`, ... | Groovy's other modules, at the kernel's Groovy version |
 | `slf4j-quiet`, `slf4j-fallback`, `log4j-quiet` | Quiet logging for libraries that use SLF4J or the Log4j 2 API, and `logLevel(...)` to see more |

@@ -47,6 +47,7 @@ profiles()   // what's available and what's loaded, as a table
 | `duckdb` | [DuckDB](https://duckdb.org/) as `duckdb`, a Groovy `Sql` on an in-memory database: `duckdb.rows 'select ...'` shows a table |
 | `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
+| `python` | Experimental: `%%python` cells, `python(...)` and `fromPython(...)`, run by your own Python inside the kernel (see [Python](#python)) |
 | `groovy-yaml`, `groovy-toml` | YAML and TOML with Groovy's slurpers and builders (bring Jackson) |
 | `groovy-templates` | Groovy's template engines, including `MarkupTemplateEngine` |
 | `groovy-dateutil`, `groovy-contracts`, `groovy-typecheckers`, `groovy-jmx` | Groovy's other modules, from `Date` extension methods to design by contract |
@@ -135,6 +136,39 @@ duckdb.rows "select Distillery, Smoky from 'whisky.csv' where Smoky >= $minimum"
 
 For a database in a file, set `duckdbUrl = 'jdbc:duckdb:data.duckdb'` before loading the profile.
 There's no `sql '...'` helper, as the Spark profiles have, so the two never clash.
+
+## Python
+
+`profile 'python'` is experimental. It runs Python in the notebook, using your own Python (3.9 or later)
+and its packages. Load it in a cell of its own; from the next cell on, `%%python` starts a Python cell:
+
+```
+%%python -i rows -o total
+import pandas as pd
+df = pd.DataFrame(rows)
+total = float(df['price'].sum())
+df
+```
+
+`-i` passes Groovy variables in, and `-o` brings Python ones back. From a Groovy cell,
+`python('print(n)', n: 3)` and `fromPython('df')` do the same. Python's variables last from cell to cell,
+and its output, tables and matplotlib figures show as they would in a Python notebook.
+
+Values are copied, as JSON, so what passes is numbers, text, booleans, lists and maps. Going to Python,
+GINQ results become lists of dicts and dates become text. Coming back, a pandas `DataFrame` is a list of maps,
+which shows as a table, numpy arrays are lists, and NaN is `null`.
+
+Which Python: the first of a `pythonCommand` variable set before loading the profile,
+`GROOVY_JUPYTER_PYTHON` (in the kernelspec's `env`, say), the active virtual environment, and `python3`
+on the PATH. It needs Python's shared library, which most have; on Debian and Ubuntu install `libpython3.x`.
+
+Python runs inside the kernel, through [almond](https://almond.sh/)'s Scala bridge and ScalaPy, so:
+
+* A native package that crashes ends the session, Groovy's variables included.
+* Interrupting stops Python code between two of its steps, but not a long call into native code, or `time.sleep`.
+* With Spark, load `python` before `spark`, as Spark's older JNA library doesn't work on a Mac with Apple Silicon.
+* It can't be used with the `beakerx` profile, as both change how cells are read.
+* There's no Python completion, and only one Python per session.
 
 ## Logging
 
