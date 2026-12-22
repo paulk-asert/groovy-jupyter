@@ -200,6 +200,8 @@ mavenPublishing {
 
 test {
     useJUnitPlatform { excludeTags 'modulePath' }
+    // as GroovyKernelLauncher does: a closing connection's log lines would land in the next test's cell output
+    systemProperty 'org.slf4j.simpleLogger.defaultLogLevel', 'warn'
 }
 
 // ModulePathTest: a JVM with a module on its module path, as a kernelspec might
