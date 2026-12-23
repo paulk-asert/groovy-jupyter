@@ -89,14 +89,19 @@ same: add closures to `transforms`. Each is given a cell's result, or whatever y
 `null` if it isn't interested. The first with an answer wins.
 
 ```groovy
+import static groovy.xml.XmlUtil.escapeXml
+
 transforms << { if (it instanceof BigDecimal) latex("\\mathbf{${it}}") }
-transforms << { if (it instanceof File) render("<a href='${it.toURI()}'>${it.name}</a>", 'text/html') }
+transforms << { if (it instanceof File) render("<b>${escapeXml(it.name)}</b>", 'text/html') }
 ```
 
 A transform can return maths from `latex`, HTML from `render`, an image, or any value the kernel already knows how to show, such as
 a list of maps for a table. The [matrices](../notebooks/matrices.ipynb) notebook uses one to show matrices from two libraries as
 maths. Transforms last for the session, and `transforms.clear()` removes them. One that throws an exception is skipped, with a note
 saying why.
+
+Escape any text you put in HTML, as `escapeXml` does here. Otherwise markup in your data, such as a file's name, becomes part of the
+page, scripts included.
 
 Swing components and icons show as pictures, with or without a transform, so many of groovyConsole's own transforms work unchanged.
 This one shows maps as a `JTable`:
@@ -127,6 +132,9 @@ evaluate(new File(System.getProperty('user.home'), '.groovy/OutputTransforms.gro
 groovyConsole has no `latex` or `render`, so transforms using those belong in the kernel's own file.
 
 Others who run your notebook won't have that file, so put any transforms it relies on in the notebook itself.
+
+Transforms are code, and can do whatever a cell can, so only use ones you trust. The kernel looks for the file only in your home
+directory, never beside a notebook, so a repository you clone can't bring its own.
 
 ## Animated GIFs
 
