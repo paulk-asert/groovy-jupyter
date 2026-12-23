@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.zeromq.SocketType;
 import org.zeromq.ZMQ;
+import org.zeromq.ZMQException;
 
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
@@ -53,8 +54,7 @@ class KernelProtocolTest {
     private GroovyKernel kernel;
     private int sent;
 
-    @BeforeEach
-    void connect() throws Exception {
+    private static int[] freePorts() throws Exception {
         int[] ports = new int[5];
         List<ServerSocket> held = new ArrayList<>();
         for (int i = 0; i < ports.length; i++) {
@@ -65,6 +65,10 @@ class KernelProtocolTest {
         for (ServerSocket socket : held) {
             socket.close();
         }
+        return ports;
+    }
+
+    private void startKernel(int[] ports) throws Exception {
         connection = new KernelConnection(KernelConnectionProperties.parse(("{'ip':'127.0.0.1','transport':'tcp','key':'',"
                 + "'signature_scheme':'hmac-sha256','shell_port':" + ports[0] + ",'iopub_port':" + ports[1] + ",'stdin_port':" + ports[2]
                 + ",'control_port':" + ports[3] + ",'hb_port':" + ports[4] + "}").replace('\'', '"')));
@@ -72,6 +76,24 @@ class KernelProtocolTest {
         kernel.onStartup();
         kernel.becomeHandlerForConnection(connection);
         connection.connect();
+    }
+
+    @BeforeEach
+    void connect() throws Exception {
+        int[] ports = null;
+        for (int attempt = 1; ports == null; attempt++) {
+            int[] free = freePorts();
+            try {
+                startKernel(free);
+                ports = free;
+            } catch (ZMQException e) { // something else took a port after it was found to be free
+                kernel.onShutdown(false);
+                connection.close();
+                if (e.getErrorCode() != ZMQ.Error.EADDRINUSE.getCode() || attempt == 10) {
+                    throw e;
+                }
+            }
+        }
         shell = context.socket(SocketType.DEALER);
         shell.connect("tcp://127.0.0.1:" + ports[0]);
         iopub = context.socket(SocketType.SUB);
