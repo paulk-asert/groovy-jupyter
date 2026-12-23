@@ -30,6 +30,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -42,7 +44,8 @@ import java.util.function.BiFunction;
  * bundles (no frontend-specific JavaScript, per the project's display policy):
  * <ul>
  *   <li>{@code List<Map>} rows (e.g. {@code CsvSlurper} output) → HTML table;</li>
- *   <li>a {@code List} or array of records of one type → HTML table;</li>
+ *   <li>a {@code List} or array of records of one type → HTML table, and any other {@code Collection}, such as a
+ *       {@code Set}, as a {@code List} is;</li>
  *   <li>two-dimensional arrays → HTML table without headings, and other arrays → their values as text;</li>
  *   <li>{@code Map} → two-column HTML table;</li>
  *   <li>GINQ {@code Queryable} results (incl. {@code NamedRecord} rows) → HTML table.</li>
@@ -70,7 +73,8 @@ public final class GroovyDisplays {
 
     @SuppressWarnings("unchecked")
     public static void registerAll(Renderer renderer) {
-        renderer.createRegistration(List.class)
+        renderer.createRegistration(Collection.class)
+                .onType(List.class) // and by name, so that a library's renderer for lists adds to this one, not replaces it
                 .preferring(MIMEType.TEXT_HTML)
                 .register(GroovyDisplays::renderRows);
         renderer.createRegistration(Map.class)
@@ -129,15 +133,16 @@ public final class GroovyDisplays {
         context.getOutputContainer().assign(Notebook.vegaLiteBundle(spec));
     }
 
-    private static void renderRows(List<?> rows, RenderContext context) {
+    private static void renderRows(Collection<?> values, RenderContext context) {
+        List<?> rows = values instanceof List<?> list ? list : new ArrayList<>(values);
         String table = tableFor(rows);
         String html = table != null ? table : gridFor(rows);
         if (html != null) {
             context.renderIfRequested(MIMEType.TEXT_HTML, () -> html);
         }
-        // non-tabular lists fall through to the text/plain fallback, unless that would show arrays as [D@1b2c3d
+        // non-tabular collections fall through to the text/plain fallback, unless that would show arrays as [D@1b2c3d
         if (rows.stream().anyMatch(GroovyDisplays::isArray)) {
-            context.renderIfRequested(MIMEType.TEXT_PLAIN, () -> text(rows));
+            context.renderIfRequested(MIMEType.TEXT_PLAIN, () -> text(values));
         }
     }
 
@@ -173,16 +178,17 @@ public final class GroovyDisplays {
             return number((Number) value);
         }
         boolean array = isArray(value);
-        if (!array && !(value instanceof List<?> list && list.stream().anyMatch(GroovyDisplays::isArray))) {
+        if (!array && !(value instanceof Collection<?> all && all.stream().anyMatch(GroovyDisplays::isArray))) {
             return String.valueOf(value);
         }
         if (depth > MAX_DEPTH) {
             return "…"; // an array can hold itself
         }
-        int size = array ? Array.getLength(value) : ((List<?>) value).size();
+        int size = array ? Array.getLength(value) : ((Collection<?>) value).size();
+        Iterator<?> elements = array ? null : ((Collection<?>) value).iterator();
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < Math.min(size, MAX_VALUES); i++) {
-            Object element = array ? Array.get(value, i) : ((List<?>) value).get(i);
+            Object element = array ? Array.get(value, i) : elements.next();
             sb.append(i == 0 ? "" : ", ").append(text(element, depth + 1));
         }
         return sb.append(size > MAX_VALUES ? ", … (" + size + " in all)]" : "]").toString();

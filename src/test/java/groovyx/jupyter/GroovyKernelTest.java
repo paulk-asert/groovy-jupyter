@@ -361,6 +361,26 @@ class GroovyKernelTest {
     }
 
     @Test
+    void otherCollectionsRenderAsListsDo() {
+        String table = "<table><thead><tr><th>name</th><th>moons</th></tr></thead>"
+                + "<tbody><tr><td>Mars</td><td>2</td></tr><tr><td>Venus</td><td>0</td></tr></tbody></table>";
+        DisplayData records = rendered("record Planet(String name, int moons) {}\n"
+                + "planets = [new Planet('Mars', 2), new Planet('Venus', 0)]\nplanets as LinkedHashSet");
+        assertEquals(table, html(records));
+        assertEquals("[Planet[name=Mars, moons=2], Planet[name=Venus, moons=0]]", records.getData(MIMEType.TEXT_PLAIN));
+        assertEquals(table, html(rendered("planets as ArrayDeque")));
+        assertEquals(table, html(rendered("planets.collectEntries(new LinkedHashMap()) { [it.name(), it] }.values()")));
+        assertEquals(table, html(rendered("[[name: 'Mars', moons: 2], [name: 'Venus', moons: 0]] as LinkedHashSet")));
+        assertEquals("<table><tbody><tr><td>1</td><td>2</td></tr></tbody></table>", html(rendered("[[1, 2] as int[]] as Set")));
+        // others stay as text, with the values of any arrays
+        DisplayData plain = rendered("[1, 2] as LinkedHashSet");
+        assertFalse(plain.hasDataForType(MIMEType.TEXT_HTML));
+        assertEquals("[1, 2]", plain.getData(MIMEType.TEXT_PLAIN));
+        assertEquals("[[1, 2], x]", rendered("[[1, 2] as int[], 'x'] as LinkedHashSet").getData(MIMEType.TEXT_PLAIN));
+        assertEquals("[]", rendered("[] as Set").getData(MIMEType.TEXT_PLAIN));
+    }
+
+    @Test
     void arraysShowTheirValues() {
         DisplayData doubles = rendered("[1.5, 2.5] as double[]");
         assertEquals("[1.5, 2.5]", doubles.getData(MIMEType.TEXT_PLAIN));
