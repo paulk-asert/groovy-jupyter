@@ -161,6 +161,8 @@ variables of its own to work out expressions, and tables leave those out.
 `+`, `-`, `*`, `%` and `**` work between variables, and with whole numbers. Comparisons are methods: `eq`, `ne`, `lt`, `le`, `gt` and `ge`. Take care with
 `==`, `<` and `>`, which compare the variables themselves, and give `true` or `false` rather than a constraint.
 
+The [puzzles](../notebooks/puzzles.ipynb) notebook is an example.
+
 ## Eclipse Collections
 
 `profile 'eclipse-collections'` imports [Eclipse Collections](https://eclipse.dev/collections/)' factories, such as `Lists`, `Bags`, `Multimaps` and

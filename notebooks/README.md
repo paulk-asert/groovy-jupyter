@@ -74,6 +74,7 @@ which they say at the top.
 | Notebook | What it shows | JDK |
 |---|---|---|
 | [constraints](constraints.ipynb) | Watching a constraint solver think: Choco solves SEND + MORE = MONEY, and records each step for an animation and a search tree | 17+ |
+| [puzzles](puzzles.ipynb) | From 0.5.0: eight queens, sudoku, knights and knaves, the shortest ruler and unsellable nuggets, all solved by Choco | 17+ |
 | [diet](diet.ipynb) | The cheapest healthy plate: linear programming with Hipparchus, and how the plate changes as a limit moves | 17+ |
 | [kalman](kalman.ipynb) | Kalman filters for old-fashioned games, with moles: dodging a catapulted turnip and tracking a kart, using Hipparchus | 21+ |
 | [matrices](matrices.ipynb) | Fibonacci's rabbits, kangaroos and shapes with Commons Math and EJML, their matrices shown as maths by an output transform | 17+ |
