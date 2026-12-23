@@ -36,6 +36,10 @@ groovy.grape.Grape.grab(classLoader: this.class.classLoader,
 // %%
 import org.apache.groovy.groovyfx.SceneGraphBuilder
 
+// The builder warns of every method it lacks, before trying the notebook's own. One that neither has is still an error
+Class.forName('groovy.util.FactoryBuilderSupport') // keeps its logger, and so the level
+java.util.logging.Logger.getLogger('groovy.util.FactoryBuilderSupport').level = java.util.logging.Level.SEVERE
+
 /** What a closure of SceneGraphBuilder's DSL builds, on JavaFX's own thread. */
 def fxNode(@DelegatesTo(value = SceneGraphBuilder, strategy = Closure.DELEGATE_FIRST) Closure description) {
     def node = null

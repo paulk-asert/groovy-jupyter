@@ -115,7 +115,7 @@ class JavaFxProfileTest {
                 () -> evaluator.eval("onFx { throw new IllegalStateException('x') }")).getMessage());
         assertThrows(IllegalArgumentException.class, () -> evaluator.eval("fxImage('text')"));
         if (groovy7()) {
-            shown("label = 'mine'\nfxNode { vbox(prefWidth: 80, prefHeight: 60) { label('Hi') } }", 80, 60);
+            shown("label = 'mine'\ndef wide() { 80 }\nfxNode { vbox(prefWidth: wide(), prefHeight: 60) { label('Hi') } }", 80, 60);
         }
     }
 }
