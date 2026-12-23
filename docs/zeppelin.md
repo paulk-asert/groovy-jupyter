@@ -86,8 +86,8 @@ The bridge translates Jupyter mime bundles into Zeppelin's display system:
 [Output transforms](display.md#output-transforms) work too, if they return something
 that's rendered here.
 
-So tables just work. For charts, use Plotly, or pass SVG to `displayHtml` rather than
-`displaySvg`, which keeps its size and hover titles:
+So tables just work. For charts, use Plotly, or SVG. To keep an SVG's size and hover titles,
+pass it to `displayHtml` rather than `displaySvg`:
 
 ```
 %jupyter(kernel=groovy)
