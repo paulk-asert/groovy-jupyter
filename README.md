@@ -144,6 +144,7 @@ the kernel does.
 | [constraints](notebooks/constraints.ipynb) | Watching a constraint solver think: Choco solves SEND + MORE = MONEY, and records each step for an animation and a search tree | 17+ |
 | [diet](notebooks/diet.ipynb) | The cheapest healthy plate: linear programming with Hipparchus, and how the plate changes as a limit moves | 17+ |
 | [matrices](notebooks/matrices.ipynb) | Fibonacci's rabbits, kangaroos and shapes with Commons Math and EJML, their matrices shown as maths by an output transform | 17+ |
+| [blobs](notebooks/blobs.ipynb) | How many blobs? Counting and measuring with ImageJ, and how much the answer depends on the threshold | 17+ |
 | [languageprocessing](notebooks/languageprocessing.ipynb) | Language detection, named entities and more with Apache OpenNLP | 21+ |
 | [ai](notebooks/ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [spark](notebooks/spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
@@ -163,6 +164,7 @@ Load one in a cell of its own, as its imports apply to later cells. `profiles()`
 | `spark`, `spark-connect` | Apache Spark 4.3, in the kernel or as a Spark Connect client, with `sql 'select ...'` |
 | `smile`, `dl4j` | Smile 7 and DeepLearning4j machine learning |
 | `djl` | DJL running PyTorch models, with `Classifications` shown as a table and `Image` as a picture |
+| `imagej` | ImageJ image processing, as `ij`, with images shown as pictures |
 | `jitnn`, `jitnn-gpu` | jitNN machine learning on the CPU, or on a GPU through TornadoVM |
 | `tablesaw`, `dflib`, `matrix` | Data frames and charts |
 | `widgets` | Sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` |
