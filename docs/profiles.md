@@ -44,6 +44,7 @@ profiles()   // what's available and what's loaded, as a table
 | `matrix` | Matrix tables, statistics and charts, at the versions its BOM pins together |
 | `tablesaw` | Tablesaw data frames, shown as HTML tables |
 | `dflib` | DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+) |
+| `eclipse-collections` | [Eclipse Collections](https://eclipse.dev/collections/), with bags, multimaps, partitions and primitive maps shown as tables (see [Eclipse Collections](#eclipse-collections)) |
 | `slf4j-quiet` | SLF4J logging at warnings and errors, and `logLevel(...)` to see more (see [Logging](#logging)) |
 | `slf4j-fallback` | As `slf4j-quiet`, but only if you haven't chosen a backend; profiles whose libraries log use it |
 | `log4j-quiet` | As `slf4j-quiet`, and Log4j 2 API logging (Apache POI's) sent through it |
@@ -140,6 +141,40 @@ duckdb.rows "select Distillery, Smoky from 'whisky.csv' where Smoky >= $minimum"
 
 For a database in a file, set `duckdbUrl = 'jdbc:duckdb:data.duckdb'` before loading the profile.
 There's no `sql '...'` helper, as the Spark profiles have, so the two never clash.
+
+## Eclipse Collections
+
+`profile 'eclipse-collections'` imports [Eclipse Collections](https://eclipse.dev/collections/)' factories, such as `Lists`, `Bags`, `Multimaps` and
+`IntLists`, and shows its types as tables. A bag has a row for each item, with its count:
+
+```groovy
+Bags.mutable.with('🍒', '🍎', '🍒')
+```
+
+Its lists, sets and maps are Java's too, so the kernel shows those the same way with or without the profile. Lists of primitives show as arrays do:
+the first 100 values, rounded if you've asked [`displaySettings`](display.md#settings) to.
+
+Groovy has `groupBy`, `countBy` and `collect` methods of its own for every collection, and those are the ones a closure gets you. They return Java's
+collections. For Eclipse Collections' own, and so a multimap or a bag, add `as Function`, which the profile imports:
+
+```groovy
+fruit = Lists.immutable.with('apple', 'avocado', 'banana')
+fruit.groupBy { it[0] }                  // a Map
+fruit.groupBy({ it[0] } as Function)     // a Multimap
+```
+
+A kernel started with `-Dgroovy.extension.disable=groupBy,countBy` (see [JVM flags](installing.md#jvm-flags)) needs no `as Function`, but then Java's own
+collections have neither method. A static import gets Groovy's back, to call as `groupBy(list) { ... }`:
+
+```groovy
+import static org.codehaus.groovy.runtime.DefaultGroovyMethods.groupBy
+```
+
+With one of Eclipse Collections' maps, avoid `map.collect { k, v -> ... }`, and `groupBy` and `countBy` likewise. Unlike Java's, these maps can also be
+iterated, over their values. Groovy has one `collect` for maps and another for anything iterable, and which it picks can change from one session to the next.
+`map.entrySet().collect { ... }` always works.
+
+The [fruit](../notebooks/fruit.ipynb) notebook is an example.
 
 ## ImageJ
 

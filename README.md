@@ -40,7 +40,7 @@ What you get
 * **Notebook sessions:** variables, methods, classes and imports carry from cell to cell.
 * **Any library:** `@Grab` brings it from Maven Central, or your own repository. Groovy's JSON,
   XML, SQL, CSV, GINQ, date-time and NIO modules come with the kernel.
-* **Rich output:** lists of maps or records, maps, arrays and GINQ results show as tables, and SVG,
+* **Rich output:** lists and sets of maps or records, maps, arrays and GINQ results show as tables, and SVG,
   PNG, HTML, Markdown and Vega-Lite charts display directly, updating in place if you like, and
   `saveGif` [animates them](docs/display.md#animated-gifs). Loops can show a
   [progress bar](docs/display.md#progress), and slow downloads say how far they've got.
@@ -189,6 +189,7 @@ Some libraries need a newer JDK than the kernel does, as listed.
 | [candles](notebooks/candles.ipynb) | Did COVID-19 change scented candle reviews? Excel with Apache Fesod, and Vega-Lite charts | 17+ |
 | [candles-svg](notebooks/candles-svg.ipynb) | The same with hand-rolled SVG charts | 17+ |
 | [candles-beakerx](notebooks/candles-beakerx.ipynb) | The original BeakerX notebook, run unchanged with `profile 'beakerx'` | 17+ |
+| [fruit](notebooks/fruit.ipynb) | Fruit salad with Eclipse Collections: multimaps, bags and partitions, and what colour a peach really is | 17+ |
 
 **Maths and puzzles**
 
@@ -232,6 +233,7 @@ Load one in a cell of its own, as its imports apply to later cells. `profiles()`
 | `javafx`, `groovy-fx` | JavaFX charts, controls and shapes as pictures, `plotFx` for functions, and Groovy 7's DSL for them |
 | `python` | Experimental: `%%python` cells, run by your own Python, passing values to and from Groovy |
 | `duckdb` | DuckDB as `duckdb`, a Groovy `Sql`: `duckdb.rows "select * from 'data.csv'"` shows a table |
+| `eclipse-collections` | Eclipse Collections, with bags, multimaps and partitions shown as tables |
 | `groovy-yaml`, `groovy-toml`, `groovy-templates`, ... | Groovy's other modules, at the kernel's Groovy version |
 | `slf4j-quiet`, `slf4j-fallback`, `log4j-quiet` | Quiet logging for libraries that use SLF4J or the Log4j 2 API, and `logLevel(...)` to see more |
 | `beakerx` | Runs notebooks written for BeakerX nearly as they are |

@@ -1,0 +1,5 @@
+The fruit pictures are Noto Color Emoji. Apache License 2.0.
+https://github.com/googlefonts/noto-emoji
+
+They're copied from https://github.com/paulk-asert/fruity-eclipse-collections (eclipse/src/main/resources), and
+unchanged except for their names.
