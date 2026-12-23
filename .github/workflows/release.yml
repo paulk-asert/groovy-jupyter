@@ -60,10 +60,10 @@ jobs:
       - name: Build and test
         run: |
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            ./gradlew --no-daemon test kernelSpecZip -PreleaseVersion="${GITHUB_REF_NAME#v}"
+            ./gradlew --no-daemon test rat kernelSpecZip -PreleaseVersion="${GITHUB_REF_NAME#v}"
           else
             # publishToMavenLocal exercises the POM, sources and javadoc jars without credentials
-            ./gradlew --no-daemon test kernelSpecZip publishToMavenLocal
+            ./gradlew --no-daemon test rat kernelSpecZip publishToMavenLocal
           fi
           cd build/distributions && sha256sum *.zip > SHA256SUMS
 
