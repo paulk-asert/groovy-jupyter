@@ -20,7 +20,7 @@ groovy-jupyter
 [![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/paulk-asert/groovy-jupyter/main?labpath=notebooks%2Fwhisky.ipynb)
 
 A [Jupyter](https://jupyter.org/) kernel for [Apache Groovy](https://groovy.apache.org/)&trade;:
-Groovy 6 in JupyterLab, Jupyter Notebook, VS Code, or anything else that runs Jupyter kernels.
+Groovy 6 in JupyterLab, Jupyter Notebook, [VS Code](docs/installing.md#vs-code), or anything else that runs Jupyter kernels.
 
 **Try it without installing anything:** the Binder badge above opens JupyterLab in your
 browser, with the kernel and the [example notebooks](#example-notebooks) ready to run.

@@ -20,7 +20,7 @@ under the License.
 
 # Installing
 
-You need Jupyter (JupyterLab, Jupyter Notebook, VS Code, `jupyter console`, or Apache Zeppelin
+You need Jupyter (JupyterLab, Jupyter Notebook, [VS Code](#vs-code), `jupyter console`, or Apache Zeppelin
 through its [Jupyter bridge](zeppelin.md)) and a JDK 17+ `java` on the PATH. JDK 25 is
 recommended, as [some libraries need a newer JDK](#choosing-a-jdk).
 
@@ -40,6 +40,33 @@ Pick "Groovy" as the kernel in your frontend, or run `jupyter console --kernel g
 The installed kernel launches the first `java` on the PATH. To pin a JDK or add JVM flags,
 edit `argv` in the installed `kernel.json` (`jupyter kernelspec list` shows where it lives):
 the first entry is the `java` to run.
+
+## VS Code
+
+VS Code opens notebooks by itself, but needs Microsoft's
+[Jupyter extension](https://marketplace.visualstudio.com/items?itemName=ms-toolsai.jupyter) to run them. The Python
+extension isn't needed.
+
+1. [Install the kernel](#install-a-release). VS Code finds it where Jupyter does.
+2. Install the extension: `code --install-extension ms-toolsai.jupyter`.
+3. If a notebook was already open, run **Developer: Reload Window** from the Command Palette. Without that, widgets fail with
+   *"Cannot read properties of undefined (reading 'ipywidgetsKernel')"*.
+4. Open a notebook and choose **Select Kernel**, **Jupyter Kernel...**, then Groovy.
+
+If all it offers is to browse the marketplace for kernels, the extension isn't installed.
+
+For completion, add this to your `settings.json` (**Preferences: Open User Settings (JSON)**). The extension has
+completion off for languages it has no such setting for, even when you press Ctrl+Space:
+
+```json
+"jupyter.completionTriggerCharacters": { "groovy": ["."] }
+```
+
+The extension's 2025.9.1 release can't interrupt a running cell: it says it's interrupting, but the cell runs on, and only
+restarting the kernel stops it. That's [fixed](https://github.com/microsoft/vscode-jupyter/pull/17144) in its pre-release version,
+which you can get by adding `--pre-release` to the command above.
+
+Tables, SVG, Vega-Lite and Plotly charts, maths, progress bars and [widgets](display.md#widgets) all show.
 
 ## JVM flags
 
