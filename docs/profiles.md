@@ -186,7 +186,8 @@ fxNode {
 ```
 
 * These are pictures: buttons can't be clicked, nor sliders dragged. For controls that work, use [widgets](display.md#widgets).
-* JavaFX runs without a display, so it works on a server, but can't draw 3D.
+* JavaFX runs without a display, so it works on a server. 3D shapes, such as [FXyz](https://github.com/FXyz/FXyz)'s, show only on a Mac, as
+  that's where JavaFX can use a GPU without a display. The [shapes3d](../notebooks/shapes3d.ipynb) notebook is an example.
 * On Linux it needs the Pango library and a font: on Debian and Ubuntu, `apt install libpangoft2-1.0-0` brings both.
 * `onFx { ... }` runs code on JavaFX's own thread, which it insists on for windows. Nodes that aren't in one don't need it.
 

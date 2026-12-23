@@ -18,17 +18,18 @@
  */
 // JavaFX 27.0.1.1 charts and controls, shown as pictures: plotFx(-10, 10) { Math.sin(it) }, or any JavaFX node; JDK 25+
 //
-// JavaFX runs headless, drawing in software, so there's no window, and it needs no display. That also
-// means no 3D, and nothing to click: what shows is a picture of the node as it is when it's shown.
+// JavaFX runs headless, so there's no window, and it needs no display. There's nothing to click, either:
+// what shows is a picture of the node as it is when it's shown. 3D needs a GPU, which JavaFX can use
+// without a display only on a Mac; elsewhere it draws in software, and leaves 3D shapes out.
 if (Runtime.version().feature() < 25) {
     throw new IllegalStateException("JavaFX 27 needs JDK 25+, but this kernel runs JDK ${Runtime.version()}: " +
             "point argv[0] in the kernelspec's kernel.json at a newer java")
 }
 // JavaFX reads these once, as it starts
-System.setProperty('glass.platform', 'headless')
-System.setProperty('prism.order', 'sw')
-// each platform has jars of its own, with its native libraries; the ones without a classifier are empty
 def os = System.getProperty('os.name')
+System.setProperty('glass.platform', 'headless')
+System.setProperty('prism.order', os.startsWith('Mac') ? 'mtl,sw' : 'sw') // Metal if it can
+// each platform has jars of its own, with its native libraries; the ones without a classifier are empty
 def platform = (os.startsWith('Mac') ? 'mac' : os.startsWith('Windows') ? 'win' : 'linux') +
         (System.getProperty('os.arch') == 'aarch64' && !os.startsWith('Windows') ? '-aarch64' : '')
 groovy.grape.Grape.grab([classLoader: this.class.classLoader], *[

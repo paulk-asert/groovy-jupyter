@@ -105,6 +105,12 @@ class JavaFxProfileTest {
                 + "new javafx.scene.shape.Rectangle(60, 10, 50, 5)), 70, 20)) }", 70, 20);
         assertEquals("ffffffff ff000000 ffffffff", String.format("%x %x %x", window.getRGB(110, 25), window.getRGB(130, 25),
                 window.getRGB(130, 35)), "all of the window, and no more");
+        if (Boolean.TRUE.equals(evaluator.eval("Platform.isSupported(javafx.application.ConditionalFeature.SCENE3D)"))) { // a Mac with a GPU
+            BufferedImage ball = shown("import javafx.scene.PerspectiveCamera\nimport javafx.scene.SubScene\nimport javafx.scene.shape.Sphere\n"
+                    + "ball = new SubScene(new Group(new Sphere(1)), 40, 30)\n"
+                    + "ball.camera = new PerspectiveCamera(true).tap { translateZ = -10 }\nball", 40, 30);
+            assertTrue(ball.getRGB(0, 0) == 0xffffffff && ball.getRGB(40, 30) != 0xffffffff, "a ball in the middle");
+        }
         assertEquals("x", assertThrows(IllegalStateException.class,
                 () -> evaluator.eval("onFx { throw new IllegalStateException('x') }")).getMessage());
         assertThrows(IllegalArgumentException.class, () -> evaluator.eval("fxImage('text')"));
