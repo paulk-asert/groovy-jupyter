@@ -185,6 +185,8 @@ fxNode {
 }
 ```
 
+The [butterflies](../notebooks/butterflies.ipynb) notebook builds a panel this way, and updates it as a neural network works.
+
 * These are pictures: buttons can't be clicked, nor sliders dragged. For controls that work, use [widgets](display.md#widgets).
 * JavaFX runs without a display, so it works on a server. 3D shapes, such as [FXyz](https://github.com/FXyz/FXyz)'s, show only on a Mac, as
   that's where JavaFX can use a GPU without a display. The [shapes3d](../notebooks/shapes3d.ipynb) notebook is an example.

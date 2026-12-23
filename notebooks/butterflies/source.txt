@@ -1,0 +1,4 @@
+network.safetensors: trained in Groovy by https://github.com/paulk-asert/groovy-butterflies (Apache-2.0), on the
+public domain (CC0) photos of https://huggingface.co/datasets/huggan/smithsonian_butterflies_subset
+
+The network's design follows Justin McLean's https://github.com/justinmclean/esp32-diffusion (MIT)
