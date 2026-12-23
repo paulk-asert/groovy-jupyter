@@ -16,8 +16,8 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# Binder image build: install the Groovy kernel on a JDK 25 runtime.
-# The build itself runs on the apt-provided JDK; the kernel runs on Temurin 25.
+# Binder image build: install the Groovy kernel, and a second one for Groovy 7, on a JDK 25 runtime.
+# The build itself runs on the apt-provided JDK; the kernels run on Temurin 25.
 set -euxo pipefail
 
 # JDK 25 for the kernel runtime (arch-aware: x64 on mybinder, aarch64 elsewhere)
@@ -44,12 +44,16 @@ cat >> "$HOME/.gradle/gradle.properties" <<EOF
 org.gradle.jvmargs=-Xms64m -Xmx1g -Dfile.encoding=UTF-8 $GRADLE_EXPORTS
 org.gradle.internal.instrumentation.agent=false
 EOF
-# build the kernel and install the kernelspec (records the JDK 25 path), with no JVM flags
+# build each kernel and install its kernelspec (records the JDK 25 path), with no JVM flags
 # in its argv (-PdefaultJvmArgs= drops the default ones)
-JDK_JAVA_OPTIONS="$GRADLE_EXPORTS -Dfile.encoding=UTF-8" JAVA_OPTS="-Xmx1g" \
-    ./gradlew --no-daemon installKernelSpec -PjavaHome="$HOME/jdk25" -PdefaultJvmArgs=
+install_kernel() {
+    JDK_JAVA_OPTIONS="$GRADLE_EXPORTS -Dfile.encoding=UTF-8" JAVA_OPTS="-Xmx1g" \
+        ./gradlew --no-daemon installKernelSpec -PjavaHome="$HOME/jdk25" -PdefaultJvmArgs= "$@"
+}
+install_kernel
+install_kernel -PgroovyVersion=7 -PkernelName=groovy7
 
-# the kernel's flags instead go in JDK_JAVA_OPTIONS in kernel.json: the usual defaults, plus
+# the kernels' flags instead go in JDK_JAVA_OPTIONS in kernel.json: the usual defaults, plus
 # those spark.ipynb needs, as its profile lists them
 KERNEL_JAVA_OPTIONS="--add-modules=ALL-SYSTEM --enable-native-access=ALL-UNNAMED"
 KERNEL_JAVA_OPTIONS="$KERNEL_JAVA_OPTIONS -XX:+IgnoreUnrecognizedVMOptions --sun-misc-unsafe-memory-access=allow"
@@ -60,12 +64,13 @@ done
 KERNEL_JAVA_OPTIONS="$KERNEL_JAVA_OPTIONS --add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED"
 KERNEL_JAVA_OPTIONS="$KERNEL_JAVA_OPTIONS" python3 - <<'EOF'
 import json, os
-path = os.path.expanduser('~/.local/share/jupyter/kernels/groovy/kernel.json')
-with open(path) as f:
-    spec = json.load(f)
-spec.setdefault('env', {})['JDK_JAVA_OPTIONS'] = os.environ['KERNEL_JAVA_OPTIONS']
-with open(path, 'w') as f:
-    json.dump(spec, f, indent=4)
+for name in 'groovy', 'groovy7':
+    path = os.path.expanduser(f'~/.local/share/jupyter/kernels/{name}/kernel.json')
+    with open(path) as f:
+        spec = json.load(f)
+    spec.setdefault('env', {})['JDK_JAVA_OPTIONS'] = os.environ['KERNEL_JAVA_OPTIONS']
+    with open(path, 'w') as f:
+        json.dump(spec, f, indent=4)
 EOF
 jupyter kernelspec list
 

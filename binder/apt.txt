@@ -1,1 +1,2 @@
 default-jdk
+libpangoft2-1.0-0
