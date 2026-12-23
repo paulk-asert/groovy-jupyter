@@ -18,6 +18,7 @@
  */
 package groovyx.jupyter;
 
+import groovy.lang.GString;
 import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 import org.dflib.jjava.jupyter.kernel.display.Renderer;
 import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
@@ -27,7 +28,7 @@ import java.util.Map;
 /**
  * Gives SVG from renderer extensions (e.g. {@code matrix-jupyter} charts) the same
  * PNG copy as {@code displaySvg}, unless the extension supplied a PNG itself.
- * {@code renderAs} is left alone: its caller asked for specific mime types.
+ * {@code renderAs} gets no PNG copy: its caller asked for specific mime types.
  */
 final class SvgFallbackRenderer extends Renderer {
 
@@ -36,11 +37,22 @@ final class SvgFallbackRenderer extends Renderer {
     // render(Object) delegates here
     @Override
     public DisplayData render(Object value, Map<String, Object> params) {
-        DisplayData data = super.render(value, params);
+        DisplayData data = super.render(plain(value), params);
         if (data != null && !data.hasDataForType(PNG)
                 && data.getData(MIMEType.IMAGE_SVG) instanceof CharSequence svg) {
             Notebook.putPngCopy(data, svg.toString());
         }
         return data;
+    }
+
+    // renderAs(Object, String...) delegates here
+    @Override
+    public DisplayData renderAs(Object value, Map<String, Object> params, String... types) {
+        return super.renderAs(plain(value), params, types);
+    }
+
+    /** A GString would be sent as a JSON object of its parts. */
+    private static Object plain(Object value) {
+        return value instanceof GString ? value.toString() : value;
     }
 }

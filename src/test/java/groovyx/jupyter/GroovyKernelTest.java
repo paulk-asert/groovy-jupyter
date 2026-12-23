@@ -387,6 +387,13 @@ class GroovyKernelTest {
         assertFalse(rendered("Object.newInstance()").hasDataForType(MIMEType.TEXT_HTML));
     }
 
+    @Test
+    void interpolatedStringsAreSentAsText() {
+        assertEquals("<b>7</b>", kernel.getRenderer().renderAs(kernel.evalBuilder("\"<b>${3 + 4}</b>\"").resolveMagics().eval(), "text/html")
+                .getData(MIMEType.TEXT_HTML)); // not a GString, which would be sent as JSON
+        assertEquals("n7", rendered("\"n${3 + 4}\"").getData(MIMEType.TEXT_PLAIN));
+    }
+
     @AfterEach
     void defaultDisplaySettings() {
         Map<String, Object> defaults = new HashMap<>();
