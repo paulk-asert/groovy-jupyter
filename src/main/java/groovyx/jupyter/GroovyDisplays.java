@@ -37,7 +37,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /**
  * Built-in rich renderers for common Groovy data shapes, emitted as plain mime
@@ -68,7 +70,28 @@ public final class GroovyDisplays {
     private static volatile int maxRows = DEFAULT_ROWS;
     private static volatile Integer decimals; // null to leave numbers as they are
 
+    // showAsRows: how to read a library's objects as the rows of a table
+    private static final Map<Class<?>, Function<Object, Map<String, ?>>> ROW_TYPES = new ConcurrentHashMap<>();
+
     private GroovyDisplays() {
+    }
+
+    /**
+     * Shows a list, set or array of {@code type} as a table, with a row for each: {@code row} gives its values by column.
+     * One on its own shows as it did.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> void showAsRows(Class<T> type, Function<? super T, Map<String, ?>> row) {
+        ROW_TYPES.put(type, (Function<Object, Map<String, ?>>) row);
+    }
+
+    private static Object asRow(Object value) {
+        for (Map.Entry<Class<?>, Function<Object, Map<String, ?>>> entry : ROW_TYPES.entrySet()) {
+            if (entry.getKey().isInstance(value)) {
+                return entry.getValue().apply(value);
+            }
+        }
+        return value;
     }
 
     @SuppressWarnings("unchecked")
@@ -285,7 +308,8 @@ public final class GroovyDisplays {
         Set<String> names = new LinkedHashSet<>();
         List<Object> sample = new ArrayList<>();
         int shown = 0;
-        for (Object row : rows) {
+        for (Object value : rows) {
+            Object row = asRow(value);
             if (columnsOf(row) == null) {
                 return null;
             }

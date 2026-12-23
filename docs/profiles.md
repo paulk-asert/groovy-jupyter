@@ -48,6 +48,7 @@ profiles()   // what's available and what's loaded, as a table
 | `slf4j-quiet` | SLF4J logging at warnings and errors, and `logLevel(...)` to see more (see [Logging](#logging)) |
 | `slf4j-fallback` | As `slf4j-quiet`, but only if you haven't chosen a backend; profiles whose libraries log use it |
 | `log4j-quiet` | As `slf4j-quiet`, and Log4j 2 API logging (Apache POI's) sent through it |
+| `choco` | From 0.5.0: [Choco](https://choco-solver.org/) constraint solving, with solutions, variables and models shown as tables (see [Choco](#choco)) |
 | `duckdb` | [DuckDB](https://duckdb.org/) as `duckdb`, a Groovy `Sql` on an in-memory database: `duckdb.rows 'select ...'` shows a table |
 | `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
@@ -141,6 +142,24 @@ duckdb.rows "select Distillery, Smoky from 'whisky.csv' where Smoky >= $minimum"
 
 For a database in a file, set `duckdbUrl = 'jdbc:duckdb:data.duckdb'` before loading the profile.
 There's no `sql '...'` helper, as the Spark profiles have, so the two never clash.
+
+## Choco
+
+`profile 'choco'` imports the classes that most [Choco](https://choco-solver.org/) models use, and shows a list of solutions as a table, with a
+row for each and a column for each variable:
+
+```groovy
+model = new Model('change')
+(tens, fives, ones) = ['tens', 'fives', 'ones'].collect { model.intVar(it, 0, 20) }
+(tens * 10 + fives * 5 + ones).eq(20).post()
+model.solver.findAllSolutions()
+```
+
+Lists of variables show what each could still be, a model its variables and constraints, and `model.solver` its statistics. Choco makes
+variables of its own to work out expressions, and tables leave those out.
+
+`+`, `-`, `*`, `%` and `**` work between variables, and with whole numbers. Comparisons are methods: `eq`, `ne`, `lt`, `le`, `gt` and `ge`. Take care with
+`==`, `<` and `>`, which compare the variables themselves, and give `true` or `false` rather than a constraint.
 
 ## Eclipse Collections
 
