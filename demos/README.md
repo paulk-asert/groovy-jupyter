@@ -51,7 +51,7 @@ Apache's repository. Move it to a release once there is one.
 * `wait=.js-plotly-plot`: a CSS selector to wait for, for output that takes a moment to draw
 * `drag=.noUi-handle:165,-95`: drag the element a selector finds sideways, by each distance in turn
 
-`// %demo height=440 typing=12` on the first line sets the height of the window, and the milliseconds
+`// %demo height=440 typing=12`, before the first cell, sets the height of the window, and the milliseconds
 each key takes; `kernel=groovy7` runs the demo with that kernel, whatever `--kernel` says. Lines
 have to fit the window: about 60 characters.
 

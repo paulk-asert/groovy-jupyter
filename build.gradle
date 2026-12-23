@@ -19,6 +19,7 @@
 plugins {
     id 'java'
     id 'com.vanniktech.maven.publish' version '0.37.0'
+    id 'org.nosphere.apache.rat' version '0.11.0'
 }
 
 apply from: 'gradle/profile-updates.gradle' // the profileUpdates and notebookUpdates tasks
@@ -220,6 +221,24 @@ tasks.named('check') { dependsOn modulePathTest }
 javadoc {
     // published javadoc jar (a Central requirement); keep doclint, minus the "no comment" noise
     options.addStringOption('Xdoclint:all,-missing', '-quiet')
+}
+
+// Apache RAT: `check` fails if a file has no licence header, except for these, which can't have one or needn't
+tasks.named('rat') {
+    // not in the repository: see .gitignore
+    exclude '.git', '.git/**', '.gradle/**', 'build/**', 'out/**', 'target/**', 'work/**', '**/bin/**', 'user.gradle',
+            '.idea/**', '**/*.iml', '**/.settings/**', '**/.classpath', '**/.project', '**/.DS_Store', '**/*.log',
+            '**/.venv/**', '**/__pycache__/**', '**/.ipynb_checkpoints/**', 'notebooks/logs/**', 'notebooks/models/**'
+    // little more than a list
+    exclude '.gitattributes', '.gitignore', 'binder/apt.txt', 'binder/requirements.txt'
+    // Gradle's own
+    exclude 'gradlew', 'gradlew.bat', 'gradle/wrapper/**'
+    // others' licences and notices
+    exclude 'src/dist/*-binary-components.txt', 'src/dist/licenses/**'
+    // JSON, which has no comments
+    exclude 'notebooks/*.ipynb'
+    // others' data, and notes of where it came from and its licence
+    exclude 'notebooks/*.csv', 'notebooks/rt-polarity.*', 'notebooks/worldbank/**', 'notebooks/**/*source.txt'
 }
 
 def kernelInstallDir = {
