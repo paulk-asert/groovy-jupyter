@@ -62,5 +62,7 @@ public final class GroovyKernelLauncher {
         IpcSocketShim.install(connProps);
         ParentWatch.install();
         connection.waitUntilClose();
+        // a thread that a cell or library left running, such as JavaFX's, would keep the JVM going
+        System.exit(0);
     }
 }
