@@ -18,9 +18,14 @@ groovy-jupyter
 ==============
 
 [![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/paulk-asert/groovy-jupyter/main?labpath=notebooks%2Fwhisky.ipynb)
+[![Release](https://img.shields.io/github/v/release/paulk-asert/groovy-jupyter)](https://github.com/paulk-asert/groovy-jupyter/releases/latest)
+[![Test](https://github.com/paulk-asert/groovy-jupyter/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/paulk-asert/groovy-jupyter/actions/workflows/test.yml)
 
 A [Jupyter](https://jupyter.org/) kernel for [Apache Groovy](https://groovy.apache.org/)&trade;:
 Groovy 6 in JupyterLab, Jupyter Notebook, [VS Code](docs/installing.md#vs-code), or anything else that runs Jupyter kernels.
+
+Write a little code, see the answer, change it, and keep the notes, tables and charts with it, in one page you can share.
+Any library on Maven Central is a line away. If you know Java, you already know enough Groovy to start.
 
 **Try it without installing anything:** the Binder badge above opens JupyterLab in your
 browser, with the kernel and the [example notebooks](#example-notebooks) ready to run.
@@ -41,9 +46,8 @@ What you get
   [progress bar](docs/display.md#progress), and slow downloads say how far they've got.
 * **Results your way:** [output transforms](docs/display.md#output-transforms), as in groovyConsole, choose how your own types
   show, `latex` typesets maths, and Swing components show as pictures.
-* **Profiles:** one line sets a session up for one kind of work, such as `profile 'spark'`,
-  `profile 'tablesaw'` or `profile 'jitnn-gpu'`. `profile 'widgets'` adds sliders, and
-  `profile 'plotly'` 3D charts.
+* **Profiles:** one line, such as `profile 'spark'`, [sets a session up](#profiles) for data frames, machine learning,
+  image processing, 3D charts, sliders and more.
 * **Shared setup:** `runNotebook 'setup.ipynb'` runs another notebook's cells in this session.
 * **The basics done well:** interrupting a cell stops it, failed `assert`s show Groovy's power
   assertions, other errors show the line of the cell that failed, and completion knows your
@@ -55,7 +59,8 @@ What you get
 Install
 -------
 
-You need Jupyter and a JDK 17+ `java` on the PATH. Download
+You need [Jupyter](https://jupyter.org/install) (`pip install jupyterlab`, if you don't have it) and a JDK 17+ `java` on the
+PATH. You don't need to install Groovy. Download
 `groovy-jupyter-kernelspec-<version>.zip` from the
 [releases page](https://github.com/paulk-asert/groovy-jupyter/releases), then:
 
@@ -64,7 +69,7 @@ unzip groovy-jupyter-kernelspec-<version>.zip
 jupyter kernelspec install groovy-jupyter-kernelspec-<version> --user --name groovy
 ```
 
-Pick "Groovy" as the kernel in your frontend, or run `jupyter console --kernel groovy`.
+Start `jupyter lab` and pick "Groovy" as the kernel, or run `jupyter console --kernel groovy`.
 [Installing](docs/installing.md) covers choosing a JDK, JVM flags, several JDKs side by side,
 building from source, and Google Colab.
 
@@ -141,8 +146,16 @@ network turning noise into a butterfly that never existed:
 Example notebooks
 -----------------
 
-In [notebooks/](notebooks/), each with its data in a folder alongside. Some libraries need a newer JDK than
-the kernel does.
+In [notebooks/](notebooks/), each with its data in a folder alongside. They open here on GitHub, with their results, so you
+can read them before you install anything. Good ones to start with:
+
+* [whisky](notebooks/whisky.ipynb) finds groups of similar whiskies, from data to charts
+* [constraints](notebooks/constraints.ipynb) watches a solver work out a puzzle, one step at a time
+* [diet](notebooks/diet.ipynb) looks for the cheapest healthy plate
+
+Some libraries need a newer JDK than the kernel does, as listed.
+
+**Machine learning**
 
 | Notebook | What it shows | JDK |
 |---|---|---|
@@ -154,26 +167,46 @@ the kernel does.
 | [iris-jitnn](notebooks/iris-jitnn.ipynb) | The same with jitNN | 22+ |
 | [iris-dl4j](notebooks/iris-dl4j.ipynb) | A neural network with DeepLearning4j | 17+ |
 | [iris-tribuo](notebooks/iris-tribuo.ipynb) | Where did this model come from? Tribuo's record of how a model was made, and a scikit-learn model loaded from ONNX | 17+ |
-| [resnet-djl](notebooks/resnet-djl.ipynb) | What's in the photo? A pretrained PyTorch ResNet run with DJL | 17+ |
 | [houseprices](notebooks/houseprices.ipynb) | Predicting house prices with linear regression, using Smile | 25+ |
 | [houses-outliers](notebooks/houses-outliers.ipynb) | Which houses don't belong? Finding mistakes in the house prices with Tribuo's anomaly detection | 17+ |
+| [butterflies](notebooks/butterflies.ipynb) | Butterflies from noise: a tiny diffusion model in jitNN, watched in a JavaFX panel built with Groovy's DSL; needs a kernel built for Groovy 7, so not on Binder | 25+ |
+
+**Pictures and text**
+
+| Notebook | What it shows | JDK |
+|---|---|---|
+| [resnet-djl](notebooks/resnet-djl.ipynb) | What's in the photo? A pretrained PyTorch ResNet run with DJL | 17+ |
+| [visrec](notebooks/visrec.ipynb) | Which fruit is it? Four image classifiers behind JSR 381: a closure, DuckDB, Deep Netts and jitNN | 22+, or 17+ without jitNN |
+| [blobs](notebooks/blobs.ipynb) | How many blobs? Counting and measuring with ImageJ, and how much the answer depends on the threshold | 17+ |
+| [languageprocessing](notebooks/languageprocessing.ipynb) | Language detection, named entities and more with Apache OpenNLP | 21+ |
+
+**Data and charts**
+
+| Notebook | What it shows | JDK |
+|---|---|---|
 | [tornadoes](notebooks/tornadoes.ipynb) | 65 years of US tornadoes with Tablesaw and GINQ, mapped on a GPU | 22+, or 17+ without the map |
 | [life-expectancy](notebooks/life-expectancy.ipynb) | World Bank data from CSV, Excel and JSON with DFLib, charted with ECharts and Matrix, moving bubbles included | 21+ |
-| [visrec](notebooks/visrec.ipynb) | Which fruit is it? Four image classifiers behind JSR 381: a closure, DuckDB, Deep Netts and jitNN | 22+, or 17+ without jitNN |
 | [candles](notebooks/candles.ipynb) | Did COVID-19 change scented candle reviews? Excel with Apache Fesod, and Vega-Lite charts | 17+ |
 | [candles-svg](notebooks/candles-svg.ipynb) | The same with hand-rolled SVG charts | 17+ |
 | [candles-beakerx](notebooks/candles-beakerx.ipynb) | The original BeakerX notebook, run unchanged with `profile 'beakerx'` | 17+ |
-| [kalman](notebooks/kalman.ipynb) | Kalman filters for old-fashioned games, with moles: dodging a catapulted turnip and tracking a kart, using Hipparchus | 21+ |
+
+**Maths and puzzles**
+
+| Notebook | What it shows | JDK |
+|---|---|---|
 | [constraints](notebooks/constraints.ipynb) | Watching a constraint solver think: Choco solves SEND + MORE = MONEY, and records each step for an animation and a search tree | 17+ |
 | [diet](notebooks/diet.ipynb) | The cheapest healthy plate: linear programming with Hipparchus, and how the plate changes as a limit moves | 17+ |
+| [kalman](notebooks/kalman.ipynb) | Kalman filters for old-fashioned games, with moles: dodging a catapulted turnip and tracking a kart, using Hipparchus | 21+ |
 | [matrices](notebooks/matrices.ipynb) | Fibonacci's rabbits, kangaroos and shapes with Commons Math and EJML, their matrices shown as maths by an output transform | 17+ |
-| [blobs](notebooks/blobs.ipynb) | How many blobs? Counting and measuring with ImageJ, and how much the answer depends on the threshold | 17+ |
-| [butterflies](notebooks/butterflies.ipynb) | Butterflies from noise: a tiny diffusion model in jitNN, watched in a JavaFX panel built with Groovy's DSL; needs a kernel built for Groovy 7, so not on Binder | 25+ |
 | [shapes3d](notebooks/shapes3d.ipynb) | A spring, knots and a splash in 3D with JavaFX and FXyz; needs a Mac to draw them | 25+ |
-| [languageprocessing](notebooks/languageprocessing.ipynb) | Language detection, named entities and more with Apache OpenNLP | 21+ |
-| [ai](notebooks/ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
+
+**Spark, language models and Colab**
+
+| Notebook | What it shows | JDK |
+|---|---|---|
 | [spark](notebooks/spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
 | [spark-connect](notebooks/spark-connect.ipynb) | A Spark Connect client, with a server in Docker | 17+ |
+| [ai](notebooks/ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [colab-kernel-bootstrap](notebooks/colab-kernel-bootstrap.ipynb) | Installs the kernel on Google Colab, GPU included | |
 
 GitHub shows saved SVG and PNG output, but not Vega-Lite or ECharts charts: run the notebooks
@@ -217,6 +250,17 @@ More documentation
 * [Design](docs/design.md): how the kernel is built, and its current limitations
 * [Demos](demos/README.md): how the animations here are recorded
 * [Releasing](docs/releasing.md): for maintainers
+
+Questions, ideas and contributions
+----------------------------------
+
+All are welcome, and you don't need to know how the kernel works. If something doesn't work, or you'd like it to do more,
+[open an issue](https://github.com/paulk-asert/groovy-jupyter/issues). For a problem, say which JDK and frontend you use, and
+include a cell that shows it. For Groovy itself, there are its [mailing lists](https://groovy-lang.org/mailing-lists.html).
+
+A notebook about something you enjoy, or a [profile](docs/profiles.md#your-own-profiles) for a library you use, makes a good first
+pull request. So does fixing anything in the docs that confused you. `./gradlew build` runs the tests, and
+`./gradlew installKernelSpec` installs the kernel you've built. [Design](docs/design.md) explains how it fits together.
 
 License
 -------
