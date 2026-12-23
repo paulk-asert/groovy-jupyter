@@ -453,6 +453,38 @@ class GroovyKernelTest {
     }
 
     @Test
+    void transformsCanReturnAMapOfMimeTypes() throws Exception {
+        kernel.evalBuilder("""
+                transforms << { if (it == 1) ['image/png': 'png'.bytes, 'text/html': "<b>${it}</b>", 'image/jpeg': null] }
+                transforms << { if (it == 2) ['image/svg+xml': "<svg xmlns='http://www.w3.org/2000/svg' width='6' height='4'/>".bytes, 'text/plain': 'two'] }
+                transforms << { if (it == 3) ['application/vnd.vegalite.v5+json': [mark: 'bar', legend: null]] }
+                transforms << { if (it == 4) ['application/json': '{"a": [1]}', 'text/plain': 'four', 'text/latex': '$4$'] }
+                transforms << { if (it == 5) ['application/json': '{"a": '] }
+                transforms << { if (it == 6) ['km/h': 100] }
+                transforms << { if (it == 7) ['text/html': 'x', other: 1] }
+                transforms << { if (it == 8) ['image/png': 'cG5n', 'text/plain': 'eight'] }""").resolveMagics().eval();
+        DisplayData one = rendered("1");
+        assertEquals("cG5n", one.getData(MIMEType.IMAGE_PNG));
+        assertEquals("<b>1</b>", one.getData(MIMEType.TEXT_HTML));
+        assertEquals("1", one.getData(MIMEType.TEXT_PLAIN));
+        assertFalse(one.hasDataForType(MIMEType.IMAGE_JPEG));
+        DisplayData two = rendered("2");
+        assertTrue(String.valueOf(two.getData(MIMEType.IMAGE_SVG)).startsWith("<svg"));
+        assertTrue(png(two).getWidth() > 0); // as other SVG gets
+        assertEquals("two", two.getData(MIMEType.TEXT_PLAIN));
+        com.google.gson.Gson gson = new com.google.gson.Gson();
+        assertEquals("{\"mark\":\"bar\",\"legend\":null}", gson.toJson(rendered("3").getData(MIMEType.parse("application/vnd.vegalite.v5+json"))));
+        assertEquals("{\"a\":[1]}", gson.toJson(rendered("4").getData(MIMEType.APPLICATION_JSON)));
+        assertEquals("four", rendered("4").getData(MIMEType.TEXT_PLAIN));
+        assertEquals("{\"a\": ", rendered("5").getData(MIMEType.APPLICATION_JSON));
+        assertEquals("eight", rendered("8").getData(MIMEType.TEXT_PLAIN));
+        // other maps are tables, as is one that a cell returns
+        assertTrue(html(rendered("6")).contains("<td>km/h</td>"));
+        assertTrue(html(rendered("7")).contains("<td>other</td>"));
+        assertTrue(html(rendered("['text/html': 'x']")).contains("<td>text/html</td>"));
+    }
+
+    @Test
     void swingComponentsAndIconsShowAsImages() throws Exception {
         DisplayData label = rendered("""
                 import javax.swing.*

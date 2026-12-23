@@ -46,7 +46,7 @@ final class SvgFallbackRenderer extends Renderer {
     public DisplayData render(Object value, Map<String, Object> params) {
         Object shown = value instanceof DisplayData || transforms == null ? value : transforms.apply(value);
         DisplayData data = shown instanceof DisplayData made ? made : super.render(plain(shown), params);
-        if (shown != value && data != null && data.hasDataForType(PNG)) {
+        if (shown != value && !(shown instanceof DisplayData) && data != null && data.hasDataForType(PNG)) {
             data.putText(String.valueOf(value)); // says more than an image's own toString()
         }
         if (data != null && !data.hasDataForType(PNG)

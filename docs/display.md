@@ -103,6 +103,16 @@ saying why.
 Escape any text you put in HTML, as `escapeXml` does here. Otherwise markup in your data, such as a file's name, becomes part of the
 page, scripts included.
 
+A transform can also return a map from MIME types to their content. Nothing in it is specific to this kernel, so that's the form to
+use in code that other tools might share. `byte[]` content, such as a PNG's, is encoded for you, and the value's own text is added
+if you leave out `text/plain`:
+
+```groovy
+transforms << { if (it instanceof Thumbnail) ['image/png': it.bytes, 'text/plain': "thumbnail of $it.name"] }
+```
+
+Only a transform's result is read that way. Such a map from a cell still shows as a table.
+
 Swing components and icons show as pictures, with or without a transform, so many of groovyConsole's own transforms work unchanged.
 This one shows maps as a `JTable`:
 

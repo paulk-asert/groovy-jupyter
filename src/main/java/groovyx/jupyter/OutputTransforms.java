@@ -37,6 +37,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
@@ -96,6 +97,8 @@ final class OutputTransforms {
                     Object result = closure.call(value);
                     if (result instanceof DisplayData data) {
                         describe(data, value);
+                    } else if (MimeBundle.isOne(result)) {
+                        return MimeBundle.of((Map<?, ?>) result, value);
                     }
                     if (result != null) {
                         return result;
@@ -110,11 +113,11 @@ final class OutputTransforms {
         }
     }
 
-    /** Frontends that show only text get the value's, rather than the LaTeX or HTML made from it. */
+    /** Frontends that show only text get the value's, rather than the LaTeX, HTML or image made from it. */
     private static void describe(DisplayData data, Object value) {
         Object text = data.getData(MIMEType.TEXT_PLAIN);
         if (text == null || text.equals(data.getData(MIMEType.TEXT_HTML)) || text.equals(data.getData(MIMEType.TEXT_MARKDOWN))
-                || data.hasDataForType(MIMEType.TEXT_LATEX)) {
+                || data.hasDataForType(MIMEType.TEXT_LATEX) || data.hasDataForType(MIMEType.IMAGE_PNG)) {
             data.putText(String.valueOf(value));
         }
     }
