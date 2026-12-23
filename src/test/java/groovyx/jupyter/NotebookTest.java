@@ -50,7 +50,7 @@ class NotebookTest {
     private final GroovyKernel kernel = GroovyKernel.builder().build();
 
     /** The bundle as sent to the frontend: like jjava's message writer, a plain {@code Gson} (which omits nulls). */
-    private static JsonObject wire(DisplayData data) {
+    static JsonObject wire(DisplayData data) {
         return JsonParser.parseString(new Gson().toJson(data)).getAsJsonObject();
     }
 

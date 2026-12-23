@@ -39,6 +39,7 @@ profiles()   // what's available and what's loaded, as a table
 | `dl4j` | DeepLearning4j, with ND4J's native libraries for this machine only |
 | `djl` | [DJL](https://djl.ai/) running PyTorch (TorchScript) models on the CPU, with PyTorch's native libraries for this machine only; `Classifications` show as a table and `Image` as a picture |
 | `imagej` | [ImageJ](https://imagej.net/) image processing, as `ij`, with images shown as pictures (see [ImageJ](#imagej)) |
+| `javafx` | [JavaFX](https://openjfx.io/) charts and controls, shown as pictures, with no window or display needed (JDK 25+; see [JavaFX](#javafx)) |
 | `matrix` | Matrix tables, statistics and charts, at the versions its BOM pins together |
 | `tablesaw` | Tablesaw data frames, shown as HTML tables |
 | `dflib` | DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+) |
@@ -157,6 +158,24 @@ a minute or two to download them.
 
 If you'd rather work in Python, with NumPy or scikit-image say, use [PyImageJ](https://py.imagej.net/) in a Python notebook. It starts a
 JVM of its own, so it isn't meant for `%%python` cells here.
+
+## JavaFX
+
+`profile 'javafx'` shows [JavaFX](https://openjfx.io/)'s charts, controls and shapes as pictures. `plotFx` draws functions, and gives you a
+JavaFX `LineChart` to change as you like:
+
+```groovy
+plotFx(-10, 10, 'sin(x)': { Math.sin(it) }, 'cos(x)': { Math.cos(it) }).tap { title = 'Waves' }
+```
+
+Any other node, scene or window that's a cell's result shows too. `displayFx(node)` shows one part way through a cell, and returns an id for
+`updateFx(id, node)`, which replaces it. `fxImage(node)` gives the picture itself, such as for a frame of
+[`saveGif`](display.md#animated-gifs).
+
+* These are pictures: buttons can't be clicked, nor sliders dragged. For controls that work, use [widgets](display.md#widgets).
+* JavaFX runs without a display, so it works on a server, but can't draw 3D.
+* On Linux it needs the Pango library and a font: on Debian and Ubuntu, `apt install libpangoft2-1.0-0` brings both.
+* `onFx { ... }` runs code on JavaFX's own thread, which it insists on for windows. Nodes that aren't in one don't need it.
 
 ## Python
 
