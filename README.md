@@ -126,6 +126,7 @@ the kernel does.
 | [candles-svg](notebooks/candles-svg.ipynb) | The same with hand-rolled SVG charts | 17+ |
 | [candles-beakerx](notebooks/candles-beakerx.ipynb) | The original BeakerX notebook, run unchanged with `profile 'beakerx'` | 17+ |
 | [kalman](notebooks/kalman.ipynb) | Kalman filters for old-fashioned games, with moles: dodging a catapulted turnip and tracking a kart, using Hipparchus | 21+ |
+| [constraints](notebooks/constraints.ipynb) | Watching a constraint solver think: Choco solves SEND + MORE = MONEY, and records each step for an animation and a search tree | 17+ |
 | [languageprocessing](notebooks/languageprocessing.ipynb) | Language detection, named entities and more with Apache OpenNLP | 21+ |
 | [ai](notebooks/ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [spark](notebooks/spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
