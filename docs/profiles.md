@@ -36,6 +36,7 @@ profiles()   // what's available and what's loaded, as a table
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
 | `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL, with no TornadoVM install needed |
 | `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
+| `tribuo` | [Tribuo](https://tribuo.org/) machine learning, and ONNX models from other tools (see [Tribuo](#tribuo)) |
 | `dl4j` | DeepLearning4j, with ND4J's native libraries for this machine only |
 | `djl` | [DJL](https://djl.ai/) running PyTorch (TorchScript) models on the CPU, with PyTorch's native libraries for this machine only; `Classifications` show as a table and `Image` as a picture |
 | `imagej` | [ImageJ](https://imagej.net/) image processing, as `ij`, with images shown as pictures (see [ImageJ](#imagej)) |
@@ -159,6 +160,28 @@ a minute or two to download them.
 
 If you'd rather work in Python, with NumPy or scikit-image say, use [PyImageJ](https://py.imagej.net/) in a Python notebook. It starts a
 JVM of its own, so it isn't meant for `%%python` cells here.
+
+## Tribuo
+
+`profile 'tribuo'` brings Tribuo's classification, regression, clustering and anomaly detection, and imports what most notebooks start with:
+
+```groovy
+import org.tribuo.classification.sgd.linear.LogisticRegressionTrainer
+
+flowers = new CSVLoader(new LabelFactory()).loadDataSource(java.nio.file.Path.of('iris/iris_data.csv'), 'Class')
+split = new TrainTestSplitter(flowers, 0.7, 1L)
+model = new LogisticRegressionTrainer().train(new MutableDataset(split.train))
+new LabelEvaluator().evaluate(model, new MutableDataset(split.test))
+```
+
+Evaluations and confusion matrices show as tables, and `model.provenance`, Tribuo's record of the data and settings behind a model, as an
+outline. That record includes the full path of the data file, and goes into saved models too. The
+[iris-tribuo](../notebooks/iris-tribuo.ipynb) notebook is an example, and loads a scikit-learn model saved as [ONNX](https://onnx.ai/).
+
+* The profile has ONNX Runtime 1.28.0, as the 1.20 that Tribuo asks for can't load models that newer tools save. From 1.29, ONNX Runtime sends
+  usage events to Microsoft from Linux and macOS, unless `ORT_DISABLE_TELEMETRY=1` is set (in the kernelspec's `env`, say) before the kernel starts.
+* Tribuo's modules for XGBoost, TensorFlow and Oracle's cloud aren't included. `@Grab('org.tribuo:tribuo-classification-xgboost:4.3.2')` adds the first,
+  though not on a Mac with Apple Silicon, as the XGBoost release it uses has no native library for one.
 
 ## JavaFX
 

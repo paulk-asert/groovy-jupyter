@@ -187,6 +187,7 @@ Load one in a cell of its own, as its imports apply to later cells. `profiles()`
 | `spark`, `spark-connect` | Apache Spark 4.3, in the kernel or as a Spark Connect client, with `sql 'select ...'` |
 | `smile`, `dl4j` | Smile 7 and DeepLearning4j machine learning |
 | `djl` | DJL running PyTorch models, with `Classifications` shown as a table and `Image` as a picture |
+| `tribuo` | Tribuo machine learning, with ONNX models from Python and elsewhere, and models that say how they were made |
 | `imagej` | ImageJ image processing, as `ij`, with images shown as pictures |
 | `jitnn`, `jitnn-gpu` | jitNN machine learning on the CPU, or on a GPU through TornadoVM |
 | `tablesaw`, `dflib`, `matrix` | Data frames and charts |

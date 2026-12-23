@@ -73,6 +73,7 @@ checks.each { task, check -> tasks.register(task) {
     def held = [
             (/dl4j org\.(bytedeco|slf4j):.*/)        : "the versions DL4J's own release uses",
             (/candles-beakerx .*/)                   : 'the notebook is as it was written for BeakerX',
+            (/tribuo com\.microsoft\.onnxruntime:.*/): 'from 1.29 it sends usage events to Microsoft by default',
             (/python org\.scala-lang:scala-library/) : 'almond and ScalaPy are built for Scala 2.13',
             (/python me\.shadaj:scalapy-core_2\.13/) : 'the version almond is built with',
     ]
@@ -81,8 +82,10 @@ checks.each { task, check -> tasks.register(task) {
         def users = new TreeMap<List<String>, Set<String>>({ a, b -> a.join(' ') <=> b.join(' ') } as Comparator)
         def scan = { String code, String user ->
             def found = code.findAll(/@Grab\(['"]([\w.-]+):([\w.-]+):([\w.-]+)/) { it.tail() } +
-                    // a module worked out at run time stands for its group's API
-                    code.findAll(/group: '([\w.-]+)', module: (?:'([\w.-]+)'|[^,]+), version: '([\w.-]+)'/) { [it[1], it[2] ?: 'tornado-api', it[3]] } +
+                    // for a module worked out at run time, one of its group's that's always there
+                    code.findAll(/group: '([\w.-]+)', module: (?:'([\w.-]+)'|[^,]+), version: '([\w.-]+)'/) {
+                        [it[1], it[2] ?: it[1] == 'org.tribuo' ? 'tribuo-core' : 'tornado-api', it[3]]
+                    } +
                     code.findAll(/cdn\.plot\.ly\/plotly-([\d.]+)\.min/) { ['', 'plotly.js', it[1]] }
             // BeakerX's magics: %%classpath add mvn, with a library a line to the end of the cell, and %classpath add mvn
             // for one, each as group:name:version or the same split by spaces
