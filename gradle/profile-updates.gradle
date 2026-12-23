@@ -24,7 +24,7 @@
 
 /** Orders versions: by number, and 1.0-rc before 1.0 before 1.0.1. */
 class VersionOrder implements Comparator<String> {
-    private static final String PRE_RELEASE = /(?i).*(?:alpha|beta|snapshot|preview|incubating|[.-](?:rc|cr|m|ea|b)[.-]?\d).*/
+    private static final String PRE_RELEASE = /(?i).*(?:alpha|beta|snapshot|preview|incubating|[.-](?:rc|cr|m|ea|b)[.+-]?\d).*/
 
     int compare(String a, String b) {
         def (x, y) = [parts(a), parts(b)]
