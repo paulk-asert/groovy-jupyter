@@ -29,7 +29,8 @@ Any library on Maven Central is a line away. If you know Java, you already know 
 
 ![Typing a GINQ query, a progress bar and an animated SVG chart into JupyterLab](demos/live.gif)
 
-* **Results you can see:** tables, charts, pictures, maths, animations and progress bars, updated as a cell runs
+* **Results you can see:** tables, charts, pictures, maths, [JavaFX charts and controls](docs/profiles.md#javafx), animations and
+  progress bars, updated as a cell runs
 * **Any library:** `@Grab` it, or have a [profile](docs/profiles.md) set up Spark, data frames or machine learning in one line
 * **Notebooks that carry on:** variables, methods, classes and imports pass from cell to cell, and from other notebooks
 * **Clear errors:** the line of the cell that failed, and Groovy's power assertions
