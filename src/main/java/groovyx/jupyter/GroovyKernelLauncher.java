@@ -25,7 +25,7 @@ import java.nio.file.Path;
 
 /**
  * Entry point invoked by Jupyter with the connection file as the only argument
- * (see the {@code argv} in kernel.json).
+ * (see the {@code argv} in kernel.json), or by hand with {@code --install} (see {@link KernelInstaller}).
  */
 public final class GroovyKernelLauncher {
 
@@ -34,8 +34,11 @@ public final class GroovyKernelLauncher {
 
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
-            System.err.println("Usage: GroovyKernelLauncher <connection_file>");
+            System.err.print(KernelInstaller.USAGE);
             System.exit(2);
+        }
+        if (args[0].startsWith("--")) {
+            System.exit(KernelInstaller.run(args, System.out, System.err));
         }
 
         // default kernel-side logging (slf4j-simple) to warn — INFO chatter from
