@@ -120,7 +120,7 @@ While `profile 'plotly'` draws 3D charts you can turn:
 Example notebooks
 -----------------
 
-In [notebooks/](notebooks/), each with its data alongside. Some libraries need a newer JDK than
+In [notebooks/](notebooks/), each with its data in a folder alongside. Some libraries need a newer JDK than
 the kernel does.
 
 | Notebook | What it shows | JDK |
