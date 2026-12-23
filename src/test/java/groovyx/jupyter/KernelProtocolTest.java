@@ -120,8 +120,8 @@ class KernelProtocolTest {
         kernel.onShutdown(false);
         shell.close();
         iopub.close();
-        // Now and then JeroMQ's I/O thread dies as it closes, writing to a pipe that has already closed, and
-        // close() then waits for it forever. Closing isn't what's tested here, so don't wait with it
+        // jjava closes each socket while that socket's own thread may still be using it, which JeroMQ doesn't
+        // allow: now and then close() then waits forever. Closing isn't what's tested here, so don't wait with it
         Thread closing = new Thread(() -> {
             context.close();
             connection.close();
