@@ -156,6 +156,7 @@ the kernel does.
 | [iris-tribuo](notebooks/iris-tribuo.ipynb) | Where did this model come from? Tribuo's record of how a model was made, and a scikit-learn model loaded from ONNX | 17+ |
 | [resnet-djl](notebooks/resnet-djl.ipynb) | What's in the photo? A pretrained PyTorch ResNet run with DJL | 17+ |
 | [houseprices](notebooks/houseprices.ipynb) | Predicting house prices with linear regression, using Smile | 25+ |
+| [houses-outliers](notebooks/houses-outliers.ipynb) | Which houses don't belong? Finding mistakes in the house prices with Tribuo's anomaly detection | 17+ |
 | [tornadoes](notebooks/tornadoes.ipynb) | 65 years of US tornadoes with Tablesaw and GINQ, mapped on a GPU | 22+, or 17+ without the map |
 | [life-expectancy](notebooks/life-expectancy.ipynb) | World Bank data from CSV, Excel and JSON with DFLib, charted with ECharts and Matrix, moving bubbles included | 21+ |
 | [visrec](notebooks/visrec.ipynb) | Which fruit is it? Four image classifiers behind JSR 381: a closure, DuckDB, Deep Netts and jitNN | 22+, or 17+ without jitNN |
