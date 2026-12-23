@@ -78,7 +78,55 @@ displayVegaLite([mark: 'point', data: [values: rows],
   the displayed size, e.g. half of what it was rendered at, to stay crisp on HiDPI screens.
   `updatePng(id, bytes)` (or `updatePng(id, bytes, width, height)`) replaces it, e.g. to
   animate the frames of a simulation.
+* `latex(/\frac{1}{2}/)` typesets maths. It returns what to show rather than showing it, so end a cell with
+  it, or pass it to `display`.
 * Also: `displayHtml`, `displayMarkdown`.
+
+## Output transforms
+
+An output transform changes how your results show, without changing the results. If you've used groovyConsole's, these are the
+same: add closures to `transforms`. Each is given a cell's result, or whatever you `display`, and returns what to show instead, or
+`null` if it isn't interested. The first with an answer wins.
+
+```groovy
+transforms << { if (it instanceof BigDecimal) latex("\\mathbf{${it}}") }
+transforms << { if (it instanceof File) render("<a href='${it.toURI()}'>${it.name}</a>", 'text/html') }
+```
+
+A transform can return maths from `latex`, HTML from `render`, an image, or any value the kernel already knows how to show, such as
+a list of maps for a table. The [matrices](../notebooks/matrices.ipynb) notebook uses one to show matrices from two libraries as
+maths. Transforms last for the session, and `transforms.clear()` removes them. One that throws an exception is skipped, with a note
+saying why.
+
+Swing components and icons show as pictures, with or without a transform, so many of groovyConsole's own transforms work unchanged.
+This one shows maps as a `JTable`:
+
+```groovy
+import javax.swing.*
+
+transforms << { result ->
+    if (result instanceof Map) {
+        def table = new JTable(result.collect { k, v -> [k, v?.inspect()] as Object[] } as Object[][], ['Key', 'Value'] as Object[])
+        table.preferredScrollableViewportSize = table.preferredSize
+        new JScrollPane(table)
+    }
+}
+```
+
+They are only pictures: buttons in them can't be clicked. For those, see [Widgets](#widgets).
+
+### In every notebook
+
+To have your transforms in every notebook, put them in `~/.groovy-jupyter/OutputTransforms.groovy`. It runs before a session's first
+cell, and if it fails, says so and carries on. To share the ones you have for groovyConsole, make this its only line:
+
+```groovy
+evaluate(new File(System.getProperty('user.home'), '.groovy/OutputTransforms.groovy'))
+```
+
+groovyConsole has no `latex` or `render`, so transforms using those belong in the kernel's own file.
+
+Others who run your notebook won't have that file, so put any transforms it relies on in the notebook itself.
 
 ## Animated GIFs
 

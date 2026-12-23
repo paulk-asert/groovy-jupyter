@@ -34,6 +34,8 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
@@ -78,6 +80,7 @@ public class GroovyEvaluator {
     private final GroovyClassLoader loader;
     private final SessionDrivers drivers;
     private final SessionImports imports = new SessionImports();
+    private Path transformsFile;
     private final AtomicInteger cellCounter = new AtomicInteger();
     private final Map<String, String> cellSources = new ConcurrentHashMap<>(); // by file name, as in stack traces
     private final Object evalLock = new Object();
@@ -277,7 +280,38 @@ public class GroovyEvaluator {
         if (started != null) {
             System.out.println(started);
         }
+        loadTransforms();
         return evalCell(source, "Cell" + cellCounter.incrementAndGet());
+    }
+
+    /** Where the user's own output transforms are, for the first cell to load. */
+    void setTransformsFile(Path file) {
+        transformsFile = file;
+    }
+
+    /**
+     * Runs the user's {@code OutputTransforms.groovy} ahead of the first cell, with the session's {@code transforms}
+     * to add to. As in groovyConsole, its own variables are kept to itself. A mistake in it doesn't stop the cell.
+     */
+    private void loadTransforms() {
+        Path file = transformsFile;
+        transformsFile = null; // once
+        if (file == null || !Files.isRegularFile(file)) {
+            return;
+        }
+        try {
+            String source = Files.readString(file);
+            inSession(() -> {
+                imports.prepare(null);
+                Class<?> parsed = loader.parseClass(source, "OutputTransforms.groovy");
+                Binding own = new Binding();
+                own.setVariable(OutputTransforms.VARIABLE, binding.getVariables().get(OutputTransforms.VARIABLE));
+                InvokerHelper.createScript(parsed, own).run();
+                return null;
+            });
+        } catch (Exception | LinkageError | AssertionError e) {
+            System.err.println("Output transforms from " + file + " failed to load: " + e);
+        }
     }
 
     /** Runs the source of a notebook cell, this notebook's or another's, as {@code name}. */

@@ -39,6 +39,8 @@ What you get
   PNG, HTML, Markdown and Vega-Lite charts display directly, updating in place if you like, and
   `saveGif` [animates them](docs/display.md#animated-gifs). Loops can show a
   [progress bar](docs/display.md#progress), and slow downloads say how far they've got.
+* **Results your way:** [output transforms](docs/display.md#output-transforms), as in groovyConsole, choose how your own types
+  show, `latex` typesets maths, and Swing components show as pictures.
 * **Profiles:** one line sets a session up for one kind of work, such as `profile 'spark'`,
   `profile 'tablesaw'` or `profile 'jitnn-gpu'`. `profile 'widgets'` adds sliders, and
   `profile 'plotly'` 3D charts.

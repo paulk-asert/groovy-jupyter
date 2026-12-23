@@ -124,6 +124,18 @@ public class Notebook extends BaseNotebookStatics {
         return GroovyDisplays.settings(Map.of());
     }
 
+    /**
+     * Maths written in LaTeX, to end a cell with, {@code display}, or return from an output transform:
+     * {@code latex('\\frac{1}{2}')}. The {@code $} signs around it are optional.
+     */
+    public static DisplayData latex(CharSequence math) {
+        String source = math.toString().strip();
+        DisplayData data = new DisplayData(source);
+        // as IPython does: large, like $$, but on the left, like other output
+        data.putLatex(source.startsWith("$") ? source : "$\\displaystyle " + source + "$");
+        return data;
+    }
+
     private static Profiles sessionProfiles() {
         GroovyEvaluator evaluator = GroovyEvaluator.current();
         if (evaluator == null) {

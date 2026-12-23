@@ -24,7 +24,11 @@ import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -387,11 +391,114 @@ class GroovyKernelTest {
         assertFalse(rendered("Object.newInstance()").hasDataForType(MIMEType.TEXT_HTML));
     }
 
+    private static BufferedImage png(DisplayData data) throws Exception {
+        byte[] bytes = java.util.Base64.getDecoder().decode((String) data.getData(MIMEType.parse("image/png")));
+        return javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
+    }
+
     @Test
     void interpolatedStringsAreSentAsText() {
         assertEquals("<b>7</b>", kernel.getRenderer().renderAs(kernel.evalBuilder("\"<b>${3 + 4}</b>\"").resolveMagics().eval(), "text/html")
                 .getData(MIMEType.TEXT_HTML)); // not a GString, which would be sent as JSON
         assertEquals("n7", rendered("\"n${3 + 4}\"").getData(MIMEType.TEXT_PLAIN));
+    }
+
+    @Test
+    void latexShowsAsMaths() {
+        DisplayData half = rendered("latex(/\\frac{1}{2}/)");
+        assertEquals("$\\displaystyle \\frac{1}{2}$", half.getData(MIMEType.TEXT_LATEX));
+        assertEquals("\\frac{1}{2}", half.getData(MIMEType.TEXT_PLAIN));
+        assertEquals("$$x$$", rendered("latex('$$x$$')").getData(MIMEType.TEXT_LATEX));
+    }
+
+    @Test
+    void transformsReplaceWhatIsShown() {
+        kernel.onStartup(); // for the render(..) helper
+        try {
+            kernel.evalBuilder("""
+                    transforms << { if (it instanceof Map) latex("m_{${it.size()}}") }
+                    transforms << { if (it instanceof Integer) render("<b>$it</b>", 'text/html') }
+                    transforms << { if (it == 'rows') [[a: 1]] }
+                    transforms << { if (it instanceof Number) 'too late for an integer' }""").resolveMagics().eval();
+            DisplayData map = rendered("[a: 1]");
+            assertEquals("$\\displaystyle m_{1}$", map.getData(MIMEType.TEXT_LATEX));
+            assertEquals("{a=1}", map.getData(MIMEType.TEXT_PLAIN)); // the value's own, for consoles
+            assertFalse(map.hasDataForType(MIMEType.TEXT_HTML));
+            assertEquals("<b>7</b>", html(rendered("7")));
+            assertEquals("7", rendered("7").getData(MIMEType.TEXT_PLAIN));
+            assertTrue(html(rendered("'rows'")).contains("<th>a</th>")); // shown as any list of maps is
+            assertEquals("too late for an integer", rendered("2.5").getData(MIMEType.TEXT_PLAIN));
+            assertEquals("other", rendered("'other'").getData(MIMEType.TEXT_PLAIN));
+            // a cell's own value is untouched, and an emptied list transforms nothing
+            assertEquals(7, kernel.evalBuilder("7").resolveMagics().eval());
+            assertTrue(html(rendered("transforms.clear()\n[a: 1]")).contains("<td>a</td>"));
+        } finally {
+            kernel.onShutdown(false);
+        }
+    }
+
+    @Test
+    void transformsCanBeReplacedOrMisused() {
+        kernel.onStartup(); // for the render(..) helper
+        try {
+            assertEquals("one", rendered("transforms = [{ it == 1 ? 'one' : null }]\n1").getData(MIMEType.TEXT_PLAIN));
+            assertEquals("1", rendered("transforms = ['mine', 3]\n1").getData(MIMEType.TEXT_PLAIN));
+            assertEquals("1", rendered("transforms = null\n1").getData(MIMEType.TEXT_PLAIN));
+            // one that fails is skipped, and one that renders something itself isn't asked about that
+            assertEquals("next", rendered("transforms = [{ it.nope() }, { 'next' }]\n1").getData(MIMEType.TEXT_PLAIN));
+            assertEquals("<1>", rendered("transforms = [{ '<' + render(it).getData(org.dflib.jjava.jupyter.kernel.display.mime.MIMEType.TEXT_PLAIN) + '>' }]\n1").getData(MIMEType.TEXT_PLAIN));
+        } finally {
+            kernel.onShutdown(false);
+        }
+    }
+
+    @Test
+    void swingComponentsAndIconsShowAsImages() throws Exception {
+        DisplayData label = rendered("""
+                import javax.swing.*
+                new JLabel('hi').tap { opaque = true; background = java.awt.Color.RED; preferredSize = new java.awt.Dimension(60, 20) }""");
+        assertEquals(0xFFFF0000, png(label).getRGB(110, 5));
+        assertEquals(120, png(label).getWidth()); // twice the size it shows at
+        DisplayData icon = rendered("""
+                import java.awt.*
+                transforms << { if (it == 'square') [getIconWidth: { 10 }, getIconHeight: { 10 },
+                    paintIcon: { c, g, x, y -> g.color = Color.BLUE; g.fillRect(0, 0, 5, 10) }] as javax.swing.Icon }
+                'square'""");
+        assertEquals(0xFF0000FF, png(icon).getRGB(2, 2));
+        assertEquals(0xFFFFFFFF, png(icon).getRGB(18, 2)); // on white
+        assertEquals("square", icon.getData(MIMEType.TEXT_PLAIN));
+        // groovyConsole's documentation has this one
+        DisplayData table = rendered("""
+                import javax.swing.*
+                transforms << { result ->
+                    if (result instanceof Map) {
+                        def table = new JTable(result.collect { k, v -> [k, v?.inspect()] as Object[] } as Object[][], ['Key', 'Value'] as Object[])
+                        table.preferredScrollableViewportSize = table.preferredSize
+                        new JScrollPane(table)
+                    }
+                }
+                [a: 1, b: 'two']""");
+        assertTrue(png(table).getWidth() > 100);
+        assertFalse(table.hasDataForType(MIMEType.TEXT_HTML));
+        assertEquals("3", rendered("transforms << { if (it == 3) new java.awt.image.BufferedImage(2, 2, 1) }\n3").getData(MIMEType.TEXT_PLAIN));
+        // nothing to draw
+        assertFalse(rendered("new javax.swing.JLabel()").hasDataForType(MIMEType.parse("image/png")));
+    }
+
+    @Test
+    void theUsersOwnTransformsLoadAheadOfTheFirstCell(@TempDir Path dir) throws Exception {
+        Path file = Files.writeString(dir.resolve("OutputTransforms.groovy"), """
+                binding.count = 0
+                def sup(n) { "n^{$n}" }
+                transforms << { if (it instanceof Integer) latex(sup(it) + "_{${++count}}") }""");
+        kernel.getEvaluator().setTransformsFile(file);
+        assertEquals("$\\displaystyle n^{5}_{1}$", rendered("5").getData(MIMEType.TEXT_LATEX));
+        assertEquals("$\\displaystyle n^{6}_{2}$", rendered("6").getData(MIMEType.TEXT_LATEX));
+        assertFalse(kernel.getEvaluator().getBinding().hasVariable("count"));
+
+        GroovyKernel other = GroovyKernel.builder().build();
+        other.getEvaluator().setTransformsFile(Files.writeString(dir.resolve("Broken.groovy"), "transforms << {"));
+        assertEquals(1, other.evalBuilder("1").resolveMagics().eval());
     }
 
     @AfterEach

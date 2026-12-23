@@ -28,16 +28,27 @@ import java.util.Map;
 /**
  * Gives SVG from renderer extensions (e.g. {@code matrix-jupyter} charts) the same
  * PNG copy as {@code displaySvg}, unless the extension supplied a PNG itself.
- * {@code renderAs} gets no PNG copy: its caller asked for specific mime types.
+ * Before that, a session's {@link OutputTransforms} have their say about what to show.
+ * {@code renderAs} is left out of both: its caller asked for specific mime types.
  */
 final class SvgFallbackRenderer extends Renderer {
 
     private static final MIMEType PNG = MIMEType.parse("image/png");
 
+    private OutputTransforms transforms;
+
+    void setTransforms(OutputTransforms transforms) {
+        this.transforms = transforms;
+    }
+
     // render(Object) delegates here
     @Override
     public DisplayData render(Object value, Map<String, Object> params) {
-        DisplayData data = super.render(plain(value), params);
+        Object shown = value instanceof DisplayData || transforms == null ? value : transforms.apply(value);
+        DisplayData data = shown instanceof DisplayData made ? made : super.render(plain(shown), params);
+        if (shown != value && data != null && data.hasDataForType(PNG)) {
+            data.putText(String.valueOf(value)); // says more than an image's own toString()
+        }
         if (data != null && !data.hasDataForType(PNG)
                 && data.getData(MIMEType.IMAGE_SVG) instanceof CharSequence svg) {
             Notebook.putPngCopy(data, svg.toString());
