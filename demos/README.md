@@ -43,6 +43,9 @@ The completion demo needs a second kernel, built for Groovy 7:
 `geb-playwright` is experimental and not in a Geb release yet, so the script takes a snapshot from
 Apache's repository. Move it to a release once there is one.
 
+`zeppelin.png` isn't recorded by the script: it's a screenshot of a note in Zeppelin 0.12.1, for
+[docs/zeppelin.md](../docs/zeppelin.md).
+
 ## Demo scripts
 
 `// %%` starts a cell, and can be followed by options:
