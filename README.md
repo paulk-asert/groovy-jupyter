@@ -44,8 +44,8 @@ What you get
   `profile 'plotly'` 3D charts.
 * **Shared setup:** `runNotebook 'setup.ipynb'` runs another notebook's cells in this session.
 * **The basics done well:** interrupting a cell stops it, failed `assert`s show Groovy's power
-  assertions, and completion knows your variables. A kernel
-  [built for Groovy 7](docs/installing.md#build-from-source) gets completion and tooltips from
+  assertions, other errors show the line of the cell that failed, and completion knows your
+  variables. A kernel [built for Groovy 7](docs/installing.md#build-from-source) gets completion and tooltips from
   Groovy's own language server, which also knows your classes and grabbed libraries
   ([see it at work](docs/installing.md#build-from-source)).
 * **Runs on JDK 17 or later;** JDK 25 is recommended.

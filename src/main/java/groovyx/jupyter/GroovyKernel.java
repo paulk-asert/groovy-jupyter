@@ -25,6 +25,7 @@ import groovy.lang.MetaProperty;
 import groovy.lang.Script;
 import org.codehaus.groovy.runtime.InvokerHelper;
 import org.codehaus.groovy.runtime.StackTraceUtils;
+import org.codehaus.groovy.runtime.powerassert.PowerAssertionError;
 import org.dflib.jjava.jupyter.channels.JupyterConnection;
 import org.dflib.jjava.jupyter.channels.ShellReplyEnvironment;
 import org.dflib.jjava.jupyter.messages.Header;
@@ -56,6 +57,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -98,6 +100,8 @@ public class GroovyKernel extends BaseKernel {
             Pattern.compile("([A-Za-z_$][A-Za-z0-9_$]*)\\.([A-Za-z0-9_$]*)$");
 
     private static final int MAX_TRACE_LINES = 20;
+    private static final int EXCERPT_CONTEXT = 2; // lines shown either side of the one that failed
+    private static final int MAX_EXCERPT_WIDTH = 160;
 
     private final GroovyEvaluator evaluator;
     private final LanguageSupport language; // null when this Groovy has no language server (before Groovy 7)
@@ -351,22 +355,77 @@ public class GroovyKernel extends BaseKernel {
                 // multi-line messages (power asserts!) render as the primary block
                 errorStyler.primaryLines(sanitized.getClass().getSimpleName()
                         + (sanitized.getMessage() != null ? ": " + sanitized.getMessage() : "")));
-        for (StackTraceElement frame : sanitized.getStackTrace()) {
-            String cls = frame.getClassName();
-            if (cls.startsWith("groovyx.jupyter.") || cls.startsWith("org.dflib.jjava.")) {
-                break; // kernel plumbing is noise to a notebook user
-            }
-            lines.add(errorStyler.secondary("at " + frame));
-            if (lines.size() >= MAX_TRACE_LINES) {
-                lines.add(errorStyler.secondary("..."));
-                break;
-            }
-        }
+        addTrace(lines, sanitized);
         Throwable cause = sanitized.getCause();
         if (cause != null && cause != sanitized) {
             lines.add(errorStyler.secondary("Caused by: " + cause));
         }
         return lines;
+    }
+
+    /**
+     * The stack trace, less the kernel's own frames, with a cell's code around the line that failed:
+     * once for each cell, so for a method from an earlier cell, both where it failed and where it was called.
+     */
+    private void addTrace(List<String> lines, Throwable error) {
+        StackTraceElement[] trace = error.getStackTrace();
+        int outermost = -1; // the last frame in a cell: what's after it is how the kernel ran the cell
+        for (int i = 0; i < trace.length; i++) {
+            if (evaluator.cellSource(trace[i].getFileName()) != null) {
+                outermost = i;
+            }
+        }
+        Set<String> shownCells = new HashSet<>();
+        int shown = 0;
+        boolean skipping = false;
+        for (int i = 0; i < (outermost < 0 ? trace.length : outermost + 1); i++) {
+            StackTraceElement frame = trace[i];
+            String cls = frame.getClassName();
+            if (cls.startsWith("groovyx.jupyter.") || cls.startsWith("org.dflib.jjava.")) {
+                if (outermost < 0) {
+                    break;
+                }
+                continue; // kernel plumbing is noise to a notebook user
+            }
+            String source = evaluator.cellSource(frame.getFileName());
+            boolean newCell = source != null && shownCells.add(frame.getFileName());
+            if (shown >= MAX_TRACE_LINES && !newCell) { // however deep the trace, say where in the cell it was
+                skipping = true;
+                continue;
+            }
+            if (skipping) {
+                lines.add(errorStyler.secondary("..."));
+                skipping = false;
+            }
+            lines.add(errorStyler.secondary("at " + frame));
+            shown++;
+            // a power assertion shows its own code, and a cell of one line is just above
+            if (newCell && !(error instanceof PowerAssertionError && shownCells.size() == 1)
+                    && !(i == outermost && source.strip().lines().count() == 1)) {
+                addExcerpt(lines, source, frame.getLineNumber());
+            }
+        }
+        if (skipping) {
+            lines.add(errorStyler.secondary("..."));
+        }
+    }
+
+    /** The line with an arrow, and those around it. */
+    private void addExcerpt(List<String> lines, String source, int failed) {
+        List<String> code = source.lines().toList();
+        if (failed < 1 || failed > code.size()) {
+            return;
+        }
+        int last = Math.min(code.size(), failed + EXCERPT_CONTEXT);
+        int width = String.valueOf(last).length();
+        for (int number = Math.max(1, failed - EXCERPT_CONTEXT); number <= last; number++) {
+            String text = code.get(number - 1);
+            if (text.length() > MAX_EXCERPT_WIDTH) {
+                text = text.substring(0, MAX_EXCERPT_WIDTH) + "…";
+            }
+            String line = (number == failed ? "--> " : "    ") + String.format("%" + width + "d", number) + "  " + text;
+            lines.add(number == failed ? errorStyler.primary(line) : line);
+        }
     }
 
     /**

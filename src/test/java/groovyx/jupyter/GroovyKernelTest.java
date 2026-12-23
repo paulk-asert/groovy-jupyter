@@ -227,6 +227,70 @@ class GroovyKernelTest {
         assertTrue(rendered.contains("42"), rendered);
     }
 
+    /** What the frontend shows for a failing cell, without the colours. */
+    private String errorFrom(String cell) {
+        Throwable caught = org.junit.jupiter.api.Assertions.assertThrows(Throwable.class,
+                () -> kernel.evalBuilder(cell).resolveMagics().eval());
+        return String.join("\n", kernel.formatError(caught)).replaceAll("\u001B\\[[0-9;]*m", "");
+    }
+
+    @Test
+    void errorsShowTheLineOfTheCellThatFailed() {
+        assertEquals("""
+                |   ArithmeticException: Division by zero
+                at Cell1.run(Cell1.groovy:4)
+                    2  b = 2
+                    3  c = 3
+                --> 4  d = a / 0
+                    5  e = 5
+                    6  f = 6""", errorFrom("a = 1\nb = 2\nc = 3\nd = a / 0\ne = 5\nf = 6\ng = 7"));
+        // a cell of one line has nothing to add
+        assertEquals("|   ArithmeticException: Division by zero\nat Cell2.run(Cell2.groovy:1)", errorFrom("1 / 0"));
+    }
+
+    @Test
+    void errorsInAnEarlierCellsMethodShowBothCells() {
+        kernel.evalBuilder("def half(n) {\n    n.intdiv(0)\n}").resolveMagics().eval();
+        String shown = errorFrom("x = 1\nhalf(x)");
+        assertTrue(shown.contains("at Cell1.half(Cell1.groovy:2)\n    1  def half(n) {\n--> 2      n.intdiv(0)\n    3  }"), shown);
+        assertTrue(shown.endsWith("at Cell2.run(Cell2.groovy:2)\n    1  x = 1\n--> 2  half(x)"), shown);
+    }
+
+    @Test
+    void errorsShowTheCellsLineHoweverDeepTheTrace() {
+        String deep = errorFrom("def dig(n) {\n    n ? dig(n - 1) : 1 / 0\n}\n\ndig(500)");
+        assertTrue(deep.contains("--> 2      n ? dig(n - 1) : 1 / 0"), deep);
+        assertTrue(deep.lines().count() < 40, deep);
+        assertTrue(deep.endsWith("..."), deep);
+        // the cell comes after more library frames than are shown
+        String library = errorFrom("""
+                source = 'class Deep { static sink(int n, Closure c) { n ? sink(n - 1, c) : c() } }'
+                deep = new GroovyClassLoader().parseClass(source, 'Deep.groovy')
+                deep.sink(60) { 1 / 0 }""");
+        assertTrue(library.contains("--> 3  deep.sink(60) { 1 / 0 }"), library);
+        String below = errorFrom("""
+                y = 2
+                bottom = new GroovyClassLoader().parseClass('class Bottom { static f(int n) { n ? f(n - 1) : 1 / 0 } }', 'Bottom.groovy')
+                bottom.f(60)
+                z = 3""");
+        assertTrue(below.contains("...\nat Cell3.run(Cell3.groovy:3)\n    1  y = 2\n"), below);
+        assertTrue(below.contains("--> 3  bottom.f(60)\n    4  z = 3"), below);
+    }
+
+    @Test
+    void errorsFromTheKernelsOwnHelpersShowWhereTheyWereCalled() {
+        String shown = errorFrom("x = 1\nrunNotebook 'nope.ipynb'");
+        assertTrue(shown.contains("no notebook"), shown);
+        assertTrue(shown.endsWith("at Cell1.run(Cell1.groovy:2)\n    1  x = 1\n--> 2  runNotebook 'nope.ipynb'"), shown);
+        assertFalse(shown.contains("groovyx.jupyter"), shown);
+    }
+
+    @Test
+    void powerAssertsShowTheirCodeOnce() {
+        String shown = errorFrom("x = 1\nassert x == 2");
+        assertEquals(1, shown.split("assert x == 2", -1).length - 1, shown);
+    }
+
     @Test
     void interruptionRendersAsOneFriendlyLine() {
         String rendered = String.join("\n", kernel.formatError(new InterruptedException()));

@@ -36,8 +36,10 @@ import java.lang.reflect.Method;
 import java.net.URL;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Map;
 import java.lang.reflect.Modifier;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -77,6 +79,7 @@ public class GroovyEvaluator {
     private final SessionDrivers drivers;
     private final SessionImports imports = new SessionImports();
     private final AtomicInteger cellCounter = new AtomicInteger();
+    private final Map<String, String> cellSources = new ConcurrentHashMap<>(); // by file name, as in stack traces
     private final Object evalLock = new Object();
     private Thread evalThread;
     private final Profiles profiles = new Profiles(this);
@@ -283,9 +286,16 @@ public class GroovyEvaluator {
         Object result = null;
         for (int i = 0; i < parts.size(); i++) {
             // the last part is the cell proper, as far as stack traces are concerned
-            result = evalNamed(parts.get(i), i == parts.size() - 1 ? name : name + "_" + (i + 1), null);
+            String part = i == parts.size() - 1 ? name : name + "_" + (i + 1);
+            cellSources.put(part + ".groovy", parts.get(i));
+            result = evalNamed(parts.get(i), part, null);
         }
         return result;
+    }
+
+    /** The source of the cell a stack frame's file name stands for, or null if it isn't a cell's. */
+    String cellSource(String fileName) {
+        return fileName == null ? null : cellSources.get(fileName);
     }
 
     /**
