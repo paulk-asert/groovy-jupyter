@@ -40,6 +40,7 @@ which they say at the top.
 | [whisky](whisky.ipynb) | Clustering Scotch whiskies by flavour with Smile, and GINQ | 25+ |
 | [whisky-matrix](whisky-matrix.ipynb) | The same with Matrix's tables and charts | 25+ |
 | [whisky-jitnn](whisky-jitnn.ipynb) | k-means, PCA, t-SNE and an autoencoder with jitNN | 22+ |
+| [whisky-jfreechart](whisky-jfreechart.ipynb) | From 0.5.0: if you like this whisky, try... Flavours as spider charts with JFreeChart, and groups with Hipparchus | 21+ |
 | [whisky-python](whisky-python.ipynb) | Experimental: Groovy and Python in one notebook, with a seaborn heatmap; needs Python with pandas, seaborn and SciPy, so not on Binder | 17+ |
 | [iris](iris.ipynb) | Classifying iris flowers with k-nearest neighbours, using Smile | 25+ |
 | [iris-jitnn](iris-jitnn.ipynb) | The same with jitNN | 22+ |

@@ -297,7 +297,8 @@ An XChart chart has a size of its own. A JFreeChart one, with `profile 'jfreecha
 * **Animations:** `chart.createBufferedImage(600, 400)`, or XChart's `BitmapEncoder.getBufferedImage(chart)`, is a frame for
   [`saveGif`](display.md#animated-gifs).
 
-They're pictures, so there's nothing to point at. For charts with that, use Vega-Lite or [Plotly](display.md#plotly-charts).
+They're pictures, so there's nothing to point at. For charts with that, use Vega-Lite or [Plotly](display.md#plotly-charts). The
+[whisky-jfreechart](../notebooks/whisky-jfreechart.ipynb) notebook is an example.
 
 ## Python
 
