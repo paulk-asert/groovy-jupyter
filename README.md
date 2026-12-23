@@ -145,6 +145,7 @@ the kernel does.
 | [diet](notebooks/diet.ipynb) | The cheapest healthy plate: linear programming with Hipparchus, and how the plate changes as a limit moves | 17+ |
 | [matrices](notebooks/matrices.ipynb) | Fibonacci's rabbits, kangaroos and shapes with Commons Math and EJML, their matrices shown as maths by an output transform | 17+ |
 | [blobs](notebooks/blobs.ipynb) | How many blobs? Counting and measuring with ImageJ, and how much the answer depends on the threshold | 17+ |
+| [shapes3d](notebooks/shapes3d.ipynb) | A spring, knots and a splash in 3D with JavaFX and FXyz; needs a Mac to draw them | 25+ |
 | [languageprocessing](notebooks/languageprocessing.ipynb) | Language detection, named entities and more with Apache OpenNLP | 21+ |
 | [ai](notebooks/ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [spark](notebooks/spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
