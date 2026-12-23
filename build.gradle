@@ -19,6 +19,7 @@
 plugins {
     id 'java'
     id 'com.vanniktech.maven.publish' version '0.37.0'
+    id 'io.github.ben-manes.versions' version '0.67.0'
     id 'org.nosphere.apache.rat' version '0.11.0'
 }
 
@@ -100,6 +101,10 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
+
+// ./gradlew dependencyUpdates: later releases of these, of the plugins and of Gradle itself. Pre-releases
+// are left out, except of what is one already, such as jjava-jupyter.
+tasks.named('dependencyUpdates') { rejectPreReleases = true }
 
 // Built-in profiles live at groovyx/jupyter/profiles/<name>/<version>.groovy. A jar's
 // resources can't be listed at run time, so the build writes an index of them (Profiles.builtIns)

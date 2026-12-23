@@ -64,7 +64,9 @@ step logs a warning and is skipped.
 
 ## Checklist
 
-1. **Dependencies.** `./gradlew profileUpdates` lists later releases of what the profiles grab, and
+1. **Dependencies.** `./gradlew dependencyUpdates` lists later releases of what the kernel and its build
+   use, and of Gradle. Read the comments in `build.gradle` before taking one: the resolver's version has to
+   match Groovy's, for instance. `./gradlew profileUpdates` lists later releases of what the profiles grab, and
    `./gradlew notebookUpdates` of what the notebooks do, and those held back, with the reason (kept in
    [profile-updates.gradle](../gradle/profile-updates.gradle)). They only report. A profile's file is
    named after its main component's version: give a new version a new file if the old one has been
