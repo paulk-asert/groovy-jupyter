@@ -77,6 +77,7 @@ class JavaFxProfileTest {
         assumeTrue(!groovy7(), "for Groovy 6");
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'groovy-fx'"));
         assertTrue(e.getMessage().startsWith("groovy-fx needs Groovy 7, but this kernel runs Groovy 6"), e.getMessage());
+        assertTrue(e.getMessage().endsWith("docs/multiple-kernels.md#groovy-6-and-groovy-7"), e.getMessage());
     }
 
     private BufferedImage shown(String cell, int width, int height) throws IOException {

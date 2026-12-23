@@ -22,7 +22,8 @@
 // other groovy-* profiles do, and groovy-fx first came with Groovy 7.
 if (GroovySystem.version.tokenize('.')[0].toInteger() < 7) {
     throw new IllegalStateException("groovy-fx needs Groovy 7, but this kernel runs Groovy ${GroovySystem.version}. " +
-            "Its 'javafx' profile shows JavaFX's charts and controls without the DSL")
+            "Its 'javafx' profile shows JavaFX's charts and controls without the DSL. To add a Groovy 7 kernel beside this one, see " +
+            'https://github.com/paulk-asert/groovy-jupyter/blob/main/docs/multiple-kernels.md#groovy-6-and-groovy-7')
 }
 
 // %%
