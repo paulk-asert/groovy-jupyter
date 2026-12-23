@@ -1,0 +1,5 @@
+The food pictures are Noto Color Emoji, 3D images. Apache License 2.0.
+https://github.com/googlefonts/noto-emoji (3D/png/128/emoji_u<code>.png)
+
+Codes: bread 1f35e, milk 1f95b, cheese 1f9c0, potato 1f954, fish 1f41f, yogurt 1f376 (a sake bottle, as there is
+no yogurt emoji). The files are unchanged except for their names. protein.gif is made by the notebook.
