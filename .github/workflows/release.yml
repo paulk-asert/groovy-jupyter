@@ -43,6 +43,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
+      # test.yml saves these on main, so that a release doesn't fail because Maven Central is busy
+      - name: Restore what the tests @Grab
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.groovy/grapesM2
+          key: grapes-${{ runner.os }}-17-groovy6-
       - name: Test on the minimum JDK
         run: ./gradlew --no-daemon test
 
@@ -56,6 +62,17 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v6
+
+      - name: Restore what the tests @Grab
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.groovy/grapesM2
+          key: grapes-${{ runner.os }}-25-groovy6-
+      - name: Restore what the Groovy 7 tests @Grab
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.groovy/grapesM2
+          key: grapes-${{ runner.os }}-25-groovy7-
 
       - name: Build and test
         run: |

@@ -57,6 +57,14 @@ jobs:
       - uses: actions/setup-python@v7 # for PythonProfileTest
         with:
           python-version: '3.13'
+      # Without this, every job downloads them each time, and Maven Central now and then refuses with a 429.
+      # A changed profile or test starts from the last cache and downloads only what's new.
+      - name: Cache what the tests @Grab
+        uses: actions/cache@v6
+        with:
+          path: ~/.groovy/grapesM2
+          key: grapes-${{ runner.os }}-${{ matrix.java }}-groovy${{ matrix.groovy || '6' }}-${{ hashFiles('src/main/resources/groovyx/jupyter/profiles/**', 'src/test/java/**') }}
+          restore-keys: grapes-${{ runner.os }}-${{ matrix.java }}-groovy${{ matrix.groovy || '6' }}-
       - name: Install what JavaFX draws text with # for JavaFxProfileTest
         if: runner.os == 'Linux' && matrix.java == '25'
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libpangoft2-1.0-0
