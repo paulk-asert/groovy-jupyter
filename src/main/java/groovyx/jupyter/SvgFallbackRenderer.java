@@ -78,16 +78,20 @@ final class SvgFallbackRenderer extends Renderer {
         return inSession(() -> renderedAs(value, params, types));
     }
 
-    /** A cell has finished when its result is shown, but libraries may still look for their services as it is. */
+    /**
+     * A cell has finished when its result is shown, but libraries may still look for their services as it is.
+     * As from a cell itself, an {@code Error}, such as a library's that lacks a class, would end the kernel's loop.
+     */
     private DisplayData inSession(Supplier<DisplayData> rendering) {
-        if (sessionLoader == null) {
-            return rendering.get();
-        }
         Thread thread = Thread.currentThread();
         ClassLoader previous = thread.getContextClassLoader();
-        thread.setContextClassLoader(sessionLoader);
+        if (sessionLoader != null) {
+            thread.setContextClassLoader(sessionLoader);
+        }
         try {
             return rendering.get();
+        } catch (Error e) {
+            throw new GroovyKernel.CellError(e);
         } finally {
             thread.setContextClassLoader(previous);
         }

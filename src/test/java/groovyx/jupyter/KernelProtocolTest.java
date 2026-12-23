@@ -213,6 +213,16 @@ class KernelProtocolTest {
     }
 
     @Test
+    void aResultThatFailsToShowDoesNotStopTheKernel() {
+        // as a library built for another version of one it uses does
+        String failing = execute("class Bad { String toString() { throw new NoSuchMethodError('gone') } }\nnew Bad()", false, true);
+        Msg reply = reply(failing);
+        assertEquals("error", status(reply));
+        assertTrue(reply.content().get("evalue").getAsString().contains("NoSuchMethodError: gone"), reply.content().toString());
+        assertEquals("ok", status(reply(execute("1", false, true))));
+    }
+
+    @Test
     void queuedCellsRunWhenTheFrontendAsksThemTo() {
         String failing = execute("sleep 300; throw new RuntimeException('x')", false, false);
         String second = execute("second = 'ran'", false, false);
