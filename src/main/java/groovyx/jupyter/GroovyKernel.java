@@ -30,6 +30,7 @@ import org.dflib.jjava.jupyter.channels.JupyterConnection;
 import org.dflib.jjava.jupyter.channels.ShellReplyEnvironment;
 import org.dflib.jjava.jupyter.messages.Header;
 import org.dflib.jjava.jupyter.messages.Message;
+import org.dflib.jjava.jupyter.messages.publish.PublishError;
 import org.dflib.jjava.jupyter.messages.reply.CompleteReply;
 import org.dflib.jjava.jupyter.messages.reply.ErrorReply;
 import org.dflib.jjava.jupyter.messages.reply.HistoryReply;
@@ -60,6 +61,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
@@ -162,7 +164,7 @@ public class GroovyKernel extends BaseKernel {
     @Override
     protected synchronized void handleExecuteRequest(ShellReplyEnvironment env, Message<ExecuteRequest> message) {
         ExecuteRequest request = message.getContent();
-        ExecuteEnvironment watched = new ExecuteEnvironment(env, request.isSilent());
+        ExecuteEnvironment watched = new ExecuteEnvironment(env, request.isSilent(), executionCount.get());
         super.handleExecuteRequest(watched, message);
         watched.finish();
         if (request.isSilent() || !request.shouldStoreHistory()) {
@@ -200,7 +202,7 @@ public class GroovyKernel extends BaseKernel {
                     : new CompleteReply(options.getReplacements(), code.codePointCount(0, options.getSourceStart()),
                             code.codePointCount(0, options.getSourceEnd()), Map.of()));
         } catch (Throwable e) {
-            env.replyError(CompleteReply.MESSAGE_TYPE.error(), ErrorReply.of(e instanceof Error error ? new CellError(error) : (Exception) e));
+            env.replyError(CompleteReply.MESSAGE_TYPE.error(), CellError.reply(e));
         }
     }
 
@@ -213,7 +215,7 @@ public class GroovyKernel extends BaseKernel {
                     request.getDetailLevel() > 0);
             env.reply(new InspectReply(found != null, DisplayData.emptyIfNull(found)));
         } catch (Throwable e) {
-            env.replyError(InspectReply.MESSAGE_TYPE.error(), ErrorReply.of(e instanceof Error error ? new CellError(error) : (Exception) e));
+            env.replyError(InspectReply.MESSAGE_TYPE.error(), CellError.reply(e));
         }
     }
 
@@ -314,10 +316,40 @@ public class GroovyKernel extends BaseKernel {
         }
     }
 
-    /** Carries a JVM Error out of cell execution as an Exception the base kernel can handle. */
+    /**
+     * Carries a JVM Error out of cell execution as an Exception the base kernel can handle.
+     * jjava-jupyter reports an exception by its class, so the message starts with the name of
+     * the error itself, for {@link #named} to report instead.
+     */
     public static class CellError extends RuntimeException {
+        private static final String SEPARATOR = ": ";
+
         public CellError(Error cause) {
-            super(cause.toString(), cause);
+            super(cause.getClass().getSimpleName() + SEPARATOR + Objects.toString(cause.getMessage(), ""), cause);
+        }
+
+        static ErrorReply reply(Throwable e) {
+            return named(ErrorReply.of(e instanceof Error error ? new CellError(error) : (Exception) e));
+        }
+
+        static ErrorReply named(ErrorReply error) {
+            if (!isCellError(error.getErrorName())) {
+                return error;
+            }
+            String[] parts = error.getErrorMessage().split(SEPARATOR, 2);
+            return new ErrorReply(parts[0], parts[1], error.getStacktrace());
+        }
+
+        static PublishError named(PublishError error) {
+            if (!isCellError(error.getErrorName())) {
+                return error;
+            }
+            String[] parts = error.getErrorMessage().split(SEPARATOR, 2);
+            return new PublishError(parts[0], parts[1], error.getStacktrace());
+        }
+
+        private static boolean isCellError(String name) {
+            return CellError.class.getSimpleName().equals(name);
         }
     }
 

@@ -218,8 +218,31 @@ class KernelProtocolTest {
         String failing = execute("class Bad { String toString() { throw new NoSuchMethodError('gone') } }\nnew Bad()", false, true);
         Msg reply = reply(failing);
         assertEquals("error", status(reply));
-        assertTrue(reply.content().get("evalue").getAsString().contains("NoSuchMethodError: gone"), reply.content().toString());
+        assertEquals("NoSuchMethodError", reply.content().get("ename").getAsString());
+        assertEquals("gone", reply.content().get("evalue").getAsString());
         assertEquals("ok", status(reply(execute("1", false, true))));
+    }
+
+    @Test
+    void anErrorIsReportedByItsOwnName() {
+        int count = 0;
+        for (String[] failure : new String[][] {
+                {"assert 6 * 7 == 43", "PowerAssertionError", "assert 6 * 7 == 43"},
+                {"throw new StackOverflowError()", "StackOverflowError", ""},
+                {"throw new AssertionError('a: b' as Object)", "AssertionError", "a: b"},
+                {"throw new IOException('no')", "IOException", "no"}}) {
+            String id = execute(failure[0], false, true);
+            Msg reply = reply(id);
+            List<Msg> messages = published(id);
+            Msg shown = messages.get(messages.size() - 1);
+            assertEquals("error", shown.type());
+            assertEquals(++count, reply.content().get("execution_count").getAsInt());
+            for (Msg message : List.of(reply, shown)) {
+                assertEquals(failure[1], message.content().get("ename").getAsString());
+                String text = message.content().get("evalue").getAsString();
+                assertEquals(failure[2], text.isEmpty() ? "" : text.lines().findFirst().orElse(""));
+            }
+        }
     }
 
     @Test

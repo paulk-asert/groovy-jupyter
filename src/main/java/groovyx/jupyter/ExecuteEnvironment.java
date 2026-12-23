@@ -23,6 +23,7 @@ import org.dflib.jjava.jupyter.messages.ContentType;
 import org.dflib.jjava.jupyter.messages.Message;
 import org.dflib.jjava.jupyter.messages.MessageContext;
 import org.dflib.jjava.jupyter.messages.MessageType;
+import org.dflib.jjava.jupyter.messages.publish.PublishError;
 import org.dflib.jjava.jupyter.messages.publish.PublishExecuteInput;
 import org.dflib.jjava.jupyter.messages.publish.PublishExecuteResult;
 import org.dflib.jjava.jupyter.messages.publish.PublishStream;
@@ -58,12 +59,14 @@ class ExecuteEnvironment extends ShellReplyEnvironment {
     private boolean finished;
     private final ShellReplyEnvironment target;
     private final boolean silent;
+    private final int count;
     private boolean failed;
 
-    ExecuteEnvironment(ShellReplyEnvironment target, boolean silent) {
+    ExecuteEnvironment(ShellReplyEnvironment target, boolean silent, int count) {
         super(null, null, null, null);
         this.target = target;
         this.silent = silent;
+        this.count = count;
     }
 
     boolean failed() {
@@ -121,6 +124,10 @@ class ExecuteEnvironment extends ShellReplyEnvironment {
     public synchronized <T extends ContentType<T>> void publish(T content) {
         if (content instanceof PublishStream text) {
             print(text);
+        } else if (content instanceof PublishError error) {
+            flush();
+            target.publish(GroovyKernel.CellError.named(error));
+            deferring = false;
         } else if (!silent || !(content instanceof PublishExecuteInput || content instanceof PublishExecuteResult)) {
             flush();
             target.publish(content);
@@ -143,7 +150,9 @@ class ExecuteEnvironment extends ShellReplyEnvironment {
     @Override
     public synchronized void replyError(MessageType<?> type, ErrorReply error) {
         failed = true;
-        target.replyError(type, error);
+        ErrorReply named = GroovyKernel.CellError.named(error);
+        named.setExecutionCount(count);
+        target.replyError(type, named);
         deferring = false;
     }
 
