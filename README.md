@@ -209,8 +209,8 @@ Some libraries need a newer JDK than the kernel does, as listed.
 | [ai](notebooks/ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [colab-kernel-bootstrap](notebooks/colab-kernel-bootstrap.ipynb) | Installs the kernel on Google Colab, GPU included | |
 
-GitHub shows saved SVG and PNG output, but not Vega-Lite or ECharts charts: run the notebooks
-to see those, on Binder for example.
+On GitHub, Vega-Lite charts show as pictures saved with the notebook, so there's nothing to point at, and ECharts charts don't
+show at all. Run the notebooks to see those, on Binder for example.
 
 Profiles
 --------
