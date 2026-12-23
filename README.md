@@ -153,6 +153,7 @@ the kernel does.
 | [iris](notebooks/iris.ipynb) | Classifying iris flowers with k-nearest neighbours, using Smile | 25+ |
 | [iris-jitnn](notebooks/iris-jitnn.ipynb) | The same with jitNN | 22+ |
 | [iris-dl4j](notebooks/iris-dl4j.ipynb) | A neural network with DeepLearning4j | 17+ |
+| [iris-tribuo](notebooks/iris-tribuo.ipynb) | Where did this model come from? Tribuo's record of how a model was made, and a scikit-learn model loaded from ONNX | 17+ |
 | [resnet-djl](notebooks/resnet-djl.ipynb) | What's in the photo? A pretrained PyTorch ResNet run with DJL | 17+ |
 | [houseprices](notebooks/houseprices.ipynb) | Predicting house prices with linear regression, using Smile | 25+ |
 | [tornadoes](notebooks/tornadoes.ipynb) | 65 years of US tornadoes with Tablesaw and GINQ, mapped on a GPU | 22+, or 17+ without the map |
