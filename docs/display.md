@@ -67,7 +67,8 @@ displayVegaLite([mark: 'point', data: [values: rows],
 
 * `displaySvg` also sends a PNG rendering of the SVG. JupyterLab won't render SVG from an
   untrusted notebook (one just cloned, say) but does render PNG; frontends that can show the
-  SVG still prefer it, keeping hover titles. SVG from renderer extensions (e.g.
+  SVG still prefer it, keeping hover titles. GitHub leaves out any `<image>` in an SVG, and what follows it,
+  so there use `displayPng` for pictures. SVG from renderer extensions (e.g.
   `matrix-jupyter` charts) gets the same PNG copy.
 * `displayVegaLite` takes a Groovy map, a JSON string, or anything whose `toString()` is the
   spec, e.g. a Smile `smile.plot.vega.View` or the Jackson `ObjectNode` from its `spec()`. It
