@@ -191,6 +191,9 @@ test {
     systemProperty 'org.slf4j.simpleLogger.defaultLogLevel', 'warn'
 }
 
+// tests take well under a minute, so these have hung. CI shows where, before this stops them
+tasks.withType(Test).configureEach { timeout = Duration.ofMinutes(8) }
+
 // ModulePathTest: a JVM with a module on its module path, as a kernelspec might
 // launch the kernel (e.g. with TornadoVM's SDK). Two fixture jars: an explicit
 // module providing a service, and a plain jar that becomes an automatic module.
