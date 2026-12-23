@@ -95,7 +95,7 @@ dependencies {
     implementation 'com.github.weisj:jsvg:2.2.0'
     // slf4j-simple, NOT slf4j-jdk14: grabbed libraries that install the JUL->SLF4J
     // bridge (Spark does) would loop infinitely with a JUL-bound slf4j (StackOverflowError)
-    runtimeOnly 'org.slf4j:slf4j-simple:2.0.17'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.20'
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
