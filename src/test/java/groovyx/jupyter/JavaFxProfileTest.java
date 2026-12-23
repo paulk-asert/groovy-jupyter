@@ -38,8 +38,9 @@ import java.util.Base64;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** The javafx profile: what it checks before downloading, and, where asked, that it draws. */
+/** The javafx and groovy-fx profiles: what they check before downloading, and, where asked, that they draw. */
 class JavaFxProfileTest {
 
     @TempDir
@@ -60,11 +61,22 @@ class JavaFxProfileTest {
         evaluator.getClassLoader().close();
     }
 
+    private static boolean groovy7() {
+        return Integer.parseInt(groovy.lang.GroovySystem.getVersion().split("\\.")[0]) >= 7;
+    }
+
     @Test
     @EnabledForJreRange(maxVersion = 24)
     void anOlderJdkIsReportedBeforeDownloading() {
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'javafx'"));
         assertTrue(e.getMessage().startsWith("JavaFX 27 needs JDK 25+, but this kernel runs JDK "), e.getMessage());
+    }
+
+    @Test
+    void groovy6IsReportedBeforeDownloading() {
+        assumeTrue(!groovy7(), "for Groovy 6");
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'groovy-fx'"));
+        assertTrue(e.getMessage().startsWith("groovy-fx needs Groovy 7, but this kernel runs Groovy 6"), e.getMessage());
     }
 
     private BufferedImage shown(String cell, int width, int height) throws IOException {
@@ -83,7 +95,7 @@ class JavaFxProfileTest {
     @EnabledIfEnvironmentVariable(named = "GROOVY_JUPYTER_JAVAFX_TESTS", matches = "true")
     void nodesShowAsPictures() throws IOException {
         kernel.onStartup(); // which the profile adds its renderers to
-        evaluator.eval("profile 'javafx'");
+        evaluator.eval("profile '" + (groovy7() ? "groovy-fx" : "javafx") + "'");
         String box = "new javafx.scene.layout.VBox(style: '-fx-background-color: #ff0000', prefWidth: 40, prefHeight: 30)";
         assertEquals(0xffff0000, shown("box = " + box, 40, 30).getRGB(30, 30), "styled");
         shown("new javafx.scene.layout.StackPane(box, new javafx.scene.control.Label('Hi')).tap { setPrefSize(60, 50) }", 60, 50);
@@ -96,5 +108,8 @@ class JavaFxProfileTest {
         assertEquals("x", assertThrows(IllegalStateException.class,
                 () -> evaluator.eval("onFx { throw new IllegalStateException('x') }")).getMessage());
         assertThrows(IllegalArgumentException.class, () -> evaluator.eval("fxImage('text')"));
+        if (groovy7()) {
+            shown("label = 'mine'\nfxNode { vbox(prefWidth: 80, prefHeight: 60) { label('Hi') } }", 80, 60);
+        }
     }
 }

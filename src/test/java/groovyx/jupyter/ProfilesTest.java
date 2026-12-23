@@ -128,7 +128,7 @@ class ProfilesTest {
         write("greet", GREET);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> evaluator.eval("profile 'nope'"));
-        assertTrue(e.getMessage().contains("greet, beakerx, dflib, djl, dl4j, duckdb, groovy-contracts, groovy-dateutil, groovy-jmx, groovy-templates, groovy-toml, groovy-typecheckers, groovy-yaml, imagej, javafx, jitnn, jitnn-gpu, log4j-quiet, matrix, plotly, python, slf4j-fallback, slf4j-quiet, smile, spark, spark-connect, tablesaw, widgets"), e.getMessage());
+        assertTrue(e.getMessage().contains("greet, beakerx, dflib, djl, dl4j, duckdb, groovy-contracts, groovy-dateutil, groovy-fx, groovy-jmx, groovy-templates, groovy-toml, groovy-typecheckers, groovy-yaml, imagej, javafx, jitnn, jitnn-gpu, log4j-quiet, matrix, plotly, python, slf4j-fallback, slf4j-quiet, smile, spark, spark-connect, tablesaw, widgets"), e.getMessage());
     }
 
     @Test
@@ -148,7 +148,7 @@ class ProfilesTest {
         write("greet", GREET);
         evaluator.eval("profile 'greet'");
         List<Map<String, Object>> rows = (List<Map<String, Object>>) evaluator.eval("profiles()");
-        assertEquals(List.of("greet", "spark", "beakerx", "dflib", "djl", "dl4j", "duckdb", "groovy-contracts", "groovy-dateutil", "groovy-jmx", "groovy-templates", "groovy-toml", "groovy-typecheckers", "groovy-yaml", "imagej", "javafx", "jitnn", "jitnn-gpu", "log4j-quiet", "matrix", "plotly", "python", "slf4j-fallback", "slf4j-quiet", "smile", "spark-connect", "tablesaw", "widgets"),
+        assertEquals(List.of("greet", "spark", "beakerx", "dflib", "djl", "dl4j", "duckdb", "groovy-contracts", "groovy-dateutil", "groovy-fx", "groovy-jmx", "groovy-templates", "groovy-toml", "groovy-typecheckers", "groovy-yaml", "imagej", "javafx", "jitnn", "jitnn-gpu", "log4j-quiet", "matrix", "plotly", "python", "slf4j-fallback", "slf4j-quiet", "smile", "spark-connect", "tablesaw", "widgets"),
                 rows.stream().map(r -> r.get("profile")).toList());
         assertEquals("says hello", rows.get(0).get("description"));
         assertEquals("unversioned", rows.get(0).get("loaded"));

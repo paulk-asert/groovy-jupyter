@@ -53,6 +53,7 @@ profiles()   // what's available and what's loaded, as a table
 | `groovy-yaml`, `groovy-toml` | YAML and TOML with Groovy's slurpers and builders (bring Jackson) |
 | `groovy-templates` | Groovy's template engines, including `MarkupTemplateEngine` |
 | `groovy-dateutil`, `groovy-contracts`, `groovy-typecheckers`, `groovy-jmx` | Groovy's other modules, from `Date` extension methods to design by contract |
+| `groovy-fx` | Groovy's DSL for JavaFX, with the `javafx` profile (Groovy 7 and JDK 25+; see [JavaFX](#javafx)) |
 | `beakerx` | Runs BeakerX notebooks: `%%classpath`, `%import`, `OutputCell`, `Plot`, `TimePlot` and `Histogram` |
 
 No profile is the plain kernel. Loading a profile twice does nothing; `jitnn-gpu` loads
@@ -171,6 +172,18 @@ plotFx(-10, 10, 'sin(x)': { Math.sin(it) }, 'cos(x)': { Math.cos(it) }).tap { ti
 Any other node, scene or window that's a cell's result shows too. `displayFx(node)` shows one part way through a cell, and returns an id for
 `updateFx(id, node)`, which replaces it. `fxImage(node)` gives the picture itself, such as for a frame of
 [`saveGif`](display.md#animated-gifs).
+
+With a kernel [built for Groovy 7](installing.md#build-from-source), `profile 'groovy-fx'` adds Groovy's incubating `groovy-fx` module, a DSL for
+JavaFX. `fxNode` gives what it builds:
+
+```groovy
+fxNode {
+    vbox(spacing: 10, padding: 16, alignment: 'CENTER') {
+        label('Tasting notes', font: 20)
+        pieChart(prefWidth: 340, prefHeight: 260, data: [Smoky: 9, Sweet: 28, Fruity: 40])
+    }
+}
+```
 
 * These are pictures: buttons can't be clicked, nor sliders dragged. For controls that work, use [widgets](display.md#widgets).
 * JavaFX runs without a display, so it works on a server, but can't draw 3D.
