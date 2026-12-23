@@ -47,7 +47,7 @@ which they say at the top.
 | [iris-tribuo](iris-tribuo.ipynb) | Where did this model come from? Tribuo's record of how a model was made, and a scikit-learn model loaded from ONNX | 17+ |
 | [houseprices](houseprices.ipynb) | Predicting house prices with linear regression, using Smile | 25+ |
 | [houses-outliers](houses-outliers.ipynb) | Which houses don't belong? Finding mistakes in the house prices with Tribuo's anomaly detection | 17+ |
-| [butterflies](butterflies.ipynb) | Butterflies from noise: a tiny diffusion model in jitNN, watched in a JavaFX panel built with Groovy's DSL; needs a [Groovy 7 kernel](../docs/multiple-kernels.md#groovy-6-and-groovy-7), so not on Binder | 25+ |
+| [butterflies](butterflies.ipynb) | Butterflies from noise: a tiny diffusion model in jitNN, watched in a JavaFX panel built with Groovy's DSL; needs a [Groovy 7 kernel](../docs/multiple-kernels.md#groovy-6-and-groovy-7), which Binder has | 25+ |
 
 ## Pictures and text
 
