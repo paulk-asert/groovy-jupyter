@@ -86,10 +86,22 @@ GQ { from l in languages where l.born > 2000 orderby l.born select l.name, l.bor
 And any library is a `@Grab` away:
 
 ```groovy
-@Grab('org.apache.commons:commons-lang3:3.17.0')
-import org.apache.commons.lang3.StringUtils
+@Grab('org.apache.commons:commons-math3:3.6.1')
+import org.apache.commons.math3.linear.*
 
-StringUtils.abbreviate('Groovy in Jupyter notebooks', 20)   // Groovy in Jupyter...
+m = MatrixUtils.createRealMatrix([[1, 1], [1, 0]] as double[][])
+m**6   // Array2DRowRealMatrix{{13.0,8.0},{8.0,5.0}}
+```
+
+An [output transform](docs/display.md#output-transforms) shows its results your way:
+
+```groovy
+transforms << { if (it instanceof RealMatrix) latex("\\begin{pmatrix} ${it.data*.join(' & ').join(' \\\\ ')} \\end{pmatrix}") }
+m**6
+```
+
+```math
+\begin{pmatrix} 13.0 & 8.0 \\ 8.0 & 5.0 \end{pmatrix}
 ```
 
 For bigger libraries, a profile does the setup: `profile 'tablesaw'` in a cell of its own grabs
