@@ -80,7 +80,7 @@ Documentation
 -------------
 
 * [Overview](docs/README.md): what it can do, with pictures, and a list of all the pages
-* [Installing](docs/installing.md)
+* [Installing](docs/installing.md), and [multiple kernels](docs/multiple-kernels.md): Groovy 6 and 7, or different JDKs, side by side
 * [Example notebooks](notebooks/README.md)
 * [Display](docs/display.md): tables, charts, pictures, animations and widgets
 * [Profiles](docs/profiles.md)

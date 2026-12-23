@@ -93,10 +93,8 @@ The kernel needs JDK 17+, but libraries you grab may need a newer one. On an old
 fail with `UnsupportedClassVersionError`, and profiles say which JDK they need before they
 download anything. The [example notebooks](../notebooks/README.md) list theirs.
 
-To offer several JDKs, install the zip more than once, e.g. with `--name groovy17` and
-`--name groovy25`. In each installed `kernel.json`, set the first entry of `argv` to the
-full path of that JDK's `java`, and give `display_name` a distinct value to tell them apart
-in the kernel picker.
+You can have [a kernel for each JDK](multiple-kernels.md#one-kernel-for-each-jdk), or for Groovy 6 and Groovy 7, and choose one for each
+notebook.
 
 ## Behind a proxy
 

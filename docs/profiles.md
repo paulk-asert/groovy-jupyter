@@ -231,7 +231,7 @@ Any other node, scene or window that's a cell's result shows too. `displayFx(nod
 `updateFx(id, node)`, which replaces it. `fxImage(node)` gives the picture itself, such as for a frame of
 [`saveGif`](display.md#animated-gifs).
 
-With a kernel [built for Groovy 7](building.md#for-groovy-7), `profile 'groovy-fx'` adds Groovy's incubating `groovy-fx` module, a DSL for
+With a kernel [for Groovy 7](multiple-kernels.md#groovy-6-and-groovy-7), `profile 'groovy-fx'` adds Groovy's incubating `groovy-fx` module, a DSL for
 JavaFX. `fxNode` gives what it builds:
 
 ```groovy

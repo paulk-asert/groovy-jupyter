@@ -30,6 +30,7 @@ These pages describe the kernel in development, and say "from 0.5.0" of what isn
 
 * [Try it online](online.md), on Binder or Google Colab
 * [Install it](installing.md)
+* [Multiple kernels](multiple-kernels.md): Groovy 6 and 7, or different JDKs, side by side
 * [Example notebooks](../notebooks/README.md): machine learning, charts, puzzles and more
 
 ## Use it
@@ -96,7 +97,7 @@ m**6
 
 ### Draw with JavaFX
 
-`profile 'javafx'` shows [JavaFX](profiles.md#javafx) charts and controls as pictures. With a [Groovy 7 kernel](building.md#for-groovy-7),
+`profile 'javafx'` shows [JavaFX](profiles.md#javafx) charts and controls as pictures. With a [Groovy 7 kernel](multiple-kernels.md#groovy-6-and-groovy-7),
 `profile 'groovy-fx'` builds them in Groovy's own DSL. In the [butterflies](../notebooks/butterflies.ipynb) notebook, a panel shows a
 tiny neural network turning noise into a butterfly that never existed:
 
@@ -113,7 +114,7 @@ tiny neural network turning noise into a butterfly that never existed:
 
 ### Complete and explain code
 
-Completion knows your variables. A [Groovy 7 kernel](building.md#for-groovy-7) adds Groovy's own language server, which also knows
+Completion knows your variables. A [Groovy 7 kernel](multiple-kernels.md#groovy-6-and-groovy-7) adds Groovy's own language server, which also knows
 your classes and grabbed libraries, and shows a method's signature:
 
 ![Completing a chain of calls, then showing a method's signature, with a Groovy 7 kernel](../demos/completion.gif)
