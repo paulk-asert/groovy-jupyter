@@ -29,8 +29,7 @@ Any library on Maven Central is a line away. If you know Java, you already know 
 
 **Try it without installing anything:** the Binder badge above opens JupyterLab in your
 browser, with the kernel and the [example notebooks](#example-notebooks) ready to run.
-(Binder [limits downloads](https://discourse.jupyter.org/t/mybinder-org-outbound-restrictions/39300)
-for now, so notebooks that grab further libraries may not run there; `whisky` does.)
+A few notebooks [need more than Binder has](docs/installing.md#binder).
 
 ![Typing a GINQ query, a progress bar and an animated SVG chart into JupyterLab](demos/live.gif)
 

@@ -52,6 +52,7 @@ public final class GroovyKernelLauncher {
         GroovyKernel kernel = GroovyKernel.builder().build();
         kernel.getEvaluator().setTransformsFile(
                 Path.of(System.getProperty("user.home"), ".groovy-jupyter", "OutputTransforms.groovy"));
+        Proxies.install(System.getenv());
         kernel.onStartup();
         kernel.becomeHandlerForConnection(connection);
 

@@ -88,6 +88,13 @@ Some libraries need more. JVM flags can't be added to a running kernel, so a pro
 needs them (Spark's `--add-opens`, for example) stops before downloading anything and lists
 the flags to add to `argv`. The [Spark notebooks](../notebooks/) give the full lists.
 
+## Behind a proxy
+
+If `https_proxy` or `http_proxy` is set where Jupyter starts, the kernel uses that proxy for `@Grab`, profiles and
+Java's own connections, and goes straight to the hosts in `no_proxy`. The JVM's own properties, such as
+`-Dhttps.proxyHost=...` in `argv`, work too, and win. Proxies that need a password aren't supported, nor, with Groovy 6, are
+repositories that a notebook adds with `@GrabResolver`.
+
 ## Choosing a JDK
 
 The kernel needs JDK 17+, but libraries you grab may need a newer one. On an older JDK they
@@ -153,8 +160,9 @@ The Binder badge on the [README](../README.md) builds an image with JDK 25 and t
 the flags `spark.ipynb` needs. Binder gives each session about 2 GB of memory and no GPU, so
 jitNN runs on the CPU there.
 
-For now Binder also [limits downloads](https://discourse.jupyter.org/t/mybinder-org-outbound-restrictions/39300), so notebooks
-that grab libraries the image doesn't already have may not run. Some need other things it lacks:
+For now Binder also [limits which sites a session can reach](https://discourse.jupyter.org/t/mybinder-org-outbound-restrictions/39300),
+through [a proxy](#behind-a-proxy). Maven Central is one it allows, so `@Grab` and profiles work, but libraries or data from
+elsewhere may not download. Some notebooks need other things it lacks:
 
 * `ai`: an Ollama server
 * `spark-connect`: a Spark Connect server
