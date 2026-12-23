@@ -116,12 +116,19 @@ class KernelProtocolTest {
     }
 
     @AfterEach
-    void disconnect() {
+    void disconnect() throws InterruptedException {
         kernel.onShutdown(false);
         shell.close();
         iopub.close();
-        context.close();
-        connection.close();
+        // Now and then JeroMQ's I/O thread dies as it closes, writing to a pipe that has already closed, and
+        // close() then waits for it forever. Closing isn't what's tested here, so don't wait with it
+        Thread closing = new Thread(() -> {
+            context.close();
+            connection.close();
+        }, "closing");
+        closing.setDaemon(true);
+        closing.start();
+        closing.join(10_000);
     }
 
     private String send(String type, String content) {
