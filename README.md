@@ -117,6 +117,27 @@ While `profile 'plotly'` draws 3D charts you can turn:
 
 [Display](docs/display.md) has more on both.
 
+On a kernel [built for Groovy 7](docs/installing.md#build-from-source), with JDK 25 or later, `profile 'groovy-fx'` lays out
+[JavaFX](https://openjfx.io/) charts and controls in Groovy's own DSL, and shows them as pictures:
+
+```groovy
+fxNode {
+    vbox(spacing: 10, padding: 16, alignment: 'CENTER') {
+        label('Tasting notes', font: 20)
+        pieChart(prefWidth: 340, prefHeight: 260, data: [Smoky: 9, Sweet: 28, Fruity: 40])
+    }
+}
+```
+
+<img src="demos/groovy-fx.png" width="300" alt="A pie chart headed Tasting notes, with slices for Smoky, Sweet and Fruity">
+
+A panel can change as a cell works. In the [butterflies](notebooks/butterflies.ipynb) notebook, one shows a tiny neural
+network turning noise into a butterfly that never existed:
+
+<img src="notebooks/butterflies/forming.gif" width="340" alt="A panel in which noise becomes a blur and then, in ten steps, a sharp brown and yellow butterfly, with a strip of small pictures below keeping each step">
+
+[JavaFX](docs/profiles.md#javafx) has more, including `profile 'javafx'`, which works on Groovy 6 too.
+
 Example notebooks
 -----------------
 
@@ -171,6 +192,7 @@ Load one in a cell of its own, as its imports apply to later cells. `profiles()`
 | `tablesaw`, `dflib`, `matrix` | Data frames and charts |
 | `widgets` | Sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` |
 | `plotly` | Plotly charts, 3D ones included, with `displayPlotly` |
+| `javafx`, `groovy-fx` | JavaFX charts, controls and shapes as pictures, `plotFx` for functions, and Groovy 7's DSL for them |
 | `python` | Experimental: `%%python` cells, run by your own Python, passing values to and from Groovy |
 | `duckdb` | DuckDB as `duckdb`, a Groovy `Sql`: `duckdb.rows "select * from 'data.csv'"` shows a table |
 | `groovy-yaml`, `groovy-toml`, `groovy-templates`, ... | Groovy's other modules, at the kernel's Groovy version |

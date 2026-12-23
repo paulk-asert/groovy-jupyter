@@ -44,7 +44,7 @@ The completion demo needs a second kernel, built for Groovy 7:
 Apache's repository. Move it to a release once there is one.
 
 `zeppelin.png` isn't recorded by the script: it's a screenshot of a note in Zeppelin 0.12.1, for
-[docs/zeppelin.md](../docs/zeppelin.md).
+[docs/zeppelin.md](../docs/zeppelin.md). Nor is `groovy-fx.png`: it's what the README's `groovy-fx` cell shows.
 
 ## Demo scripts
 

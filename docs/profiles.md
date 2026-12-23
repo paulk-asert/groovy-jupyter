@@ -185,6 +185,8 @@ fxNode {
 }
 ```
 
+<img src="../demos/groovy-fx.png" width="300" alt="A pie chart headed Tasting notes, with slices for Smoky, Sweet and Fruity">
+
 The [butterflies](../notebooks/butterflies.ipynb) notebook builds a panel this way, and updates it as a neural network works.
 
 * These are pictures: buttons can't be clicked, nor sliders dragged. For controls that work, use [widgets](display.md#widgets).
