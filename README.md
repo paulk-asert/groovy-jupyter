@@ -207,6 +207,7 @@ Some libraries need a newer JDK than the kernel does, as listed.
 | [spark](notebooks/spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
 | [spark-connect](notebooks/spark-connect.ipynb) | A Spark Connect client, with a server in Docker | 17+ |
 | [ai](notebooks/ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
+| [neural-engine](notebooks/neural-engine.ipynb) | CPU, GPU or Neural Engine? A photo with ONNX Runtime and a Sherlock Holmes story with Gemma 4, on the chip in a Mac that most local AI doesn't use; needs an Apple silicon Mac, and macOS 27 for the story | 20+ |
 | [colab-kernel-bootstrap](notebooks/colab-kernel-bootstrap.ipynb) | Installs the kernel on Google Colab, GPU included | |
 
 On GitHub, Vega-Lite charts show as pictures saved with the notebook, so there's nothing to point at, and ECharts charts don't

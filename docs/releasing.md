@@ -89,10 +89,12 @@ step logs a warning and is skipped.
    need something running first, which each says in its opening cell: a Spark Connect server, say,
    or Ollama. `colab-kernel-bootstrap` runs only in Colab, so it always fails here; leave it as it is.
 
-   Three more need care:
+   Four more need care:
 
    * `butterflies` uses the `groovy7` kernel, so install that too (see [Installing](installing.md#build-from-source)).
    * `shapes3d` draws its shapes only on a Mac.
+   * `neural-engine` needs an Apple silicon Mac with macOS 27, and two LiteRT-LM servers running. For its power figures, also run
+     `sh ane/watts.sh`, which asks for your password.
    * `iris-tribuo` shows the full path of its data file. To keep your user name out of it, copy the notebook and the `iris` folder
      somewhere neutral, such as `/tmp/notebooks`, run it there, and copy the notebook back.
 
