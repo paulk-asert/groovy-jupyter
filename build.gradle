@@ -48,13 +48,18 @@ repositories {
     }
 }
 
+// the Groovy 7 that -PgroovyVersion=7 means, and that LanguageSupport is compiled against when the kernel's
+// own Groovy has no groovy-lsp
+def groovy7Version = '7.0.0-alpha-1'
+def defaultGroovyVersion = '6.0.2'
 // override with -PgroovyVersion=x.y.z (e.g. a staged release candidate, together with -PextraRepo)
-def groovyVersion = findProperty('groovyVersion') ?: '6.0.2'
+def groovyVersion = findProperty('groovyVersion') ?: defaultGroovyVersion
+if (groovyVersion == '7') {
+    groovyVersion = groovy7Version
+}
 // Groovy 7 has groovy-lsp, its language server, which the kernel then calls for completion and
 // tooltips (LanguageSupport). A Groovy 6 kernel is built without it and completes from the binding alone.
 def hasLanguageServer = (groovyVersion.tokenize('.')[0] as int) >= 7
-// what LanguageSupport is compiled against when the kernel's own Groovy has no groovy-lsp
-def languageServerApiVersion = '7.0.0-alpha-1'
 
 dependencies {
     implementation('org.dflib.jjava:jjava-jupyter:1.0-a8') {
@@ -73,7 +78,7 @@ dependencies {
         implementation "org.apache.groovy:groovy-lsp:${groovyVersion}"
     } else {
         // compiled against only: the kernel finds at run time that the server isn't there
-        compileOnly("org.apache.groovy:groovy-lsp:${languageServerApiVersion}") { transitive = false }
+        compileOnly("org.apache.groovy:groovy-lsp:${groovy7Version}") { transitive = false }
         compileOnly 'org.eclipse.lsp4j:org.eclipse.lsp4j:1.0.0'
     }
     // maven-resolver-based GrapeEngine (no Ivy); discovered via ServiceLoader at runtime
@@ -326,9 +331,12 @@ tasks.register('binaryLegal') {
 tasks.register('kernelSpecZip', Zip) {
     description = 'Builds a portable kernelspec zip (kernel.json + lib/) installable via jupyter kernelspec install'
     group = 'distribution'
-    archiveBaseName = 'groovy-jupyter-kernelspec'
+    // a zip for another Groovy says so, as in groovy-jupyter-kernelspec-groovy7-x.y.z.zip
+    def major = groovyVersion.tokenize('.')[0]
+    def zipName = 'groovy-jupyter-kernelspec' + (major == defaultGroovyVersion.tokenize('.')[0] ? '' : "-groovy${major}")
+    archiveBaseName = zipName
     // one top-level directory, so unzipping doesn't spill kernel.json into the current directory
-    into("groovy-jupyter-kernelspec-${project.version}") {
+    into("${zipName}-${project.version}") {
         from(tasks.named('portableKernelJson'))
         from(tasks.named('binaryLegal'))
         from('src/dist/licenses') { into 'licenses' }

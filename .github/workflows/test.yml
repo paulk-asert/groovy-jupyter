@@ -16,7 +16,8 @@
 # under the License.
 
 # Builds and tests every push to main and every pull request: JDK 17 (the minimum) and 25, on Linux,
-# and JDK 25 on Windows and macOS, where line endings, paths and locked files differ.
+# and JDK 25 on Windows and macOS, where line endings, paths and locked files differ. Releases have a zip
+# for Groovy 7 too, so that's tested as well.
 name: Test
 
 on:
@@ -40,9 +41,10 @@ jobs:
         include:
           - {os: ubuntu-latest, java: '17'}
           - {os: ubuntu-latest, java: '25'}
+          - {os: ubuntu-latest, java: '25', groovy: '7'}
           - {os: windows-latest, java: '25'}
           - {os: macos-latest, java: '25'}
-    name: JDK ${{ matrix.java }} on ${{ matrix.os }}
+    name: JDK ${{ matrix.java }} on ${{ matrix.os }}${{ matrix.groovy && format(', Groovy {0}', matrix.groovy) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15 # it takes two or three
     steps:
@@ -68,10 +70,10 @@ jobs:
           (sleep 300; for pid in $(jps -q); do echo "== JVM $pid"; jstack -l "$pid" || true; done) &
           watch=$!
           trap 'kill $watch 2>/dev/null || true' EXIT
-          ./gradlew --no-daemon build
+          ./gradlew --no-daemon build ${{ matrix.groovy && format('-PgroovyVersion={0}', matrix.groovy) }}
       - name: Keep the test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-reports-${{ matrix.os }}-${{ matrix.java }}
+          name: test-reports-${{ matrix.os }}-${{ matrix.java }}${{ matrix.groovy && format('-groovy{0}', matrix.groovy) }}
           path: build/reports/tests/

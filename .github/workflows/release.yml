@@ -15,10 +15,10 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# Builds the portable kernelspec zip. A pushed vX.Y.Z tag creates a *draft*
-# GitHub release with the zip + checksum attached and uploads the Maven
+# Builds the portable kernelspec zips, for Groovy 6 and Groovy 7. A pushed vX.Y.Z tag creates a *draft*
+# GitHub release with the zips + checksums attached and uploads the Maven
 # artifacts to a Central Portal deployment — both published by hand after
-# review. A manual run is a dry run: it uploads the zip as a workflow artifact
+# review. A manual run is a dry run: it uploads the zips as a workflow artifact
 # and publishes to the runner's local Maven repo only. See docs/releasing.md.
 name: Release
 
@@ -61,9 +61,12 @@ jobs:
         run: |
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             ./gradlew --no-daemon test rat kernelSpecZip -PreleaseVersion="${GITHUB_REF_NAME#v}"
+            # a second zip, with Groovy 7
+            ./gradlew --no-daemon test kernelSpecZip -PgroovyVersion=7 -PreleaseVersion="${GITHUB_REF_NAME#v}"
           else
             # publishToMavenLocal exercises the POM, sources and javadoc jars without credentials
             ./gradlew --no-daemon test rat kernelSpecZip publishToMavenLocal
+            ./gradlew --no-daemon test kernelSpecZip -PgroovyVersion=7
           fi
           cd build/distributions && sha256sum *.zip > SHA256SUMS
 
