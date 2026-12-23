@@ -161,4 +161,5 @@ that grab libraries the image doesn't already have may not run. Some need other 
 * `whisky-python`: Python's pandas, seaborn and SciPy
 * `butterflies`: a kernel built for Groovy 7
 * `shapes3d`: a Mac, to draw 3D shapes
+* `neural-engine`: an Apple silicon Mac
 * `colab-kernel-bootstrap`: Colab
