@@ -26,7 +26,7 @@ display more along the way.
 ## Shown as tables
 
 * A `List` of `Map`s, such as `CsvSlurper` rows, shows as an HTML table. So does a list or array of
-  records, if they're all of one type, and any other collection of either, such as a `Set`.
+  records, if they're all of one type, and any other collection of either, such as a `Set` (from 0.5.0).
 * A `Map` shows as a two-column table.
 * A GINQ result shows as a table, with a column for each selected value.
 * A two-dimensional array, or a list of arrays, shows as a grid of values, up to 50 columns wide.

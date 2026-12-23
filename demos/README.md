@@ -38,13 +38,13 @@ change to the kernel shows in one, and before a release. A recording fails if a 
 it's also a quick check of the kernel in JupyterLab; `<demo>-failed.png` shows the page as it was.
 
 The completion demo needs a second kernel, built for Groovy 7:
-`./gradlew installKernelSpec -PgroovyVersion=7.0.0-alpha-1 -PkernelName=groovy7`.
+`./gradlew installKernelSpec -PgroovyVersion=7 -PkernelName=groovy7`.
 
 `geb-playwright` is experimental and not in a Geb release yet, so the script takes a snapshot from
 Apache's repository. Move it to a release once there is one.
 
 `zeppelin.png` isn't recorded by the script: it's a screenshot of a note in Zeppelin 0.12.1, for
-[docs/zeppelin.md](../docs/zeppelin.md). Nor is `groovy-fx.png`: it's what the README's `groovy-fx` cell shows.
+[docs/zeppelin.md](../docs/zeppelin.md). Nor is `groovy-fx.png`: it's what the `groovy-fx` cell in [docs/profiles.md](../docs/profiles.md#javafx) shows.
 
 ## Demo scripts
 

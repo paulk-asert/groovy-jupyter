@@ -1,0 +1,93 @@
+<!--
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+-->
+
+# Example notebooks
+
+Each opens here on GitHub with its results, so you can read them before you install anything. Its data is in a folder alongside.
+To run them, [install the kernel](../docs/installing.md), or open them
+[on Binder](https://mybinder.org/v2/gh/paulk-asert/groovy-jupyter/main?labpath=notebooks%2Fwhisky.ipynb), where
+[a few won't run](../docs/online.md#binder).
+
+Good ones to start with:
+
+* [whisky](whisky.ipynb) finds groups of similar whiskies, from data to charts
+* [constraints](constraints.ipynb) watches a solver work out a puzzle, one step at a time
+* [diet](diet.ipynb) looks for the cheapest healthy plate
+
+Some libraries need a newer JDK than the kernel does, as listed. A few notebooks need something else running or installed,
+which they say at the top.
+
+## Machine learning
+
+| Notebook | What it shows | JDK |
+|---|---|---|
+| [whisky](whisky.ipynb) | Clustering Scotch whiskies by flavour with Smile, and GINQ | 25+ |
+| [whisky-matrix](whisky-matrix.ipynb) | The same with Matrix's tables and charts | 25+ |
+| [whisky-jitnn](whisky-jitnn.ipynb) | k-means, PCA, t-SNE and an autoencoder with jitNN | 22+ |
+| [whisky-python](whisky-python.ipynb) | Experimental: Groovy and Python in one notebook, with a seaborn heatmap; needs Python with pandas, seaborn and SciPy, so not on Binder | 17+ |
+| [iris](iris.ipynb) | Classifying iris flowers with k-nearest neighbours, using Smile | 25+ |
+| [iris-jitnn](iris-jitnn.ipynb) | The same with jitNN | 22+ |
+| [iris-dl4j](iris-dl4j.ipynb) | A neural network with DeepLearning4j | 17+ |
+| [iris-tribuo](iris-tribuo.ipynb) | Where did this model come from? Tribuo's record of how a model was made, and a scikit-learn model loaded from ONNX | 17+ |
+| [houseprices](houseprices.ipynb) | Predicting house prices with linear regression, using Smile | 25+ |
+| [houses-outliers](houses-outliers.ipynb) | Which houses don't belong? Finding mistakes in the house prices with Tribuo's anomaly detection | 17+ |
+| [butterflies](butterflies.ipynb) | Butterflies from noise: a tiny diffusion model in jitNN, watched in a JavaFX panel built with Groovy's DSL; needs a [Groovy 7 kernel](../docs/building.md#for-groovy-7), so not on Binder | 25+ |
+
+## Pictures and text
+
+| Notebook | What it shows | JDK |
+|---|---|---|
+| [resnet-djl](resnet-djl.ipynb) | What's in the photo? A pretrained PyTorch ResNet run with DJL | 17+ |
+| [visrec](visrec.ipynb) | Which fruit is it? Four image classifiers behind JSR 381: a closure, DuckDB, Deep Netts and jitNN | 22+, or 17+ without jitNN |
+| [blobs](blobs.ipynb) | How many blobs? Counting and measuring with ImageJ, and how much the answer depends on the threshold | 17+ |
+| [languageprocessing](languageprocessing.ipynb) | Language detection, named entities and more with Apache OpenNLP | 21+ |
+
+## Data and charts
+
+| Notebook | What it shows | JDK |
+|---|---|---|
+| [tornadoes](tornadoes.ipynb) | 65 years of US tornadoes with Tablesaw and GINQ, mapped on a GPU | 22+, or 17+ without the map |
+| [life-expectancy](life-expectancy.ipynb) | World Bank data from CSV, Excel and JSON with DFLib, charted with ECharts and Matrix, moving bubbles included | 21+ |
+| [candles](candles.ipynb) | Did COVID-19 change scented candle reviews? Excel with Apache Fesod, and Vega-Lite charts | 17+ |
+| [candles-svg](candles-svg.ipynb) | The same with hand-rolled SVG charts | 17+ |
+| [candles-beakerx](candles-beakerx.ipynb) | The original BeakerX notebook, run unchanged with `profile 'beakerx'` | 17+ |
+| [fruit](fruit.ipynb) | From 0.5.0: fruit salad with Eclipse Collections: multimaps, bags and partitions, and what colour a peach really is | 17+ |
+
+## Maths and puzzles
+
+| Notebook | What it shows | JDK |
+|---|---|---|
+| [constraints](constraints.ipynb) | Watching a constraint solver think: Choco solves SEND + MORE = MONEY, and records each step for an animation and a search tree | 17+ |
+| [diet](diet.ipynb) | The cheapest healthy plate: linear programming with Hipparchus, and how the plate changes as a limit moves | 17+ |
+| [kalman](kalman.ipynb) | Kalman filters for old-fashioned games, with moles: dodging a catapulted turnip and tracking a kart, using Hipparchus | 21+ |
+| [matrices](matrices.ipynb) | Fibonacci's rabbits, kangaroos and shapes with Commons Math and EJML, their matrices shown as maths by an output transform | 17+ |
+| [shapes3d](shapes3d.ipynb) | A spring, knots and a splash in 3D with JavaFX and FXyz; needs a Mac to draw them | 25+ |
+
+## Spark, language models and Colab
+
+| Notebook | What it shows | JDK |
+|---|---|---|
+| [spark](spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
+| [spark-connect](spark-connect.ipynb) | A Spark Connect client, with a server in Docker | 17+ |
+| [ai](ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
+| [neural-engine](neural-engine.ipynb) | CPU, GPU or Neural Engine? A photo with ONNX Runtime and a Sherlock Holmes story with Gemma 4, on the chip in a Mac that most local AI doesn't use; needs an Apple silicon Mac, and macOS 27 for the story | 20+ |
+| [colab-kernel-bootstrap](colab-kernel-bootstrap.ipynb) | Installs the kernel on Google Colab, GPU included | |
+
+On GitHub, Vega-Lite charts show as pictures saved with the notebook, so there's nothing to point at, and ECharts charts don't
+show at all. Run the notebooks to see those, on Binder for example.

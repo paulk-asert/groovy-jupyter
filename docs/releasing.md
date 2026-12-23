@@ -92,7 +92,7 @@ step logs a warning and is skipped.
 
    Four more need care:
 
-   * `butterflies` uses the `groovy7` kernel, so install that too (see [Installing](installing.md#build-from-source)).
+   * `butterflies` uses the `groovy7` kernel, so install that too (see [Building](building.md#for-groovy-7)).
    * `shapes3d` draws its shapes only on a Mac.
    * `neural-engine` needs an Apple silicon Mac with macOS 27, and two LiteRT-LM servers running. For its power figures, also run
      `sh ane/watts.sh`, which asks for your password.
@@ -168,7 +168,8 @@ step logs a warning and is skipped.
    versions, known limitations) and publish it. Tick *pre-release* while the
    version is 0.x if you want it kept out of "latest".
 6. **Afterwards.** Bump the default `version` in `build.gradle` to the next
-   `-SNAPSHOT`.
+   `-SNAPSHOT`. In [docs/README.md](README.md), link to the docs of the release just made, and name the
+   next version. People read `main`'s docs before that's out, so say "from X.Y.Z" of whatever it adds.
 
 ## Licensing notes for the zip
 

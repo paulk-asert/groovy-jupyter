@@ -44,7 +44,7 @@ profiles()   // what's available and what's loaded, as a table
 | `matrix` | Matrix tables, statistics and charts, at the versions its BOM pins together |
 | `tablesaw` | Tablesaw data frames, shown as HTML tables |
 | `dflib` | DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+) |
-| `eclipse-collections` | [Eclipse Collections](https://eclipse.dev/collections/), with bags, multimaps, partitions and primitive maps shown as tables (see [Eclipse Collections](#eclipse-collections)) |
+| `eclipse-collections` | From 0.5.0: [Eclipse Collections](https://eclipse.dev/collections/), with bags, multimaps, partitions and primitive maps shown as tables (see [Eclipse Collections](#eclipse-collections)) |
 | `slf4j-quiet` | SLF4J logging at warnings and errors, and `logLevel(...)` to see more (see [Logging](#logging)) |
 | `slf4j-fallback` | As `slf4j-quiet`, but only if you haven't chosen a backend; profiles whose libraries log use it |
 | `log4j-quiet` | As `slf4j-quiet`, and Log4j 2 API logging (Apache POI's) sent through it |
@@ -82,7 +82,7 @@ the kernel. `profiles()` lists the versions of each and which is loaded.
 
 JVM flags can't be added to a running kernel, so a profile that needs them (Spark's
 `--add-opens`) stops before downloading anything and lists the flags to add to `argv` in the
-kernelspec's `kernel.json` (see [Installing](installing.md#jvm-flags)). Similarly for JDK
+kernelspec's `kernel.json` (see [JVM flags](jvm-flags.md)). Similarly for JDK
 versions (jitNN needs 22+).
 
 ## Your own profiles
@@ -163,7 +163,7 @@ fruit.groupBy { it[0] }                  // a Map
 fruit.groupBy({ it[0] } as Function)     // a Multimap
 ```
 
-A kernel started with `-Dgroovy.extension.disable=groupBy,countBy` (see [JVM flags](installing.md#jvm-flags)) needs no `as Function`, but then Java's own
+A kernel started with `-Dgroovy.extension.disable=groupBy,countBy` (see [JVM flags](jvm-flags.md)) needs no `as Function`, but then Java's own
 collections have neither method. A static import gets Groovy's back, to call as `groupBy(list) { ... }`:
 
 ```groovy
@@ -231,7 +231,7 @@ Any other node, scene or window that's a cell's result shows too. `displayFx(nod
 `updateFx(id, node)`, which replaces it. `fxImage(node)` gives the picture itself, such as for a frame of
 [`saveGif`](display.md#animated-gifs).
 
-With a kernel [built for Groovy 7](installing.md#build-from-source), `profile 'groovy-fx'` adds Groovy's incubating `groovy-fx` module, a DSL for
+With a kernel [built for Groovy 7](building.md#for-groovy-7), `profile 'groovy-fx'` adds Groovy's incubating `groovy-fx` module, a DSL for
 JavaFX. `fxNode` gives what it builds:
 
 ```groovy
