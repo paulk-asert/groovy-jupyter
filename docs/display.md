@@ -25,11 +25,14 @@ display more along the way.
 
 ## Shown as tables
 
-* A `List` of `Map`s, such as `CsvSlurper` rows, shows as an HTML table.
+* A `List` of `Map`s, such as `CsvSlurper` rows, shows as an HTML table. So does a list or array of
+  records, if they're all of one type.
 * A `Map` shows as a two-column table.
 * A GINQ result shows as a table, with a column for each selected value.
+* A two-dimensional array, or a list of arrays, shows as a grid of values, up to 50 columns wide.
 
-Tables show their first 100 rows and say how many there are. Everything also comes as plain
+Tables show their first 100 rows and say how many there are. Other arrays show as text, such as
+`[1.5, 2.5]`, up to 100 values. Everything also comes as plain
 text, for console frontends.
 
 ## Display helpers

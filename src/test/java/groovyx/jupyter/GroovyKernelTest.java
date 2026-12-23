@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -262,6 +263,61 @@ class GroovyKernelTest {
         assertTrue(html.contains("<th>name</th>"), html);
         assertTrue(html.contains("<td>2</td>"), html);
         assertTrue(out.hasDataForType(MIMEType.TEXT_PLAIN)); // console fallback kept
+    }
+
+    private DisplayData rendered(String cell) {
+        return kernel.getRenderer().render(kernel.evalBuilder(cell).resolveMagics().eval());
+    }
+
+    private static String html(DisplayData data) {
+        return String.valueOf(data.getData(MIMEType.TEXT_HTML));
+    }
+
+    @Test
+    void recordsRenderAsHtmlTable() {
+        String declare = "record Planet(String name, Integer moons) {}\n";
+        String table = "<table><thead><tr><th>name</th><th>moons</th></tr></thead>"
+                + "<tbody><tr><td>Mars</td><td>2</td></tr><tr><td>Venus</td><td>null</td></tr></tbody></table>";
+        DisplayData list = rendered(declare + "[new Planet('Mars', 2), new Planet('Venus', null)]");
+        assertEquals(table, html(list));
+        assertEquals("[Planet[name=Mars, moons=2], Planet[name=Venus, moons=null]]", list.getData(MIMEType.TEXT_PLAIN));
+        assertEquals(table, html(rendered("[new Planet('Mars', 2), new Planet('Venus', null)] as Planet[]")));
+        assertEquals(table, html(rendered("GQ { from p in [new Planet('Mars', 2), new Planet('Venus', null)] select p }")));
+        // of different types, or with something else among them, they're not rows
+        assertFalse(rendered("record Moon(String name) {}\n[new Planet('Mars', 2), new Moon('Io')]").hasDataForType(MIMEType.TEXT_HTML));
+        assertFalse(rendered("[new Planet('Mars', 2), null]").hasDataForType(MIMEType.TEXT_HTML));
+        assertFalse(rendered("record Nothing() {}\n[new Nothing()]").hasDataForType(MIMEType.TEXT_HTML));
+    }
+
+    @Test
+    void arraysShowTheirValues() {
+        DisplayData doubles = rendered("[1.5, 2.5] as double[]");
+        assertEquals("[1.5, 2.5]", doubles.getData(MIMEType.TEXT_PLAIN));
+        assertFalse(doubles.hasDataForType(MIMEType.TEXT_HTML));
+        assertEquals("[a, null]", rendered("['a', null] as String[]").getData(MIMEType.TEXT_PLAIN));
+        assertEquals("[]", rendered("new int[0]").getData(MIMEType.TEXT_PLAIN));
+        assertEquals("hi", rendered("'hi'.toCharArray()").getData(MIMEType.TEXT_PLAIN));
+        assertEquals("[[[1], [2]]]", rendered("[[[1], [2]]] as int[][][]").getData(MIMEType.TEXT_PLAIN));
+        String many = String.valueOf(rendered("new int[1000000]").getData(MIMEType.TEXT_PLAIN));
+        assertTrue(many.endsWith("0, 0, … (1000000 in all)]") && many.length() < 400, many);
+        assertTrue(String.valueOf(rendered("a = new Object[1]; a[0] = a; a").getData(MIMEType.TEXT_PLAIN)).contains("…"));
+        // and within a table
+        assertTrue(html(rendered("[[name: 'w', values: [1, 2] as int[]]]")).contains("<td>[1, 2]</td>"));
+    }
+
+    @Test
+    void arraysOfArraysRenderAsGrid() {
+        String grid = "<table><tbody><tr><td>1</td><td>2</td></tr><tr><td>3</td><td></td></tr></tbody></table>";
+        DisplayData ints = rendered("int[][] m = [[1, 2], [3]]\nm");
+        assertEquals(grid, html(ints));
+        assertEquals("[[1, 2], [3]]", ints.getData(MIMEType.TEXT_PLAIN));
+        DisplayData list = rendered("[[1, 2] as int[], [3] as int[]]"); // as K-means centres often come
+        assertEquals(grid, html(list));
+        assertEquals("[[1, 2], [3]]", list.getData(MIMEType.TEXT_PLAIN));
+        String large = html(rendered("new double[200][784]"));
+        assertTrue(large.contains("showing first 100 of 200 rows") && large.contains("showing first 50 of 784 columns"), large.substring(large.length() - 200));
+        assertFalse(rendered("new int[2][0]").hasDataForType(MIMEType.TEXT_HTML));
+        assertFalse(rendered("Object.newInstance()").hasDataForType(MIMEType.TEXT_HTML));
     }
 
     @Test

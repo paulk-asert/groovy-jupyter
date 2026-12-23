@@ -23,7 +23,11 @@ import org.dflib.jjava.jupyter.kernel.display.RenderContext;
 import org.dflib.jjava.jupyter.kernel.display.Renderer;
 import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
 
+import java.lang.reflect.Array;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +39,8 @@ import java.util.function.BiFunction;
  * bundles (no frontend-specific JavaScript, per the project's display policy):
  * <ul>
  *   <li>{@code List<Map>} rows (e.g. {@code CsvSlurper} output) → HTML table;</li>
+ *   <li>a {@code List} or array of records of one type → HTML table;</li>
+ *   <li>two-dimensional arrays → HTML table without headings, and other arrays → their values as text;</li>
  *   <li>{@code Map} → two-column HTML table;</li>
  *   <li>GINQ {@code Queryable} results (incl. {@code NamedRecord} rows) → HTML table.</li>
  * </ul>
@@ -44,6 +50,8 @@ import java.util.function.BiFunction;
 public final class GroovyDisplays {
 
     static final int MAX_ROWS = 100;
+    private static final int MAX_GRID_COLUMNS = 50;
+    private static final int MAX_DEPTH = 8;
 
     private static final String GINQ_QUERYABLE =
             "org.apache.groovy.ginq.provider.collection.runtime.Queryable";
@@ -59,6 +67,10 @@ public final class GroovyDisplays {
         renderer.createRegistration(Map.class)
                 .preferring(MIMEType.TEXT_HTML)
                 .register(GroovyDisplays::renderMap);
+        // an array's only registrable supertype; anything else that gets this far shows as its toString()
+        renderer.createRegistration(Object.class)
+                .preferring(MIMEType.TEXT_HTML)
+                .register(GroovyDisplays::renderArray);
         try {
             Class<Object> queryable = (Class<Object>) Class.forName(GINQ_QUERYABLE);
             renderer.createRegistration(queryable)
@@ -78,11 +90,86 @@ public final class GroovyDisplays {
     }
 
     private static void renderRows(List<?> rows, RenderContext context) {
-        String html = tableFor(rows);
+        String table = tableFor(rows);
+        String html = table != null ? table : gridFor(rows);
         if (html != null) {
             context.renderIfRequested(MIMEType.TEXT_HTML, () -> html);
         }
-        // non-tabular lists fall through to the text/plain fallback
+        // non-tabular lists fall through to the text/plain fallback, unless that would show arrays as [D@1b2c3d
+        if (rows.stream().anyMatch(GroovyDisplays::isArray)) {
+            context.renderIfRequested(MIMEType.TEXT_PLAIN, () -> text(rows));
+        }
+    }
+
+    private static void renderArray(Object value, RenderContext context) {
+        if (!isArray(value)) {
+            return;
+        }
+        if (value instanceof Object[] elements) {
+            List<?> rows = Arrays.asList(elements);
+            String table = tableFor(rows);
+            String html = table != null ? table : gridFor(rows);
+            if (html != null) {
+                context.renderIfRequested(MIMEType.TEXT_HTML, () -> html);
+            }
+        }
+        context.renderIfRequested(MIMEType.TEXT_PLAIN, () -> text(value));
+    }
+
+    private static boolean isArray(Object value) {
+        return value != null && value.getClass().isArray();
+    }
+
+    /** {@code value} as text, with an array's values, though not all of a long one's. */
+    private static String text(Object value) {
+        return text(value, 0);
+    }
+
+    private static String text(Object value, int depth) {
+        if (value instanceof char[] chars) {
+            return new String(chars);
+        }
+        boolean array = isArray(value);
+        if (!array && !(value instanceof List<?> list && list.stream().anyMatch(GroovyDisplays::isArray))) {
+            return String.valueOf(value);
+        }
+        if (depth > MAX_DEPTH) {
+            return "…"; // an array can hold itself
+        }
+        int size = array ? Array.getLength(value) : ((List<?>) value).size();
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < Math.min(size, MAX_ROWS); i++) {
+            Object element = array ? Array.get(value, i) : ((List<?>) value).get(i);
+            sb.append(i == 0 ? "" : ", ").append(text(element, depth + 1));
+        }
+        return sb.append(size > MAX_ROWS ? ", … (" + size + " in all)]" : "]").toString();
+    }
+
+    /** An HTML table for a list of arrays of plain values, as a matrix is; returns null if it isn't one. */
+    private static String gridFor(List<?> rows) {
+        if (rows.isEmpty() || !rows.stream().allMatch(row -> isArray(row) && !(row instanceof char[])
+                && !row.getClass().getComponentType().isArray())) {
+            return null;
+        }
+        int columns = rows.stream().mapToInt(Array::getLength).max().getAsInt();
+        if (columns == 0) {
+            return null;
+        }
+        int shownColumns = Math.min(columns, MAX_GRID_COLUMNS);
+        StringBuilder sb = new StringBuilder("<table><tbody>");
+        for (Object row : rows.subList(0, Math.min(rows.size(), MAX_ROWS))) {
+            sb.append("<tr>");
+            for (int column = 0; column < shownColumns; column++) {
+                sb.append("<td>").append(column < Array.getLength(row) ? escape(Array.get(row, column)) : "").append("</td>");
+            }
+            sb.append("</tr>");
+        }
+        sb.append("</tbody></table>");
+        appendTruncationNote(sb, rows.size());
+        if (columns > shownColumns) {
+            sb.append("<p><em>… showing first ").append(shownColumns).append(" of ").append(columns).append(" columns</em></p>");
+        }
+        return sb.toString();
     }
 
     private static void renderMap(Map<?, ?> map, RenderContext context) {
@@ -124,12 +211,15 @@ public final class GroovyDisplays {
     }
 
     /**
-     * Renders a list of "row-shaped" objects (Maps, or GINQ NamedTuples) as an
+     * Renders a list of "row-shaped" objects (Maps, GINQ NamedTuples, or records of one type) as an
      * HTML table; returns null if the list isn't tabular.
      */
     private static String tableFor(List<?> rows) {
         if (rows.isEmpty()) {
             return null;
+        }
+        if (rows.get(0) instanceof Record first) {
+            return recordTable(rows, first.getClass());
         }
         Set<String> names = new LinkedHashSet<>();
         List<Object> sample = new ArrayList<>();
@@ -145,6 +235,24 @@ public final class GroovyDisplays {
         }
         List<String> columns = new ArrayList<>(names);
         return tableHtml(columns, rows.size(), (row, column) -> cellOf(sample.get(row), columns.get(column)));
+    }
+
+    private static String recordTable(List<?> rows, Class<?> type) {
+        RecordComponent[] components = type.getRecordComponents();
+        if (components.length == 0 || !rows.stream().allMatch(type::isInstance)
+                // a record in a module may not let us read it
+                || !Arrays.stream(components).allMatch(c -> c.getAccessor().trySetAccessible())) {
+            return null;
+        }
+        return tableHtml(Arrays.stream(components).map(RecordComponent::getName).toList(), rows.size(), (row, column) -> {
+            try {
+                return components[column].getAccessor().invoke(rows.get(row));
+            } catch (InvocationTargetException e) {
+                return e.getCause(); // from an accessor that does more than return the value
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        });
     }
 
     /**
@@ -206,7 +314,7 @@ public final class GroovyDisplays {
     }
 
     static String escape(Object value) {
-        return String.valueOf(value)
+        return text(value)
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
