@@ -82,6 +82,19 @@ final class SvgRaster {
 
     /** The PNG rendering of {@code svg}, or empty if it can't be parsed or rendered (the SVG is still shown). */
     static Optional<Png> rasterize(String svg) {
+        return image(svg, SCALE).flatMap(image -> {
+            try {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                ImageIO.write(image, "png", out);
+                return Optional.of(new Png(out.toByteArray(), image.getWidth() / SCALE, image.getHeight() / SCALE));
+            } catch (Exception | LinkageError e) {
+                return Optional.empty();
+            }
+        });
+    }
+
+    /** {@code svg} drawn at {@code scale} times its size, or empty if it can't be parsed or rendered. */
+    static Optional<BufferedImage> image(String svg, int scale) {
         try {
             SVGDocument doc = new SVGLoader().load(
                     new ByteArrayInputStream(svg.getBytes(StandardCharsets.UTF_8)), null, CONTEXT);
@@ -91,23 +104,21 @@ final class SvgRaster {
             FloatSize size = doc.size();
             int width = (int) Math.ceil(size.width);
             int height = (int) Math.ceil(size.height);
-            if (width <= 0 || height <= 0 || width * SCALE > MAX_SIDE || height * SCALE > MAX_SIDE) {
+            if (width <= 0 || height <= 0 || width * scale > MAX_SIDE || height * scale > MAX_SIDE) {
                 return Optional.empty();
             }
-            BufferedImage image = new BufferedImage(width * SCALE, height * SCALE, BufferedImage.TYPE_INT_ARGB);
+            BufferedImage image = new BufferedImage(width * scale, height * scale, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = image.createGraphics();
             try {
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-                g.scale(SCALE, SCALE);
+                g.scale(scale, scale);
                 doc.renderWithPlatform(NullPlatformSupport.INSTANCE, g, new ViewBox(size));
             } finally {
                 g.dispose();
             }
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            ImageIO.write(image, "png", out);
-            return Optional.of(new Png(out.toByteArray(), width, height));
+            return Optional.of(image);
         } catch (Exception | LinkageError e) {
             // a malformed SVG, or no java.desktop in a trimmed JVM: show the SVG alone, as before
             return Optional.empty();

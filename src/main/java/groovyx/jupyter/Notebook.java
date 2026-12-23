@@ -33,10 +33,15 @@ import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Cell-facing helpers, statically star-imported into every cell. Inherits the
@@ -193,6 +198,41 @@ public class Notebook extends BaseNotebookStatics {
     /** As {@link #updatePng(String, byte[])}, shown at {@code width} x {@code height}. */
     public static void updatePng(String id, byte[] bytes, int width, int height) {
         republish(id, pngBundle(bytes, width, height));
+    }
+
+    /**
+     * Save pictures as an animated GIF, which repeats forever and plays where a notebook's
+     * live output doesn't, such as on GitHub: {@code saveGif('sweep.gif', frames, 200)}, then
+     * {@code ![What it shows](sweep.gif)} in a Markdown cell.
+     *
+     * @param file a path, as a string, {@code Path} or {@code File}; its folder is created if need be
+     * @param frames all the same size, each a {@code BufferedImage}, a PNG's bytes, or an SVG string
+     * @param millis how long to show each frame, in milliseconds
+     * @return the file's path
+     */
+    public static Path saveGif(Object file, Iterable<?> frames, int millis) {
+        return writeGif(file, frames, i -> millis);
+    }
+
+    /**
+     * As {@link #saveGif(Object, Iterable, int)}, with a closure giving the milliseconds for each
+     * frame's index, e.g. to hold the last: {@code saveGif('sweep.gif', frames) { it == frames.size() - 1 ? 3000 : 200 }}.
+     */
+    public static Path saveGif(Object file, Iterable<?> frames, Closure<?> millis) {
+        return writeGif(file, frames, i -> ((Number) millis.call((Object) i)).intValue());
+    }
+
+    private static Path writeGif(Object file, Iterable<?> frames, IntUnaryOperator millis) {
+        Path path = file instanceof Path p ? p : file instanceof File f ? f.toPath() : Path.of(file.toString());
+        try {
+            byte[] gif = AnimatedGif.encode(frames, millis); // first, so that a bad frame leaves an existing file alone
+            if (path.getParent() != null) {
+                Files.createDirectories(path.getParent());
+            }
+            return Files.write(path, gif);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException("couldn't save " + path, e);
+        }
     }
 
     public static void updateHtml(String id, String html) {

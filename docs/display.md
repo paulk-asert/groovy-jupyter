@@ -59,6 +59,28 @@ displayVegaLite([mark: 'point', data: [values: rows],
   animate the frames of a simulation.
 * Also: `displayHtml`, `displayMarkdown`.
 
+## Animated GIFs
+
+Updating a picture in place animates it only while the cell runs. `saveGif` saves the frames as a GIF, which plays
+anywhere, GitHub included:
+
+```groovy
+frames = (1..20).collect { n -> "<svg xmlns='http://www.w3.org/2000/svg' width='220' height='40'><circle cx='${n * 10}' cy='20' r='9'/></svg>" }
+saveGif('images/ball.gif', frames, 100)
+```
+
+The number is how long to show each frame, in milliseconds. A closure can give each its own time, here holding the last for
+three seconds:
+
+```groovy
+saveGif('images/ball.gif', frames) { it == frames.size() - 1 ? 3000 : 100 }
+```
+
+Each frame is a `BufferedImage`, the bytes of a PNG, or an SVG string, and they must all be the same size. To show the GIF, put
+`![A ball rolling](images/ball.gif)` in a Markdown cell. GIFs have 256 colours a frame and no half-transparent pixels, so
+anything see-through is drawn on white. The [constraints](../notebooks/constraints.ipynb), [diet](../notebooks/diet.ipynb) and
+[life-expectancy](../notebooks/life-expectancy.ipynb) notebooks each make one.
+
 ## Progress
 
 `progress` goes through a number of steps, or the items of a collection, with a bar that shows how

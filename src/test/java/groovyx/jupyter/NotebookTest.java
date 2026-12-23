@@ -26,6 +26,18 @@ import com.google.gson.JsonParser;
 import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.metadata.IIOMetadataNode;
+import javax.imageio.stream.ImageInputStream;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -187,5 +199,77 @@ class NotebookTest {
     void vegaLiteSpecMustBeAnObject() {
         assertThrows(IllegalArgumentException.class, () -> Notebook.vegaLiteBundle("[1, 2]"));
         assertThrows(IllegalArgumentException.class, () -> Notebook.vegaLiteBundle(null));
+    }
+
+    private static final String BLUE_SVG = "<svg xmlns='http://www.w3.org/2000/svg' width='30' height='20'>"
+            + "<rect width='30' height='20' fill='#0000ff'/></svg>";
+
+    private static BufferedImage image(int width, int height, int type) {
+        return new BufferedImage(width, height, type);
+    }
+
+    /** What a GIF holds: its frames, how long each shows in hundredths of a second, and whether it repeats forever. */
+    private record Gif(List<BufferedImage> frames, List<Integer> delays, boolean forever) {
+        static Gif read(Path file) throws Exception {
+            ImageReader reader = ImageIO.getImageReadersByFormatName("gif").next();
+            try (ImageInputStream in = ImageIO.createImageInputStream(file.toFile())) {
+                reader.setInput(in);
+                List<BufferedImage> frames = new ArrayList<>();
+                List<Integer> delays = new ArrayList<>();
+                boolean forever = false;
+                for (int i = 0; i < reader.getNumImages(true); i++) {
+                    frames.add(reader.read(i));
+                    var root = (IIOMetadataNode) reader.getImageMetadata(i).getAsTree("javax_imageio_gif_image_1.0");
+                    var control = (IIOMetadataNode) root.getElementsByTagName("GraphicControlExtension").item(0);
+                    delays.add(Integer.parseInt(control.getAttribute("delayTime")));
+                    var applications = root.getElementsByTagName("ApplicationExtension");
+                    if (i == 0 && applications.getLength() == 1) {
+                        var netscape = (IIOMetadataNode) applications.item(0);
+                        byte[] loop = (byte[]) netscape.getUserObject();
+                        forever = "NETSCAPE".equals(netscape.getAttribute("applicationID")) && loop[1] == 0 && loop[2] == 0;
+                    }
+                }
+                return new Gif(frames, delays, forever);
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    @Test
+    void saveGifTakesImagesPngsAndSvgs(@TempDir Path dir) throws Exception {
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(image(30, 20, BufferedImage.TYPE_INT_ARGB), "png", png); // see-through
+        Path file = dir.resolve("not/there/yet.gif");
+        assertEquals(file, Notebook.saveGif(file, List.of(image(30, 20, BufferedImage.TYPE_INT_RGB), png.toByteArray(), BLUE_SVG), 120));
+
+        Gif gif = Gif.read(file);
+        assertTrue(gif.forever());
+        assertEquals(List.of(12, 12, 12), gif.delays());
+        assertEquals(List.of(0xFF000000, 0xFFFFFFFF, 0xFF0000FF), gif.frames().stream().map(f -> f.getRGB(15, 10)).toList());
+        assertEquals(30, gif.frames().get(2).getWidth());
+    }
+
+    @Test
+    void saveGifFromACellWithATimeForEachFrame(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("cell.gif");
+        Object saved = kernel.evalBuilder("def size = 30\n"
+                + "def frames = ['red', 'blue', 'green'].collect { \"<svg xmlns='http://www.w3.org/2000/svg' width='$size' height='20'>"
+                + "<rect width='30' height='20' fill='$it'/></svg>\" }\n"
+                + "saveGif(new File('" + file.toString().replace("\\", "/") + "'), frames) { it == frames.size() - 1 ? 3000 : it }")
+                .resolveMagics().eval();
+        assertEquals(file, saved);
+        assertEquals(List.of(2, 2, 300), Gif.read(file).delays()); // browsers slow down anything quicker than 2
+    }
+
+    @Test
+    void saveGifLeavesTheFileAloneWhenAFrameIsWrong(@TempDir Path dir) throws Exception {
+        Path file = Files.writeString(dir.resolve("old.gif"), "old");
+        BufferedImage frame = image(30, 20, BufferedImage.TYPE_INT_RGB);
+        for (List<?> frames : List.of(List.of(), List.of(frame, "no svg"), List.of(frame, 42), List.of(frame, new byte[]{1, 2}),
+                List.of(frame, image(31, 20, BufferedImage.TYPE_INT_RGB)))) {
+            assertThrows(IllegalArgumentException.class, () -> Notebook.saveGif(file.toString(), frames, 100));
+            assertEquals("old", Files.readString(file));
+        }
     }
 }

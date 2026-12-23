@@ -36,7 +36,8 @@ What you get
 * **Any library:** `@Grab` brings it from Maven Central, or your own repository. Groovy's JSON,
   XML, SQL, CSV, GINQ, date-time and NIO modules come with the kernel.
 * **Rich output:** lists of maps, maps and GINQ results show as tables, and SVG, PNG, HTML,
-  Markdown and Vega-Lite charts display directly, updating in place if you like. Loops can show a
+  Markdown and Vega-Lite charts display directly, updating in place if you like, and `saveGif`
+  [animates them](docs/display.md#animated-gifs). Loops can show a
   [progress bar](docs/display.md#progress), and slow downloads say how far they've got.
 * **Profiles:** one line sets a session up for one kind of work, such as `profile 'spark'`,
   `profile 'tablesaw'` or `profile 'jitnn-gpu'`. `profile 'widgets'` adds sliders, and
