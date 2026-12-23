@@ -50,6 +50,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -97,6 +98,8 @@ public class GroovyEvaluator {
     private final Map<String, String> cellSources = new ConcurrentHashMap<>(); // by file name, as in stack traces
     private final Object evalLock = new Object();
     private Thread evalThread;
+    private final List<CellListener> cellListeners = new CopyOnWriteArrayList<>();
+    private boolean inCell; // guarded by evalLock
     private final Profiles profiles = new Profiles(this);
     private final NotebookRunner notebookRunner = new NotebookRunner(this);
     private Function<String, List<String>> cellRewriter; // set by rewriteCells
@@ -310,7 +313,54 @@ public class GroovyEvaluator {
             System.out.println(started);
         }
         loadTransforms();
-        return evalCell(source, "Cell" + cellCounter.incrementAndGet());
+        return asCell(() -> evalCell(source, "Cell" + cellCounter.incrementAndGet()));
+    }
+
+    /**
+     * Tells {@code listener} of the cells that run from now on. If one is running, as when it loads the profile that
+     * adds the listener, it's told of that one straight away.
+     */
+    public void addCellListener(CellListener listener) {
+        boolean running;
+        synchronized (evalLock) {
+            cellListeners.add(listener);
+            running = inCell;
+        }
+        if (running) {
+            tell(listener, CellListener::started);
+        }
+    }
+
+    private Object asCell(Supplier<Object> body) {
+        return inSession(() -> {
+            boolean nested;
+            synchronized (evalLock) {
+                nested = inCell;
+                inCell = true;
+            }
+            if (nested) {
+                return body.get();
+            }
+            try {
+                cellListeners.forEach(listener -> tell(listener, CellListener::started));
+                return body.get();
+            } finally {
+                synchronized (evalLock) { // from here, an interrupt is too late for the cell
+                    inCell = false;
+                }
+                Thread.interrupted(); // it's done its work, and mustn't stop what the listeners do
+                cellListeners.forEach(listener -> tell(listener, CellListener::finished));
+            }
+        });
+    }
+
+    /** A listener that fails is no reason for the cell to. */
+    private static void tell(CellListener listener, Consumer<CellListener> what) {
+        try {
+            what.accept(listener);
+        } catch (Exception | LinkageError | AssertionError e) {
+            System.err.println("A cell listener failed: " + e);
+        }
     }
 
     /** Where the user's own output transforms are, for the first cell to load. */
@@ -430,7 +480,7 @@ public class GroovyEvaluator {
 
     /** Runs code a cell left behind, such as a widget's listener, the way a cell runs. */
     void callback(Runnable body) {
-        inSession(() -> {
+        asCell(() -> {
             body.run();
             return null;
         });
@@ -494,6 +544,9 @@ public class GroovyEvaluator {
         synchronized (evalLock) {
             if (evalThread != null) {
                 evalThread.interrupt();
+                if (inCell) {
+                    cellListeners.forEach(listener -> tell(listener, CellListener::interrupted));
+                }
             }
         }
     }
