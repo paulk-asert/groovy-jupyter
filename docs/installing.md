@@ -151,6 +151,14 @@ install cell, and reload the tab.
 The Binder badge on the [README](../README.md) builds an image with JDK 25 and the kernel from
 `main`, as set up in [binder/](../binder/), and opens the example notebooks. Its kernelspec has
 the flags `spark.ipynb` needs. Binder gives each session about 2 GB of memory and no GPU, so
-jitNN runs on the CPU there. Three notebooks need things Binder doesn't have: `ai.ipynb` needs
-an Ollama server, `spark-connect.ipynb` a Spark Connect server, and
-`colab-kernel-bootstrap.ipynb` is for Colab.
+jitNN runs on the CPU there.
+
+For now Binder also [limits downloads](https://discourse.jupyter.org/t/mybinder-org-outbound-restrictions/39300), so notebooks
+that grab libraries the image doesn't already have may not run. Some need other things it lacks:
+
+* `ai`: an Ollama server
+* `spark-connect`: a Spark Connect server
+* `whisky-python`: Python's pandas, seaborn and SciPy
+* `butterflies`: a kernel built for Groovy 7
+* `shapes3d`: a Mac, to draw 3D shapes
+* `colab-kernel-bootstrap`: Colab

@@ -23,7 +23,7 @@ under the License.
 groovy-jupyter is a kernel for Groovy, and a deliberately small one. It aims to do the core
 well and leave the rest to libraries, which is what kept earlier JVM notebook projects
 (BeakerX, IJava, Apache Toree) from lasting. The background, the alternatives considered and
-the plan are in the [assessment](assessment.md).
+the original plan are in the [assessment](assessment.md).
 
 * **A minimal core** speaking the Jupyter wire protocol, built on the
   [jjava-jupyter](https://github.com/dflib/jjava) base module (Apache-2.0).
@@ -62,7 +62,6 @@ the plan are in the [assessment](assessment.md).
   skipped, and when Jupyter dies without stopping its kernels, the kernel notices and exits.
   `jjava-jupyter` has no support for these yet, so the kernel fills them in (`KernelConnection`,
   `ExecuteEnvironment`, `ParentWatch`), to be deleted once it does.
-
 * **Python cells are an experiment,** in the optional `python` profile. It relies on classes inside almond's
   Python support that aren't a public API, so its versions are pinned, and it may go if they stop working.
 
@@ -80,5 +79,5 @@ the plan are in the [assessment](assessment.md).
   offered only once the session has imported or defined it.
 * Tooltips describe the name the cursor is in or just after, or the call whose `(` it follows,
   but not a call from among its arguments.
-* There are no `%magics`, as `@Grab` covers dependencies (`profile 'beakerx'` accepts
-  BeakerX's `%%classpath` and `%import`).
+* There are no `%magics`, as `@Grab` covers dependencies, except those that profiles add: BeakerX's `%%classpath` and
+  `%import` with `beakerx`, and `%%python` with `python`.

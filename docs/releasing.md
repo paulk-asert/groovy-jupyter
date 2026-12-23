@@ -21,7 +21,7 @@ under the License.
 
 A release is a pushed `vX.Y.Z` tag. The
 [Release workflow](../.github/workflows/release.yml) builds with
-`-PreleaseVersion=X.Y.Z`, runs the tests (JDK 17 and 25), creates a **draft** GitHub release
+`-PreleaseVersion=X.Y.Z`, runs the tests (JDK 17 and 25) and the licence header check, creates a **draft** GitHub release
 with `groovy-jupyter-kernelspec-X.Y.Z.zip` and `SHA256SUMS` attached, and
 uploads `io.github.paulk-asert:groovy-jupyter:X.Y.Z` (jar, sources, javadoc,
 POM, signatures) to a Central Portal **deployment**. Nothing is public until
@@ -88,6 +88,13 @@ step logs a warning and is skipped.
    notebook changes only where its output does. A notebook that fails is left as it was. Some
    need something running first, which each says in its opening cell: a Spark Connect server, say,
    or Ollama. `colab-kernel-bootstrap` runs only in Colab, so it always fails here; leave it as it is.
+
+   Three more need care:
+
+   * `butterflies` uses the `groovy7` kernel, so install that too (see [Installing](installing.md#build-from-source)).
+   * `shapes3d` draws its shapes only on a Mac.
+   * `iris-tribuo` shows the full path of its data file. To keep your user name out of it, copy the notebook and the `iris` folder
+     somewhere neutral, such as `/tmp/notebooks`, run it there, and copy the notebook back.
 
    The saved notebooks keep no stderr output, such as Spark's start-up logging. To remove it
    (on files `nbconvert` just wrote, this changes nothing else):

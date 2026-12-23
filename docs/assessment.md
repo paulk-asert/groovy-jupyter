@@ -21,6 +21,10 @@ under the License.
 
 *Plan of attack for a first-party Groovy notebook offering · Assessment dates: 26–27 August 2026 · Status: **proposed pending team review***
 
+> **A record, not a guide.** This is the plan the kernel was started from, in August 2026, with a few later notes in place. The kernel
+> has since been built and released. For what it does now, see the [README](../README.md) and [Design](design.md). Versions, licences
+> and the state of other projects are as they were then.
+
 ## Verdict
 
 **None of the obvious candidate bases (IJava, Apache Toree, BeakerX, Google Colab) is viable to build *on*. Build a purpose-built Groovy kernel speaking the Jupyter wire protocol, with a deliberately minimal permanently-owned core and integration points instead of bundled features.** \[PURSUE\]

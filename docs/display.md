@@ -259,5 +259,5 @@ A library can register renderers for its own types with the kernel, through a Se
 [Matrix](https://github.com/Alipsa/matrix)'s tables and charts work this way. Some profiles
 add renderers too, such as `tablesaw`, which shows Tablesaw tables as HTML.
 
-Unless you load one of those two profiles, the kernel sends only standard Jupyter output: HTML,
-SVG, PNG, Markdown and Vega-Lite, which works the same in any frontend.
+Unless you load the `plotly` or `widgets` profile, the kernel sends only standard Jupyter output: HTML,
+SVG, PNG, Markdown and Vega-Lite, which needs no extra frontend extension.
