@@ -110,7 +110,7 @@ public class GroovyKernel extends BaseKernel {
     private final GrabProgress grabProgress;
     private int knownLoaderUrlCount = -1;
     private KernelConnection connection;
-    private CapturedOutput capturing; // when set, takes what's displayed
+    private volatile CapturedOutput capturing; // when set, takes what's displayed
 
     protected GroovyKernel(
             String name,
@@ -244,6 +244,11 @@ public class GroovyKernel extends BaseKernel {
         } finally {
             capturing = outer;
         }
+    }
+
+    /** Whether what's displayed now is being captured, rather than shown. */
+    boolean isCapturing() {
+        return capturing != null;
     }
 
     /**

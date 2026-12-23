@@ -103,6 +103,11 @@ check prerequisites, or add a jar that a later cell imports. Unlike in a noteboo
 `def` variables stay local: undeclared assignments (`spark = ...`), methods and imports carry into the
 session. The first `//` comment line is its description in `profiles()`.
 
+From 0.6.0, a profile whose library works outside the cell's own thread, as Spark does, can hear when each cell starts, ends and is
+interrupted: `GroovyEvaluator.current().addCellListener(...)` takes a
+[`CellListener`](../src/main/java/groovyx/jupyter/CellListener.java). The
+[`spark`](../src/main/resources/groovyx/jupyter/profiles/spark/4.3.0.groovy) profile is an example.
+
 ## Settings
 
 A profile can read a variable set before it loads, for choices that don't change
@@ -129,6 +134,18 @@ once the kernel is upgraded.
 
 A JDBC driver that a notebook grabs works with the bundled `groovy.sql.Sql`, as
 `Sql.newInstance('jdbc:h2:mem:')` would anywhere else.
+
+## Spark
+
+`profile 'spark'` starts a Spark driver in the kernel, and `profile 'spark-connect'` connects to a server that has one. The
+[spark](../notebooks/spark.ipynb) and [spark-connect](../notebooks/spark-connect.ipynb) notebooks show both.
+
+Interrupting a cell stops its queries on a Spark Connect server. For the `spark` profile, from 0.6.0:
+
+* **Interrupting a cell stops its Spark jobs**, where before they ran on. Jobs that other cells started carry on. A task that's in the
+  middle of a long calculation may take a while to notice.
+* **A cell whose jobs take a while shows how far they are**: how many tasks are done, of those known so far, as Spark
+  works out later steps as it goes. For none of that, set `sparkProgress = false` before loading the profile.
 
 ## DuckDB
 

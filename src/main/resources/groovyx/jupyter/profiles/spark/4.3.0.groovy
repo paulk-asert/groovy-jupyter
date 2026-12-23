@@ -21,6 +21,9 @@
 // Cell 1 checks the JVM before cell 2 downloads Spark (~300 MB, cached afterwards).
 // Spark's launcher gives a driver these flags (org.apache.spark.launcher.JavaModuleOptions);
 // an in-kernel driver needs them in the kernelspec's argv.
+//
+// Interrupting a cell cancels the Spark jobs it started. A cell whose jobs take a while shows how many of their tasks
+// are done: set sparkProgress = false before loading this profile for none of that.
 if ('spark-connect' in profiles().findAll { it.loaded }*.profile) {
     throw new IllegalStateException("spark can't share a session with the spark-connect profile: both bring " +
             'their own org.apache.spark.sql.SparkSession. Restart the kernel to switch')
@@ -70,6 +73,93 @@ if (!binding.hasVariable('spark')) {
     }
     spark = builder.getOrCreate()
 }
+
+/** Ties Spark's jobs to the cell that starts them, by a tag: to show their progress, and to cancel them if it's interrupted. */
+class SparkCells extends org.apache.spark.scheduler.SparkListener implements groovyx.jupyter.CellListener {
+    private final Binding session
+    private final boolean showing
+    private final Map<Integer, List<Integer>> jobs = [:] // by id: how many tasks it has, and has done
+    private final Map<Integer, Integer> stages = [:] // the job of each stage
+    private org.apache.spark.SparkContext heard
+    private volatile org.apache.spark.SparkContext context
+    private volatile String tag
+    private volatile boolean stopped
+    private final Set<String> interruptedTags = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private groovyx.jupyter.TaskProgress progress
+
+    SparkCells(Binding session, boolean showing) {
+        this.session = session
+        this.showing = showing
+    }
+
+    void started() {
+        def spark = session.variables.spark
+        // looked up each time, as a cell may have stopped Spark and started it afresh
+        context = spark instanceof SparkSession && !spark.sparkContext().isStopped() ? spark.sparkContext() : null
+        if (context == null) return
+        stopped = false
+        tag = 'groovy-cell-' + UUID.randomUUID()
+        context.addJobTag(tag)
+        if (showing) {
+            synchronized (this) {
+                progress = new groovyx.jupyter.TaskProgress('Spark')
+            }
+        }
+        if (!context.is(heard)) {
+            context.addSparkListener(this)
+            heard = context
+        }
+    }
+
+    void interrupted() {
+        stopped = true
+        if (context == null || context.isStopped()) return
+        interruptedTags << tag // first, so that a job is either running now or seen by onJobStart
+        context.cancelJobsWithTag(tag, 'the cell was interrupted')
+    }
+
+    void finished() {
+        if (context == null) return
+        context.removeJobTag(tag)
+        progress?.finish(stopped)
+        synchronized (this) {
+            tag = null
+            jobs.clear()
+            stages.clear()
+        }
+    }
+
+    synchronized void onJobStart(org.apache.spark.scheduler.SparkListenerJobStart start) {
+        def tags = start.properties()?.getProperty('spark.job.tags')?.tokenize(',') ?: []
+        // Spark plans a query on threads of its own, which can submit a job after the cell has gone
+        if (tags.any { it in interruptedTags }) heard.cancelJob(start.jobId(), 'the cell was interrupted')
+        if (progress == null || !(tag in tags)) return
+        int tasks = 0
+        for (def infos = start.stageInfos().iterator(); infos.hasNext();) {
+            def info = infos.next()
+            tasks += info.numTasks()
+            stages[info.stageId()] = start.jobId()
+        }
+        jobs[start.jobId()] = [tasks, 0]
+        progress.begin(tasks)
+    }
+
+    synchronized void onTaskEnd(org.apache.spark.scheduler.SparkListenerTaskEnd end) {
+        def job = jobs[stages[end.stageId()]]
+        if (job && end.taskInfo().successful() && job[1] < job[0]) {
+            job[1]++
+            progress.done()
+        }
+    }
+
+    synchronized void onJobEnd(org.apache.spark.scheduler.SparkListenerJobEnd end) {
+        def job = jobs.remove(end.jobId())
+        // stages whose results Spark still has are skipped; a job that was stopped keeps its count
+        if (job) progress.end(end.jobResult() instanceof org.apache.spark.scheduler.JobSucceeded$ ? job[0] - job[1] : 0)
+    }
+}
+
+groovyx.jupyter.GroovyEvaluator.current().addCellListener(new SparkCells(binding, !binding.hasVariable('sparkProgress') || sparkProgress))
 
 /** The first rows of a DataFrame as maps, which the notebook shows as a table. */
 List<Map<String, Object>> asRows(Dataset<Row> df, int limit = 20) {

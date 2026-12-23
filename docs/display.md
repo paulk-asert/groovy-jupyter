@@ -216,7 +216,7 @@ progress(files, 'Reading') { file -> read(file) }
 ```
 
 A cell whose `@Grab` or `profile` takes a while to download shows the file it's on, then how many
-there were. Nothing shows for what's already downloaded.
+there were. Nothing shows for what's already downloaded. From 0.6.0, Spark's jobs [show their progress](profiles.md#spark) too.
 
 ## Plotly charts
 
