@@ -144,13 +144,15 @@ groovyConsole has no `latex` or `render`, so transforms using those belong in th
 Others who run your notebook won't have that file, so put any transforms it relies on in the notebook itself.
 
 Transforms are code, and can do whatever a cell can, so only use ones you trust. The kernel looks for the file only in your home
-directory, never beside a notebook, so a repository you clone can't bring its own.
+directory, never beside a notebook, so a repository you clone can't bring its own. Libraries you grab [can](#in-a-library-of-your-own),
+but they're code you've chosen to run.
 
 ## Libraries that show themselves
 
 Some libraries already say how their values should look in a notebook, and need nothing from you:
 
 * those with an `Extension` for [JJava](https://github.com/dflib/jjava)-based kernels like this one
+* those with output transforms in their jar, as below
 * those using [jvm-repr](https://github.com/jupyter/jvm-repr), which several JVM kernels share: objects that are a
   `jupyter.AsDisplayData`, or whose type has a displayer registered with `jupyter.Displayers`
 
@@ -160,6 +162,23 @@ list, say, doesn't take the place of the kernel's tables. To prefer it, use a tr
 ```groovy
 transforms << { if (it instanceof List) jupyter.Displayers.display(it) }
 ```
+
+### In a library of your own
+
+*Experimental: the name of the file may change if Groovy adopts this.*
+
+A library can bring transforms for its types in `META-INF/groovy/OutputTransforms.groovy` in its jar. Anyone who grabs it gets them,
+in that cell and later ones:
+
+```groovy
+import com.example.Thumbnail
+
+transforms << { if (it instanceof Thumbnail) ['image/png': it.bytes, 'text/plain': "thumbnail of $it.name"] }
+```
+
+It has only `transforms` to work with, not the kernel's helpers such as `latex`, so return a map of MIME types, as here, or anything
+the kernel already knows how to show. A library then depends on nothing of Jupyter's. Notebooks' own transforms are asked before a
+library's. To see a value as the kernel would show it without them, have one return the value itself: `transforms << { if (it instanceof Thumbnail) it }`.
 
 ## Animated GIFs
 

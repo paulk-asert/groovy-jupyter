@@ -130,7 +130,8 @@ public class GroovyKernel extends BaseKernel {
         this.language = hasLanguageServer() ? new LanguageSupport(evaluator) : null;
         GroovyDisplays.registerAll(renderer);
         if (renderer instanceof SvgFallbackRenderer own) {
-            own.setSession(new OutputTransforms(evaluator.getBinding()), new JvmRepr(evaluator::loadedClass));
+            own.setSession(evaluator.getClassLoader(), new OutputTransforms(evaluator.getBinding(),
+                    extensionsEnabled ? evaluator::libraryTransforms : List::of), new JvmRepr(evaluator::loadedClass));
         }
         this.grabProgress = new GrabProgress((first, data) -> {
             if (first) {

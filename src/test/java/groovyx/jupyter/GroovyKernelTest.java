@@ -578,6 +578,48 @@ class GroovyKernelTest {
         assertEquals(1, other.evalBuilder("1").resolveMagics().eval());
     }
 
+    private static Path library(Path dir, String transforms) throws Exception {
+        Files.createDirectories(dir.resolve("META-INF/groovy"));
+        Files.writeString(dir.resolve("META-INF/groovy/OutputTransforms.groovy"), transforms);
+        return dir;
+    }
+
+    private static String grab(Path library) {
+        return "groovyx.jupyter.GroovyEvaluator.current().classLoader.addURL(new URL('" + library.toUri() + "'))\n";
+    }
+
+    @Test
+    void librariesBringTheirOwnTransforms(@TempDir Path dir) throws Exception {
+        assertEquals("1", rendered("import java.time.Year as Integer2\ntransforms << { if (it == 'mine') 'user' }\n1").getData(MIMEType.TEXT_PLAIN));
+        String first = grab(library(dir.resolve("first"), """
+                assert binding.variables.keySet() == ['transforms'] as Set && !transforms
+                def html(n) { ['text/html': "<b>$n</b>"] }
+                transforms << { if (it instanceof Integer) html(it) }
+                transforms << { if (it == 'mine') 'library' }"""));
+        // it's there for the cell that adds it, and later ones
+        assertEquals("<b>7</b>", html(rendered(first + "7")));
+        assertEquals("7", rendered("7").getData(MIMEType.TEXT_PLAIN));
+        assertEquals("user", rendered("'mine'").getData(MIMEType.TEXT_PLAIN));
+        assertEquals(0, kernel.evalBuilder("transforms.count { it.call(7) }").resolveMagics().eval());
+        // another library's comes after, and one that fails adds nothing and stops nothing
+        assertEquals("<b>8</b>", html(rendered(grab(library(dir.resolve("second"), "transforms << { 'second' }")) + "8")));
+        assertEquals("second", rendered("2.5").getData(MIMEType.TEXT_PLAIN));
+        String broken = grab(library(dir.resolve("broken"), "transforms.add(0, { 'broken' })\nthrow new IOException('no')"));
+        assertEquals("second", rendered(broken + "2.5").getData(MIMEType.TEXT_PLAIN));
+        // a transform that returns the value has the kernel show it as usual
+        assertFalse(rendered("transforms << { if (it instanceof Integer) it }\n9").hasDataForType(MIMEType.TEXT_HTML));
+        assertEquals("<b>9</b>", html(rendered("transforms.clear()\n9")));
+    }
+
+    @Test
+    void resultsAreShownWithTheSessionsClassLoader() {
+        ClassLoader before = Thread.currentThread().getContextClassLoader();
+        // libraries may look for their services with it
+        assertEquals("true", rendered("mine = Thread.currentThread().contextClassLoader\n"
+                + "transforms << { if (it == 'same?') Thread.currentThread().contextClassLoader.is(mine) }\n'same?'").getData(MIMEType.TEXT_PLAIN).toString());
+        assertEquals(before, Thread.currentThread().getContextClassLoader());
+    }
+
     @AfterEach
     void defaultDisplaySettings() {
         Map<String, Object> defaults = new HashMap<>();

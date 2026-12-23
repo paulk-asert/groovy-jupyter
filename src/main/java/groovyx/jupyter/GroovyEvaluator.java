@@ -20,6 +20,7 @@ package groovyx.jupyter;
 
 import groovy.lang.Binding;
 import groovy.lang.GroovyClassLoader;
+import groovy.lang.GroovyShell;
 import groovy.lang.Script;
 import groovy.transform.ThreadInterrupt;
 import org.codehaus.groovy.control.CompilationFailedException;
@@ -32,16 +33,22 @@ import org.codehaus.groovy.runtime.MethodClosure;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.lang.reflect.Modifier;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -78,6 +85,11 @@ public class GroovyEvaluator {
 
     private final Binding binding = new Binding();
     private final SessionClassLoader loader;
+    /** Where a library's jar may have output transforms. */
+    private static final String LIBRARY_TRANSFORMS = "META-INF/groovy/OutputTransforms.groovy";
+    private final List<Object> libraryTransforms = new CopyOnWriteArrayList<>();
+    private final Set<String> transformScripts = new HashSet<>(); // those already run
+    private int transformsUrlCount = -1;
     private final SessionDrivers drivers;
     private final SessionImports imports = new SessionImports();
     private Path transformsFile;
@@ -328,6 +340,45 @@ public class GroovyEvaluator {
             });
         } catch (Exception | LinkageError | AssertionError e) {
             System.err.println("Output transforms from " + file + " failed to load: " + e);
+        }
+    }
+
+    /**
+     * The output transforms of the libraries on the session's classpath, so far. Each is a script like the user's own,
+     * but it sees none of the session's imports or variables, only {@code transforms}. One added by the cell
+     * that's running is found too, since this is asked for each value shown.
+     */
+    synchronized List<?> libraryTransforms() {
+        int urlCount = loader.getURLs().length;
+        if (urlCount == transformsUrlCount) {
+            return libraryTransforms;
+        }
+        transformsUrlCount = urlCount;
+        ClassLoader previousContextLoader = Thread.currentThread().getContextClassLoader();
+        Thread.currentThread().setContextClassLoader(loader);
+        try {
+            for (URL script : Collections.list(loader.getResources(LIBRARY_TRANSFORMS))) {
+                if (transformScripts.add(script.toString())) {
+                    loadLibraryTransforms(script);
+                }
+            }
+        } catch (IOException e) {
+            System.err.println("Couldn't look for the output transforms of libraries: " + e);
+        } finally {
+            Thread.currentThread().setContextClassLoader(previousContextLoader);
+        }
+        return libraryTransforms;
+    }
+
+    private void loadLibraryTransforms(URL script) {
+        try (InputStream in = script.openStream()) {
+            List<Object> added = new ArrayList<>();
+            Binding own = new Binding();
+            own.setVariable(OutputTransforms.VARIABLE, added);
+            new GroovyShell(loader, own).evaluate(new String(in.readAllBytes(), StandardCharsets.UTF_8), "LibraryOutputTransforms.groovy");
+            libraryTransforms.addAll(added); // all of them, or none if it fails
+        } catch (Exception | LinkageError | AssertionError e) {
+            System.err.println("Output transforms from " + script + " failed to load: " + e);
         }
     }
 

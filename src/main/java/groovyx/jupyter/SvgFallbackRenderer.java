@@ -25,6 +25,7 @@ import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -40,8 +41,10 @@ final class SvgFallbackRenderer extends Renderer {
 
     private OutputTransforms transforms;
     private JvmRepr libraries;
+    private ClassLoader sessionLoader;
 
-    void setSession(OutputTransforms transforms, JvmRepr libraries) {
+    void setSession(ClassLoader sessionLoader, OutputTransforms transforms, JvmRepr libraries) {
+        this.sessionLoader = sessionLoader;
         this.transforms = transforms;
         this.libraries = libraries;
     }
@@ -49,6 +52,10 @@ final class SvgFallbackRenderer extends Renderer {
     // render(Object) delegates here
     @Override
     public DisplayData render(Object value, Map<String, Object> params) {
+        return inSession(() -> rendered(value, params));
+    }
+
+    private DisplayData rendered(Object value, Map<String, Object> params) {
         Object shown = value instanceof DisplayData || transforms == null ? value : transforms.apply(value);
         DisplayData data = shown instanceof DisplayData made ? made : super.render(plain(shown), params);
         if (!(shown instanceof DisplayData) && data != null && libraries != null && libraries.inUse() && MimeBundle.isOnlyText(data)) {
@@ -68,6 +75,25 @@ final class SvgFallbackRenderer extends Renderer {
     // renderAs(Object, String...) delegates here
     @Override
     public DisplayData renderAs(Object value, Map<String, Object> params, String... types) {
+        return inSession(() -> renderedAs(value, params, types));
+    }
+
+    /** A cell has finished when its result is shown, but libraries may still look for their services as it is. */
+    private DisplayData inSession(Supplier<DisplayData> rendering) {
+        if (sessionLoader == null) {
+            return rendering.get();
+        }
+        Thread thread = Thread.currentThread();
+        ClassLoader previous = thread.getContextClassLoader();
+        thread.setContextClassLoader(sessionLoader);
+        try {
+            return rendering.get();
+        } finally {
+            thread.setContextClassLoader(previous);
+        }
+    }
+
+    private DisplayData renderedAs(Object value, Map<String, Object> params, String... types) {
         DisplayData data = super.renderAs(plain(value), params, types);
         List<MIMEType> missing = Stream.of(types).map(MIMEType::parse).filter(type -> !data.hasDataForType(type)).toList();
         if (!missing.isEmpty()) {

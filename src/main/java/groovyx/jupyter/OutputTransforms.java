@@ -40,11 +40,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Output transforms, as groovyConsole has: closures in the session's {@code transforms} list,
  * each given a result to be shown, which return what to show in its place, or null to leave it to the
- * next. Swing components and icons, whether from a transform or a cell, are drawn as PNGs.
+ * next. Libraries can bring their own. Swing components and icons, whether from a transform or a cell, are drawn as PNGs.
  */
 final class OutputTransforms {
 
@@ -54,20 +55,29 @@ final class OutputTransforms {
     private static final int MAX_SIDE = 16_384; // of an image, in pixels
 
     private final Binding session;
+    private final Supplier<List<?>> libraries;
     // a transform which displays something itself mustn't be asked about that
     private final ThreadLocal<Boolean> transforming = ThreadLocal.withInitial(() -> false);
 
-    OutputTransforms(Binding session) {
+    /** @param libraries gives the transforms that libraries bring, asked after the session's own */
+    OutputTransforms(Binding session, Supplier<List<?>> libraries) {
         this.session = session;
+        this.libraries = libraries;
         session.setVariable(VARIABLE, new CopyOnWriteArrayList<Closure<?>>());
     }
 
     /** What to show for {@code value}: the value itself, unless a transform or a Swing drawing replaces it. */
     Object apply(Object value) {
-        Object result = transformed(value);
-        DisplayData itself = result instanceof DisplayData ? null : JvmRepr.ofItself(result, value);
+        Object result = session.getVariables().get(VARIABLE) instanceof List<?> own ? transformed(value, own) : null;
+        DisplayData itself = result instanceof DisplayData ? null : JvmRepr.ofItself(result == null ? value : result, value);
         if (itself != null) {
             return itself;
+        }
+        if (result == null) {
+            result = transformed(value, libraries.get());
+        }
+        if (result == null) {
+            result = value;
         }
         try {
             if (result instanceof Icon icon) {
@@ -87,9 +97,10 @@ final class OutputTransforms {
         return result;
     }
 
-    private Object transformed(Object value) {
-        if (transforming.get() || !(session.getVariables().get(VARIABLE) instanceof List<?> transforms)) {
-            return value;
+    /** The first answer from {@code transforms}, or null if none has one. */
+    private Object transformed(Object value, List<?> transforms) {
+        if (transforming.get()) {
+            return null;
         }
         transforming.set(true);
         try {
@@ -111,7 +122,7 @@ final class OutputTransforms {
                     System.err.println("An output transform failed, and was skipped: " + e);
                 }
             }
-            return value;
+            return null;
         } finally {
             transforming.remove();
         }
