@@ -65,6 +65,10 @@ final class OutputTransforms {
     /** What to show for {@code value}: the value itself, unless a transform or a Swing drawing replaces it. */
     Object apply(Object value) {
         Object result = transformed(value);
+        DisplayData itself = result instanceof DisplayData ? null : JvmRepr.ofItself(result, value);
+        if (itself != null) {
+            return itself;
+        }
         try {
             if (result instanceof Icon icon) {
                 return png(icon.getIconWidth(), icon.getIconHeight(), g -> icon.paintIcon(new JLabel(), g, 0, 0), value);

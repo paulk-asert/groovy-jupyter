@@ -485,6 +485,51 @@ class GroovyKernelTest {
     }
 
     @Test
+    void jvmReprsObjectsShowThemselves() {
+        // stand-ins for a library's: the interface as it is there, and Displayers as far as the kernel uses it
+        kernel.evalBuilder("package jupyter\ninterface AsDisplayData { Map<String, String> display() }").resolveMagics().eval();
+        kernel.evalBuilder("""
+                class Shape implements jupyter.AsDisplayData {
+                    int sides
+                    Map<String, String> display() {
+                        if (!sides) throw new IllegalStateException('no sides')
+                        ['text/html': "<i>$sides</i>".toString()]
+                    }
+                    String toString() { "shape $sides" }
+                }
+                class Square extends Shape { }""").resolveMagics().eval();
+        DisplayData square = rendered("new Square(sides: 4)");
+        assertEquals("<i>4</i>", html(square));
+        assertEquals("shape 4", square.getData(MIMEType.TEXT_PLAIN));
+        DisplayData broken = rendered("new Shape()");
+        assertFalse(broken.hasDataForType(MIMEType.TEXT_HTML));
+        assertEquals("shape 0", broken.getData(MIMEType.TEXT_PLAIN));
+        assertEquals("<i>4</i>", html(kernel.getRenderer().renderAs(kernel.evalBuilder("new Square(sides: 4)").resolveMagics().eval(), "text/html")));
+        // a transform comes first, and may return one
+        assertEquals("<i>3</i>", html(rendered("transforms << { if (it == 'triangle') new Shape(sides: 3) }\n'triangle'")));
+        assertEquals("mine", rendered("transforms << { if (it instanceof Shape) 'mine' }\nnew Square(sides: 4)").getData(MIMEType.TEXT_PLAIN));
+    }
+
+    @Test
+    void jvmReprsDisplayersShowWhatWouldOnlyBeText() {
+        kernel.evalBuilder("""
+                package jupyter
+                class Displayers {
+                    static <T> Map<String, String> display(T value) {
+                        value.class.array ? ['text/plain': value.toString()] : ['text/html': 'shown']
+                    }
+                }""").resolveMagics().eval();
+        assertEquals("shown", html(rendered("5")));
+        assertEquals("5", rendered("5").getData(MIMEType.TEXT_PLAIN));
+        assertTrue(html(rendered("[[a: 1]]")).contains("<th>a</th>"));
+        assertEquals("[1.5]", rendered("[1.5] as double[]").getData(MIMEType.TEXT_PLAIN)); // not [D@...
+        kernel.getRenderer().createRegistration(java.time.Year.class).preferring(MIMEType.APPLICATION_JSON)
+                .register((year, context) -> context.getOutputContainer().putData("application/x-year+json", "{}"));
+        assertFalse(rendered("java.time.Year.of(2026)").hasDataForType(MIMEType.TEXT_HTML));
+        assertEquals("shown", html(rendered("java.time.Month.MAY")));
+    }
+
+    @Test
     void swingComponentsAndIconsShowAsImages() throws Exception {
         DisplayData label = rendered("""
                 import javax.swing.*

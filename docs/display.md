@@ -146,6 +146,21 @@ Others who run your notebook won't have that file, so put any transforms it reli
 Transforms are code, and can do whatever a cell can, so only use ones you trust. The kernel looks for the file only in your home
 directory, never beside a notebook, so a repository you clone can't bring its own.
 
+## Libraries that show themselves
+
+Some libraries already say how their values should look in a notebook, and need nothing from you:
+
+* those with an `Extension` for [JJava](https://github.com/dflib/jjava)-based kernels like this one
+* those using [jvm-repr](https://github.com/jupyter/jvm-repr), which several JVM kernels share: objects that are a
+  `jupyter.AsDisplayData`, or whose type has a displayer registered with `jupyter.Displayers`
+
+Your own transforms come first. A registered displayer is asked only about what would otherwise show as plain text, so one for every
+list, say, doesn't take the place of the kernel's tables. To prefer it, use a transform:
+
+```groovy
+transforms << { if (it instanceof List) jupyter.Displayers.display(it) }
+```
+
 ## Animated GIFs
 
 Updating a picture in place animates it only while the cell runs. `saveGif` saves the frames as a GIF, which plays

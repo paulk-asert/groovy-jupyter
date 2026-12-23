@@ -77,7 +77,7 @@ public class GroovyEvaluator {
     public enum Syntax {COMPLETE, INCOMPLETE, INVALID}
 
     private final Binding binding = new Binding();
-    private final GroovyClassLoader loader;
+    private final SessionClassLoader loader;
     private final SessionDrivers drivers;
     private final SessionImports imports = new SessionImports();
     private Path transformsFile;
@@ -220,6 +220,18 @@ public class GroovyEvaluator {
         }
     }
 
+    private static final class SessionClassLoader extends GroovyClassLoader {
+
+        SessionClassLoader(ClassLoader parent, CompilerConfiguration config) {
+            super(parent, config);
+        }
+
+        Class<?> loaded(String name) {
+            Class<?> compiled = getClassCacheEntry(name);
+            return compiled != null ? compiled : findLoadedClass(name);
+        }
+    }
+
     public GroovyEvaluator(ClassLoader parent) {
         CompilerConfiguration config = new CompilerConfiguration();
         config.addCompilationCustomizers(
@@ -233,7 +245,7 @@ public class GroovyEvaluator {
             dir.mkdirs();
             config.setTargetDirectory(dir);
         }
-        this.loader = new GroovyClassLoader(new SessionParentClassLoader(parent), config);
+        this.loader = new SessionClassLoader(new SessionParentClassLoader(parent), config);
         this.drivers = new SessionDrivers(loader);
     }
 
@@ -243,6 +255,11 @@ public class GroovyEvaluator {
 
     public GroovyClassLoader getClassLoader() {
         return loader;
+    }
+
+    /** The class of that name, from a cell or a library, if the session has used it already, or null. */
+    Class<?> loadedClass(String name) {
+        return loader.loaded(name);
     }
 
     /** The imports later cells get, as a table: the name each binds, the import, where it came from. */

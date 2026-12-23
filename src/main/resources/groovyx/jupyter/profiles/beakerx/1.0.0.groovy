@@ -95,30 +95,49 @@ abstract class Displayer<T> {
 // %%
 package jupyter
 
-import org.dflib.jjava.jupyter.kernel.BaseKernel
-import org.dflib.jjava.jupyter.kernel.display.RenderContext
-
+/** The displayers the kernel asks, as it does jvm-repr's own, about values that it would only show as text. */
 class Displayers {
     private static final Map<Class, Displayer> DISPLAYERS = new java.util.concurrent.ConcurrentHashMap<>()
-    private static final ThreadLocal<RenderContext> RENDERING = new ThreadLocal<>()
+    private static final ThreadLocal<Map<String, String>> SHOWN = new ThreadLocal<>()
 
     /** Displays values of the type with the displayer, replacing an earlier one. */
     static <T> void register(Class<T> type, Displayer<T> displayer) {
-        if (DISPLAYERS.put(type, displayer) == null) {
-            BaseKernel.notebookKernel().renderer.createRegistration(type).register { value, context ->
-                def outer = RENDERING.get()
-                RENDERING.set(context)
-                try {
-                    DISPLAYERS[type].display(value).each { mime, data -> context.outputContainer.putData(mime, data) }
-                } finally {
-                    RENDERING.set(outer)
-                }
-            }
+        DISPLAYERS[type] = displayer
+    }
+
+    /** The value's representations, from the displayer for its nearest type. Empty if it has none. */
+    static Map<String, String> display(Object value) {
+        def displayer = find(value.getClass())
+        if (displayer == null) {
+            return [:]
+        }
+        def outer = SHOWN.get()
+        Map<String, String> shown = [:]
+        SHOWN.set(shown)
+        try {
+            shown + displayer.display(value)
+        } finally {
+            SHOWN.set(outer)
         }
     }
 
-    /** The value being displayed on this thread, or null: what a displayer displays itself belongs to that. */
-    static RenderContext rendering() { RENDERING.get() }
+    private static Displayer find(Class type) {
+        List<Class> types = [type]
+        for (int i = 0; i < types.size(); i++) {
+            def displayer = DISPLAYERS[types[i]]
+            if (displayer != null) {
+                return displayer
+            }
+            types.addAll(types[i].interfaces as List)
+            if (types[i].superclass != null) {
+                types << types[i].superclass
+            }
+        }
+        null
+    }
+
+    /** What has been shown for the value being displayed on this thread, to add to, or null if there's no such value. */
+    static Map<String, String> shown() { SHOWN.get() }
 }
 
 // %%
@@ -141,9 +160,9 @@ class TableDisplay {
     }
 
     void display() {
-        def context = Displayers.rendering()
-        if (context) {
-            context.outputContainer.putHTML(html)
+        def shown = Displayers.shown()
+        if (shown != null) {
+            shown['text/html'] = html
         } else {
             Notebook.displayHtml(html)
         }

@@ -23,22 +23,27 @@ import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 import org.dflib.jjava.jupyter.kernel.display.Renderer;
 import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
 
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Gives SVG from renderer extensions (e.g. {@code matrix-jupyter} charts) the same
  * PNG copy as {@code displaySvg}, unless the extension supplied a PNG itself.
- * Before that, a session's {@link OutputTransforms} have their say about what to show.
- * {@code renderAs} is left out of both: its caller asked for specific mime types.
+ * Before that, a session's {@link OutputTransforms} have their say about what to show, and after it
+ * a library's displayer ({@link JvmRepr}) does, if there'd otherwise be only text.
+ * {@code renderAs} is left out of all but the last: its caller asked for specific mime types.
  */
 final class SvgFallbackRenderer extends Renderer {
 
     private static final MIMEType PNG = MIMEType.parse("image/png");
 
     private OutputTransforms transforms;
+    private JvmRepr libraries;
 
-    void setTransforms(OutputTransforms transforms) {
+    void setSession(OutputTransforms transforms, JvmRepr libraries) {
         this.transforms = transforms;
+        this.libraries = libraries;
     }
 
     // render(Object) delegates here
@@ -46,6 +51,10 @@ final class SvgFallbackRenderer extends Renderer {
     public DisplayData render(Object value, Map<String, Object> params) {
         Object shown = value instanceof DisplayData || transforms == null ? value : transforms.apply(value);
         DisplayData data = shown instanceof DisplayData made ? made : super.render(plain(shown), params);
+        if (!(shown instanceof DisplayData) && data != null && libraries != null && libraries.inUse() && MimeBundle.isOnlyText(data)) {
+            DisplayData library = libraries.registered(shown);
+            data = library == null ? data : library;
+        }
         if (shown != value && !(shown instanceof DisplayData) && data != null && data.hasDataForType(PNG)) {
             data.putText(String.valueOf(value)); // says more than an image's own toString()
         }
@@ -59,7 +68,16 @@ final class SvgFallbackRenderer extends Renderer {
     // renderAs(Object, String...) delegates here
     @Override
     public DisplayData renderAs(Object value, Map<String, Object> params, String... types) {
-        return super.renderAs(plain(value), params, types);
+        DisplayData data = super.renderAs(plain(value), params, types);
+        List<MIMEType> missing = Stream.of(types).map(MIMEType::parse).filter(type -> !data.hasDataForType(type)).toList();
+        if (!missing.isEmpty()) {
+            DisplayData itself = JvmRepr.ofItself(value, value);
+            DisplayData library = itself != null || libraries == null ? itself : libraries.registered(value);
+            if (library != null) {
+                missing.stream().filter(library::hasDataForType).forEach(type -> data.putData(type, library.getData(type)));
+            }
+        }
+        return data;
     }
 
     /** A GString would be sent as a JSON object of its parts. */

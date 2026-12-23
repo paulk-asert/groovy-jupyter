@@ -19,6 +19,7 @@
 
 package groovyx.jupyter;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -29,6 +30,7 @@ import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -62,6 +64,15 @@ final class MimeBundle {
             data.putText(String.valueOf(value));
         }
         return data;
+    }
+
+    /** Whether there's nothing but plain text in {@code data}, which has no way to list what it has. */
+    static boolean isOnlyText(DisplayData data) {
+        if (data.hasDataForType(MIMEType.TEXT_HTML) || data.hasDataForType(MIMEType.IMAGE_PNG)) {
+            return false; // the usual cases, sooner
+        }
+        JsonElement contents = new Gson().toJsonTree(data).getAsJsonObject().get("data");
+        return contents instanceof JsonObject types && types.keySet().equals(Set.of("text/plain"));
     }
 
     private static Object content(String mime, Object content) {

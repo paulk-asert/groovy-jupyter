@@ -255,6 +255,19 @@ class BeakerXProfileTest {
             assertEquals("en_GB", out.getData(MIMEType.TEXT_PLAIN));
             out = kernel.evalBuilder("Currency.getInstance('AUD')").resolveMagics().renderResults().eval();
             assertEquals("*AUD*", out.getData(MIMEType.TEXT_MARKDOWN));
+            assertEquals("*AUD*", kernel.getRenderer().renderAs(java.util.Currency.getInstance("AUD"), "text/markdown").getData(MIMEType.TEXT_MARKDOWN));
+
+            // ImageJ has one for every list: it shows those the kernel has nothing better for
+            evaluator.eval("""
+                    jupyter.Displayers.register(Iterable, new jupyter.Displayer<Iterable>() {
+                        Map<String, String> display(Iterable value) { ['text/html': 'a list'] }
+                    })
+                    OutputCell.HIDDEN""");
+            out = kernel.evalBuilder("[[a: 1]]").resolveMagics().renderResults().eval();
+            assertTrue(String.valueOf(out.getData(MIMEType.TEXT_HTML)).contains("<th>a</th>"));
+            out = kernel.evalBuilder("[1, 2]").resolveMagics().renderResults().eval();
+            assertEquals("a list", out.getData(MIMEType.TEXT_HTML));
+            assertEquals("[1, 2]", out.getData(MIMEType.TEXT_PLAIN));
         } finally {
             kernel.onShutdown(false);
         }
