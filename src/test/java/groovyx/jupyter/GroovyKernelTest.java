@@ -22,9 +22,12 @@ import org.dflib.jjava.jupyter.kernel.BaseKernel;
 import org.dflib.jjava.jupyter.kernel.ReplacementOptions;
 import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -382,6 +385,53 @@ class GroovyKernelTest {
         assertTrue(large.contains("showing first 100 of 200 rows") && large.contains("showing first 50 of 784 columns"), large.substring(large.length() - 200));
         assertFalse(rendered("new int[2][0]").hasDataForType(MIMEType.TEXT_HTML));
         assertFalse(rendered("Object.newInstance()").hasDataForType(MIMEType.TEXT_HTML));
+    }
+
+    @AfterEach
+    void defaultDisplaySettings() {
+        Map<String, Object> defaults = new HashMap<>();
+        defaults.put("rows", null);
+        defaults.put("decimals", null);
+        assertEquals(100, Notebook.displaySettings(defaults).get("rows"));
+    }
+
+    @Test
+    void displaySettingsLimitRows() {
+        String rows = "(1..150).collect { [n: it] }";
+        assertTrue(html(rendered(rows)).contains("showing first 100 of 150 rows"));
+        rendered("displaySettings rows: 2");
+        assertEquals("<table><thead><tr><th>n</th></tr></thead><tbody><tr><td>1</td></tr><tr><td>2</td></tr></tbody></table>"
+                + "<p><em>… showing first 2 of 150 rows</em></p>", html(rendered(rows)));
+        for (String other : new String[]{"(1..150).collectEntries { [it, it] }", "GQ { from n in 1..150 select n }", "new int[150][1]",
+                "record Row(int n) {}\n(1..150).collect { new Row(it) }"}) {
+            String html = html(rendered(other));
+            assertTrue(html.contains("showing first 2 of 150 rows") && html.split("<td>1?[0-9]</td>").length <= 5, html);
+        }
+        rendered("displaySettings rows: 0");
+        assertTrue(html(rendered(rows)).endsWith("<td>150</td></tr></tbody></table>"));
+        assertEquals("{rows=0, decimals=null}", String.valueOf(kernel.evalBuilder("displaySettings()").resolveMagics().eval()));
+    }
+
+    @Test
+    void displaySettingsRoundNumbers() {
+        kernel.evalBuilder("displaySettings decimals: 2").resolveMagics().eval();
+        assertEquals("[2.50, 1.01, -0.33, NaN, 1.0E300]",
+                rendered("[2.5, 1.005, -1 / 3, Double.NaN, 1e300] as double[]").getData(MIMEType.TEXT_PLAIN));
+        String row = html(rendered("[[f: 0.1f, d: 3.14159d, b: 2.675, whole: 7, text: '1.234', none: null]]"));
+        assertTrue(row.contains("<td>0.10</td><td>3.14</td><td>2.68</td><td>7</td><td>1.234</td><td>null</td>"), row);
+        kernel.evalBuilder("displaySettings rows: 5").resolveMagics().eval(); // leaves decimals alone
+        assertTrue(html(rendered("[[1.234d] as double[]]")).contains("<td>1.23</td>"));
+        kernel.evalBuilder("displaySettings decimals: null").resolveMagics().eval();
+        assertTrue(html(rendered("[[1.234d] as double[]]")).contains("<td>1.234</td>"));
+    }
+
+    @Test
+    void wrongDisplaySettingsChangeNothing() {
+        for (String wrong : new String[]{"rows: 5, columns: 3", "rows: 5, decimals: -1", "rows: 5, decimals: 21", "rows: 'all'", "rows: 2.5"}) {
+            String shown = errorFrom("displaySettings " + wrong);
+            assertTrue(shown.contains("IllegalArgumentException"), shown);
+            assertEquals(100, Notebook.displaySettings().get("rows"));
+        }
     }
 
     @Test

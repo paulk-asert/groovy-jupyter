@@ -104,6 +104,26 @@ public class Notebook extends BaseNotebookStatics {
         return evaluator.importsTable();
     }
 
+    /**
+     * How tables and arrays show from now on: {@code displaySettings rows: 20, decimals: 2}.
+     * A setting that's left out stays as it was, and null puts its default back.
+     * <ul>
+     *   <li>{@code rows}: how many rows a table shows, 100 by default, or 0 for all of them</li>
+     *   <li>{@code decimals}: how many decimal places floating-point and decimal numbers are
+     *       rounded to, from 0 to 20; by default they show as they are</li>
+     * </ul>
+     *
+     * @return all the settings
+     */
+    public static Map<String, Object> displaySettings(Map<String, ?> settings) {
+        return GroovyDisplays.settings(settings);
+    }
+
+    /** The settings {@link #displaySettings(Map)} changes. */
+    public static Map<String, Object> displaySettings() {
+        return GroovyDisplays.settings(Map.of());
+    }
+
     private static Profiles sessionProfiles() {
         GroovyEvaluator evaluator = GroovyEvaluator.current();
         if (evaluator == null) {

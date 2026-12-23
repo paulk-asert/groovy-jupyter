@@ -31,9 +31,27 @@ display more along the way.
 * A GINQ result shows as a table, with a column for each selected value.
 * A two-dimensional array, or a list of arrays, shows as a grid of values, up to 50 columns wide.
 
-Tables show their first 100 rows and say how many there are. Other arrays show as text, such as
+Tables show their first 100 rows, unless you [change that](#settings), and say how many there are. Other arrays show as text, such as
 `[1.5, 2.5]`, up to 100 values. Everything also comes as plain
 text, for console frontends.
+
+### Settings
+
+`displaySettings` changes how many rows tables show, and rounds the numbers in tables and arrays:
+
+```groovy
+displaySettings rows: 20, decimals: 2
+```
+
+* `rows`: the most rows a table shows, or 0 for all of them, which can make for a very large notebook. The default is 100.
+* `decimals`: how many decimal places to round to, so that 2.5 shows as 2.50. Only what's shown is rounded, and whole-number
+  types such as `int` stay whole. By default, numbers show in full.
+
+They last for the session. A setting you leave out stays as it was, `null` puts its default back, and `displaySettings()` shows them
+all.
+
+Both also apply to DFLib's data frames, in the `dflib` profile. Tablesaw's tables take `rows`, but each of their columns formats its
+own numbers. Matrix draws its own tables, so neither applies to those.
 
 ## Display helpers
 

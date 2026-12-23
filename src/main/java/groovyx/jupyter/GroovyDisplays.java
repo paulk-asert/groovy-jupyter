@@ -26,8 +26,11 @@ import org.dflib.jjava.jupyter.kernel.display.mime.MIMEType;
 import java.lang.reflect.Array;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.RecordComponent;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -49,12 +52,18 @@ import java.util.function.BiFunction;
  */
 public final class GroovyDisplays {
 
-    static final int MAX_ROWS = 100;
+    private static final int DEFAULT_ROWS = 100;
+    private static final int MAX_VALUES = 100; // of an array shown as text
+    private static final int MAX_DECIMALS = 20;
     private static final int MAX_GRID_COLUMNS = 50;
     private static final int MAX_DEPTH = 8;
 
     private static final String GINQ_QUERYABLE =
             "org.apache.groovy.ginq.provider.collection.runtime.Queryable";
+
+    // Notebook.displaySettings: for the whole JVM, as there's one kernel in it
+    private static volatile int maxRows = DEFAULT_ROWS;
+    private static volatile Integer decimals; // null to leave numbers as they are
 
     private GroovyDisplays() {
     }
@@ -79,6 +88,37 @@ public final class GroovyDisplays {
         } catch (ClassNotFoundException ignored) {
             // groovy-ginq not on the classpath; nothing to register
         }
+    }
+
+    /** Changes the settings given, all or none, and returns them all. See {@link Notebook#displaySettings(Map)}. */
+    static synchronized Map<String, Object> settings(Map<String, ?> changes) {
+        Integer rows = maxRows;
+        Integer places = decimals;
+        for (Map.Entry<String, ?> change : changes.entrySet()) {
+            switch (change.getKey()) {
+                case "rows" -> {
+                    Integer value = wholeNumber(change, Integer.MAX_VALUE);
+                    rows = value == null ? DEFAULT_ROWS : value == 0 ? Integer.MAX_VALUE : value;
+                }
+                case "decimals" -> places = wholeNumber(change, MAX_DECIMALS);
+                default -> throw new IllegalArgumentException("no display setting '" + change.getKey() + "': there are rows and decimals");
+            }
+        }
+        maxRows = rows;
+        decimals = places;
+        Map<String, Object> all = new LinkedHashMap<>();
+        all.put("rows", rows == Integer.MAX_VALUE ? 0 : rows);
+        all.put("decimals", places);
+        return all;
+    }
+
+    private static Integer wholeNumber(Map.Entry<String, ?> setting, int most) {
+        Object value = setting.getValue();
+        if (value == null || value instanceof Integer number && number >= 0 && number <= most) {
+            return (Integer) value;
+        }
+        throw new IllegalArgumentException(setting.getKey() + " should be a whole number"
+                + (most == Integer.MAX_VALUE ? ", 0 or more" : " from 0 to " + most) + ", or null for the default, not " + value);
     }
 
     /**
@@ -129,6 +169,9 @@ public final class GroovyDisplays {
         if (value instanceof char[] chars) {
             return new String(chars);
         }
+        if (value instanceof Double || value instanceof Float || value instanceof BigDecimal) {
+            return number((Number) value);
+        }
         boolean array = isArray(value);
         if (!array && !(value instanceof List<?> list && list.stream().anyMatch(GroovyDisplays::isArray))) {
             return String.valueOf(value);
@@ -138,11 +181,23 @@ public final class GroovyDisplays {
         }
         int size = array ? Array.getLength(value) : ((List<?>) value).size();
         StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < Math.min(size, MAX_ROWS); i++) {
+        for (int i = 0; i < Math.min(size, MAX_VALUES); i++) {
             Object element = array ? Array.get(value, i) : ((List<?>) value).get(i);
             sb.append(i == 0 ? "" : ", ").append(text(element, depth + 1));
         }
-        return sb.append(size > MAX_ROWS ? ", … (" + size + " in all)]" : "]").toString();
+        return sb.append(size > MAX_VALUES ? ", … (" + size + " in all)]" : "]").toString();
+    }
+
+    private static String number(Number value) {
+        Integer places = decimals;
+        double size = Math.abs(value.doubleValue());
+        // rounding is no help with a number too large to have decimals, nor with NaN or infinity
+        if (places == null || !(size < 1e15)) {
+            return value.toString();
+        }
+        // from a float or double's own digits, so that 1.005 is a tie, as it looks
+        BigDecimal exact = value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
+        return exact.setScale(places, RoundingMode.HALF_UP).toPlainString();
     }
 
     /** An HTML table for a list of arrays of plain values, as a matrix is; returns null if it isn't one. */
@@ -157,7 +212,7 @@ public final class GroovyDisplays {
         }
         int shownColumns = Math.min(columns, MAX_GRID_COLUMNS);
         StringBuilder sb = new StringBuilder("<table><tbody>");
-        for (Object row : rows.subList(0, Math.min(rows.size(), MAX_ROWS))) {
+        for (Object row : rows.subList(0, Math.min(rows.size(), maxRows))) {
             sb.append("<tr>");
             for (int column = 0; column < shownColumns; column++) {
                 sb.append("<td>").append(column < Array.getLength(row) ? escape(Array.get(row, column)) : "").append("</td>");
@@ -177,7 +232,7 @@ public final class GroovyDisplays {
             StringBuilder sb = new StringBuilder("<table><thead><tr><th>key</th><th>value</th></tr></thead><tbody>");
             int shown = 0;
             for (Map.Entry<?, ?> e : map.entrySet()) {
-                if (shown++ == MAX_ROWS) {
+                if (shown++ == maxRows) {
                     break;
                 }
                 sb.append("<tr><td>").append(escape(e.getKey()))
@@ -197,7 +252,7 @@ public final class GroovyDisplays {
             StringBuilder sb = new StringBuilder("<table><tbody>");
             int shown = 0;
             for (Object row : rows) {
-                if (shown++ == MAX_ROWS) {
+                if (shown++ == maxRows) {
                     break;
                 }
                 sb.append("<tr><td>").append(escape(row)).append("</td></tr>");
@@ -228,7 +283,7 @@ public final class GroovyDisplays {
             if (columnsOf(row) == null) {
                 return null;
             }
-            if (shown++ < MAX_ROWS) {
+            if (shown++ < maxRows) {
                 sample.add(row);
             }
             names.addAll(columnsOf(row));
@@ -265,7 +320,7 @@ public final class GroovyDisplays {
             sb.append("<th>").append(escape(column)).append("</th>");
         }
         sb.append("</tr></thead><tbody>");
-        for (int row = 0; row < Math.min(rowCount, MAX_ROWS); row++) {
+        for (int row = 0; row < Math.min(rowCount, maxRows); row++) {
             sb.append("<tr>");
             for (int column = 0; column < columns.size(); column++) {
                 sb.append("<td>").append(escape(cell.apply(row, column))).append("</td>");
@@ -307,8 +362,8 @@ public final class GroovyDisplays {
     }
 
     private static void appendTruncationNote(StringBuilder sb, int totalRows) {
-        if (totalRows > MAX_ROWS) {
-            sb.append("<p><em>… showing first ").append(MAX_ROWS)
+        if (totalRows > maxRows) {
+            sb.append("<p><em>… showing first ").append(maxRows)
                     .append(" of ").append(totalRows).append(" rows</em></p>");
         }
     }
