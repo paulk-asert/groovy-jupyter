@@ -129,6 +129,8 @@ transforms << { result ->
 }
 ```
 
+Charts from libraries that draw with Java's own graphics show the same way: there are [profiles for XChart and JFreeChart](profiles.md#xchart-and-jfreechart).
+
 They are only pictures: buttons in them can't be clicked. For those, see [Widgets](#widgets).
 
 ### In every notebook

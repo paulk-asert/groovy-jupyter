@@ -41,6 +41,7 @@ profiles()   // what's available and what's loaded, as a table
 | `djl` | [DJL](https://djl.ai/) running PyTorch (TorchScript) models on the CPU, with PyTorch's native libraries for this machine only; `Classifications` show as a table and `Image` as a picture |
 | `imagej` | [ImageJ](https://imagej.net/) image processing, as `ij`, with images shown as pictures (see [ImageJ](#imagej)) |
 | `javafx` | [JavaFX](https://openjfx.io/) charts and controls, shown as pictures, with no window or display needed (JDK 25+; see [JavaFX](#javafx)) |
+| `jfreechart`, `xchart` | From 0.5.0: [JFreeChart](https://www.jfree.org/jfreechart/) and [XChart](https://knowm.org/open-source/xchart/) charts, shown as pictures (see [XChart and JFreeChart](#xchart-and-jfreechart)) |
 | `matrix` | Matrix tables, statistics and charts, at the versions its BOM pins together |
 | `tablesaw` | Tablesaw data frames, shown as HTML tables |
 | `dflib` | DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+) |
@@ -273,6 +274,30 @@ The [butterflies](../notebooks/butterflies.ipynb) notebook builds a panel this w
   that's where JavaFX can use a GPU without a display. The [shapes3d](../notebooks/shapes3d.ipynb) notebook is an example.
 * On Linux it needs the Pango library and a font: on Debian and Ubuntu, `apt install libpangoft2-1.0-0` brings both.
 * `onFx { ... }` runs code on JavaFX's own thread, which it insists on for windows. Nodes that aren't in one don't need it.
+
+## XChart and JFreeChart
+
+These draw charts with Java's own graphics, and much Java and Groovy code has used them. Their profiles show a chart as a picture when it's a cell's
+result, or you `display` it:
+
+```groovy
+profile 'xchart'
+```
+
+```groovy
+QuickChart.getChart('Squares', 'x', 'y', 'x²', [1, 2, 3, 4], [1, 4, 9, 16])
+```
+
+An XChart chart has a size of its own. A JFreeChart one, with `profile 'jfreechart'`, shows at 600 by 400, or whatever you ask for with
+`chartPicture(chart, 900, 300)`.
+
+* **Code written for a window:** put the chart in place of `new SwingWrapper(chart).displayChart()`, or of the frame around a JFreeChart one. Otherwise a
+  window opens, or on a server without a display, such as Binder, there's a `HeadlessException`.
+* **Several together:** put JFreeChart's `new ChartPanel(chart, false)` in a Swing panel, and that shows too. XChart's `XChartPanel` needs a display.
+* **Animations:** `chart.createBufferedImage(600, 400)`, or XChart's `BitmapEncoder.getBufferedImage(chart)`, is a frame for
+  [`saveGif`](display.md#animated-gifs).
+
+They're pictures, so there's nothing to point at. For charts with that, use Vega-Lite or [Plotly](display.md#plotly-charts).
 
 ## Python
 
