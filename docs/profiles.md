@@ -38,6 +38,7 @@ profiles()   // what's available and what's loaded, as a table
 | `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
 | `dl4j` | DeepLearning4j, with ND4J's native libraries for this machine only |
 | `djl` | [DJL](https://djl.ai/) running PyTorch (TorchScript) models on the CPU, with PyTorch's native libraries for this machine only; `Classifications` show as a table and `Image` as a picture |
+| `imagej` | [ImageJ](https://imagej.net/) image processing, as `ij`, with images shown as pictures (see [ImageJ](#imagej)) |
 | `matrix` | Matrix tables, statistics and charts, at the versions its BOM pins together |
 | `tablesaw` | Tablesaw data frames, shown as HTML tables |
 | `dflib` | DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+) |
@@ -136,6 +137,26 @@ duckdb.rows "select Distillery, Smoky from 'whisky.csv' where Smoky >= $minimum"
 
 For a database in a file, set `duckdbUrl = 'jdbc:duckdb:data.duckdb'` before loading the profile.
 There's no `sql '...'` helper, as the Spark profiles have, so the two never clash.
+
+## ImageJ
+
+`profile 'imagej'` starts [ImageJ2](https://imagej.net/), the scientific image processing library, as `ij`. Its images show as pictures:
+
+```groovy
+image = ij.io().open('https://imagej.net/images/clown.png')
+blurred = ij.op().filter().gauss(image, [4, 4, 0] as double[])
+```
+
+`ij.op().help('gauss')` says how to call an operation, and `ij.notebook().display([[before: image, after: blurred]])` shows images side by
+side. The [blobs](../notebooks/blobs.ipynb) notebook is an example.
+
+The profile has what a notebook needs of ImageJ, about 30 MB: its Ops library, and SCIFIO to read and write files. It leaves out the
+windows, the script editor and the updater, and has no Fiji plugins. It stays with ImageJ 2.15.0, as ImageJ's notebook support can't
+yet show every image in later releases. The libraries come from SciJava's repository, not Maven Central. The first load can take
+a minute or two to download them.
+
+If you'd rather work in Python, with NumPy or scikit-image say, use [PyImageJ](https://py.imagej.net/) in a Python notebook. It starts a
+JVM of its own, so it isn't meant for `%%python` cells here.
 
 ## Python
 

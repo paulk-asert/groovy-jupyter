@@ -19,7 +19,8 @@
 
 // ./gradlew profileUpdates notebookUpdates: later releases of what the profiles grab, and of what the
 // notebooks do, which plugins that check a build's own dependencies can't see. They only report. Not
-// covered: versions worked out at run time, such as Groovy's own modules, which follow the kernel's.
+// covered: versions worked out at run time, such as Groovy's own modules, which follow the kernel's, and
+// ImageJ's, which go together as SciJava's list (pom-scijava) has them.
 
 /** Orders versions: by number, and 1.0-rc before 1.0 before 1.0.1. */
 class VersionOrder implements Comparator<String> {
