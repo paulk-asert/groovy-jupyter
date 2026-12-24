@@ -147,6 +147,8 @@ Interrupting a cell stops its queries on a Spark Connect server. For the `spark`
 * **A cell whose jobs take a while shows how far they are**: how many tasks are done, of those known so far, as Spark
   works out later steps as it goes. For none of that, set `sparkProgress = false` before loading the profile.
 
+![A bar fills as Spark finishes a query's 96 tasks, then the answer shows](../demos/spark.gif)
+
 ## DuckDB
 
 `profile 'duckdb'` opens an in-memory [DuckDB](https://duckdb.org/) database as `duckdb`, a Groovy

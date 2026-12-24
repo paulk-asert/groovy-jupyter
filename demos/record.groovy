@@ -70,7 +70,7 @@ class Demo {
     static Demo read(File file) {
         def demo = new Demo(name: file.name - '.groovy')
         file.eachLine { line ->
-            def settings = { it.trim().split(/\s+/).findAll().collectEntries { it.split('=', 2) as List } }
+            def settings = { it.trim().split(/\s+/).findAll().collectEntries { def (k, v) = it.split('=', 2) as List; [k, v] } }
             if (line.startsWith('// %demo')) demo.options += settings(line - '// %demo')
             else if (line.startsWith('// %%')) demo.cells << [options: settings(line - '// %%'), lines: []]
             else if (demo.cells) demo.cells[-1].lines << line
@@ -90,7 +90,7 @@ class Recorder {
         const style = document.createElement('style')
         style.textContent = `#top-panel-wrapper, #menu-panel-wrapper, #jp-top-panel, #top-panel, #menu-panel, #jp-main-statusbar,
             #spacer-widget-top, #jp-left-stack, #jp-right-stack, .jp-Toolbar, .jp-SideBar, .jp-cell-toolbar, .jp-Notebook-footer,
-            .jp-Collapser, .Toastify, .lm-TabBar, .lm-MenuBar {display: none !important}
+            .jp-Collapser, .Toastify, .lm-TabBar, .lm-MenuBar, .demo-hidden {display: none !important}
             #demo-pointer {position: fixed; z-index: 99999; pointer-events: none; width: 14px; height: 14px; border-radius: 50%;
             background: #e6006688; border: 2px solid #e60066; display: none}`
         document.head.append(style)
@@ -149,6 +149,8 @@ class Recorder {
             top = page.locator('.jp-Notebook .jp-Cell').first().boundingBox().y - 6
             width += Demo.WIDTH - (box.width as int)
         }
+        def (offcamera, filmed) = demo.cells.split { it.options.containsKey('offcamera') }
+        offcamera.each { cell -> run(demo, cell, page, browser, 0) }
         def frames = []
         def cdp = browser.driver.context.newCDPSession(page)
         cdp.on('Page.screencastFrame') { JsonObject frame ->
@@ -156,7 +158,7 @@ class Recorder {
             cdp.send('Page.screencastFrameAck', json(sessionId: frame.get('sessionId').asInt))
         }
         cdp.send('Page.startScreencast', json(format: 'png'))
-        demo.cells.eachWithIndex { cell, i -> run(demo, cell, page, browser, i) }
+        filmed.eachWithIndex { cell, i -> run(demo, cell, page, browser, i) }
         cdp.send('Page.stopScreencast')
 
         // how long each frame shows, with long pauses cut short
@@ -171,7 +173,7 @@ class Recorder {
     }
 
     private void run(Demo demo, Map cell, Page page, Browser browser, int index) {
-        def element = page.locator('.jp-Notebook .jp-Cell').nth(index)
+        def element = page.locator('.jp-Notebook .jp-Cell:not(.demo-hidden)').nth(index)
         def typing = new Keyboard.TypeOptions().setDelay((demo.options.typing ?: 25) as double)
         cell.lines.eachWithIndex { line, i ->
             if (i) {
@@ -192,9 +194,15 @@ class Recorder {
         page.keyboard().press('Shift+Enter')
         def prompt = element.locator('.jp-InputPrompt').first()
         page.waitForCondition({ follow(element); prompt.innerText() ==~ /\[\d+\]:/ } as BooleanSupplier, new Page.WaitForConditionOptions().setTimeout(120_000))
-        def failure = element.locator('[data-mime-type="application/vnd.jupyter.error"], [data-mime-type="application/vnd.jupyter.stderr"]')
+        def failure = element.locator('[data-mime-type="application/vnd.jupyter.error"]' +
+                (cell.options.containsKey('offcamera') ? '' : ', [data-mime-type="application/vnd.jupyter.stderr"]'))
         if (failure.count()) {
             throw new IllegalStateException("$demo.name: cell ${index + 1} failed: ${failure.first().innerText()}")
+        }
+        if (cell.options.containsKey('offcamera')) {
+            element.evaluate("cell => cell.classList.add('demo-hidden')")
+            page.waitForTimeout(500)
+            return
         }
         if (cell.options.wait) {
             page.locator(cell.options.wait).first().waitFor()

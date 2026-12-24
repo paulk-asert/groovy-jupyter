@@ -46,12 +46,15 @@ Apache's repository. Move it to a release once there is one.
 `zeppelin.png` isn't recorded by the script: it's a screenshot of a note in Zeppelin 0.12.1, for
 [docs/zeppelin.md](../docs/zeppelin.md). Nor is `groovy-fx.png`: it's what the `groovy-fx` cell in [docs/profiles.md](../docs/profiles.md#javafx) shows.
 
+The spark demo's kernel needs [Spark's JVM flags](../docs/jvm-flags.md).
+
 ## Demo scripts
 
 `// %%` starts a cell, and can be followed by options:
 
 * `pause=2000`: how long to wait after the cell ran, in milliseconds
 * `wait=.js-plotly-plot`: a CSS selector to wait for, for output that takes a moment to draw
+* `offcamera`: run the cell before recording starts, then hide it, with whatever it logs. For setup, in cells before the others
 * `drag=.noUi-handle:165,-95`: drag the element a selector finds sideways, by each distance in turn
 
 `// %demo height=440 typing=12`, before the first cell, sets the height of the window, and the milliseconds
