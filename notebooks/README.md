@@ -40,7 +40,7 @@ which they say at the top.
 | [whisky](whisky.ipynb) | Clustering Scotch whiskies by flavour with Smile, and GINQ | 25+ |
 | [whisky-matrix](whisky-matrix.ipynb) | The same with Matrix's tables and charts | 25+ |
 | [whisky-jitnn](whisky-jitnn.ipynb) | k-means, PCA, t-SNE and an autoencoder with jitNN | 22+ |
-| [whisky-jfreechart](whisky-jfreechart.ipynb) | From 0.5.0: if you like this whisky, try... Flavours as spider charts with JFreeChart, and groups with Hipparchus | 21+ |
+| [whisky-jfreechart](whisky-jfreechart.ipynb) | If you like this whisky, try... Flavours as spider charts with JFreeChart, and groups with Hipparchus | 21+ |
 | [whisky-python](whisky-python.ipynb) | Experimental: Groovy and Python in one notebook, with a seaborn heatmap; needs Python with pandas, seaborn and SciPy, so not on Binder | 17+ |
 | [iris](iris.ipynb) | Classifying iris flowers with k-nearest neighbours, using Smile | 25+ |
 | [iris-jitnn](iris-jitnn.ipynb) | The same with jitNN | 22+ |
@@ -68,14 +68,14 @@ which they say at the top.
 | [candles](candles.ipynb) | Did COVID-19 change scented candle reviews? Excel with Apache Fesod, and Vega-Lite charts | 17+ |
 | [candles-svg](candles-svg.ipynb) | The same with hand-rolled SVG charts | 17+ |
 | [candles-beakerx](candles-beakerx.ipynb) | The original BeakerX notebook, run unchanged with `profile 'beakerx'` | 17+ |
-| [fruit](fruit.ipynb) | From 0.5.0: fruit salad with Eclipse Collections: multimaps, bags and partitions, and what colour a peach really is | 17+ |
+| [fruit](fruit.ipynb) | Fruit salad with Eclipse Collections: multimaps, bags and partitions, and what colour a peach really is | 17+ |
 
 ## Maths and puzzles
 
 | Notebook | What it shows | JDK |
 |---|---|---|
 | [constraints](constraints.ipynb) | Watching a constraint solver think: Choco solves SEND + MORE = MONEY, and records each step for an animation and a search tree | 17+ |
-| [puzzles](puzzles.ipynb) | From 0.5.0: eight queens, sudoku, knights and knaves, the shortest ruler and unsellable nuggets, all solved by Choco | 17+ |
+| [puzzles](puzzles.ipynb) | Eight queens, sudoku, knights and knaves, the shortest ruler and unsellable nuggets, all solved by Choco | 17+ |
 | [diet](diet.ipynb) | The cheapest healthy plate: linear programming with Hipparchus, and how the plate changes as a limit moves | 21+ |
 | [kalman](kalman.ipynb) | Kalman filters for old-fashioned games, with moles: dodging a catapulted turnip and tracking a kart, using Hipparchus | 21+ |
 | [matrices](matrices.ipynb) | Fibonacci's rabbits, kangaroos and shapes with Commons Math and EJML, their matrices shown as maths by an output transform | 17+ |

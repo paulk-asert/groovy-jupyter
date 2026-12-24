@@ -98,7 +98,7 @@ notebook.
 
 ## Behind a proxy
 
-From 0.5.0, if `https_proxy` or `http_proxy` is set where Jupyter starts, the kernel uses that proxy for `@Grab`, profiles and
+If `https_proxy` or `http_proxy` is set where Jupyter starts, the kernel uses that proxy for `@Grab`, profiles and
 Java's own connections, and goes straight to the hosts in `no_proxy`. The JVM's own properties, such as
 `-Dhttps.proxyHost=...` in `argv`, work too, and win. Proxies that need a password aren't supported, nor, with Groovy 6, are
 repositories that a notebook adds with `@GrabResolver`.

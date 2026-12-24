@@ -23,8 +23,8 @@ groovy-jupyter is an [Apache Groovy](https://groovy.apache.org/) kernel for [Jup
 cells, run them in any order, and keep the results, notes and charts beside the code, in one page you can share. If you know Java,
 you already know enough Groovy to start.
 
-These pages describe the kernel in development, and say "from 0.5.0" of what isn't released yet. Here are the
-[docs for 0.4.0](https://github.com/paulk-asert/groovy-jupyter/tree/v0.4.0/docs), the latest release.
+These pages describe the kernel in development, and say "from 0.6.0" of what isn't released yet. Here are the
+[docs for 0.5.0](https://github.com/paulk-asert/groovy-jupyter/tree/v0.5.0/docs), the latest release.
 
 ## Start here
 

@@ -41,15 +41,15 @@ profiles()   // what's available and what's loaded, as a table
 | `djl` | [DJL](https://djl.ai/) running PyTorch (TorchScript) models on the CPU, with PyTorch's native libraries for this machine only; `Classifications` show as a table and `Image` as a picture |
 | `imagej` | [ImageJ](https://imagej.net/) image processing, as `ij`, with images shown as pictures (see [ImageJ](#imagej)) |
 | `javafx` | [JavaFX](https://openjfx.io/) charts and controls, shown as pictures, with no window or display needed (JDK 25+; see [JavaFX](#javafx)) |
-| `jfreechart`, `xchart` | From 0.5.0: [JFreeChart](https://www.jfree.org/jfreechart/) and [XChart](https://knowm.org/open-source/xchart/) charts, shown as pictures (see [XChart and JFreeChart](#xchart-and-jfreechart)) |
+| `jfreechart`, `xchart` | [JFreeChart](https://www.jfree.org/jfreechart/) and [XChart](https://knowm.org/open-source/xchart/) charts, shown as pictures (see [XChart and JFreeChart](#xchart-and-jfreechart)) |
 | `matrix` | Matrix tables, statistics and charts, at the versions its BOM pins together |
 | `tablesaw` | Tablesaw data frames, shown as HTML tables |
 | `dflib` | DFLib data frames for CSV, Excel, Parquet and more, with ECharts charts (JDK 21+) |
-| `eclipse-collections` | From 0.5.0: [Eclipse Collections](https://eclipse.dev/collections/), with bags, multimaps, partitions and primitive maps shown as tables (see [Eclipse Collections](#eclipse-collections)) |
+| `eclipse-collections` | [Eclipse Collections](https://eclipse.dev/collections/), with bags, multimaps, partitions and primitive maps shown as tables (see [Eclipse Collections](#eclipse-collections)) |
 | `slf4j-quiet` | SLF4J logging at warnings and errors, and `logLevel(...)` to see more (see [Logging](#logging)) |
 | `slf4j-fallback` | As `slf4j-quiet`, but only if you haven't chosen a backend; profiles whose libraries log use it |
 | `log4j-quiet` | As `slf4j-quiet`, and Log4j 2 API logging (Apache POI's) sent through it |
-| `choco` | From 0.5.0: [Choco](https://choco-solver.org/) constraint solving, with solutions, variables and models shown as tables (see [Choco](#choco)) |
+| `choco` | [Choco](https://choco-solver.org/) constraint solving, with solutions, variables and models shown as tables (see [Choco](#choco)) |
 | `duckdb` | [DuckDB](https://duckdb.org/) as `duckdb`, a Groovy `Sql` on an in-memory database: `duckdb.rows 'select ...'` shows a table |
 | `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |

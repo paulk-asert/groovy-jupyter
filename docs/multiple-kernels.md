@@ -29,13 +29,11 @@ A kernel brings its own Groovy. Whatever `groovy` you've installed, or switched 
 Groovy 7 is in alpha, so its kernel is a preview. It adds completion and tooltips from Groovy's own language server, and the
 [`groovy-fx`](profiles.md#javafx) profile.
 
-From 0.5.0, each [release](https://github.com/paulk-asert/groovy-jupyter/releases/latest) has a zip for it. Unzip it, then:
+Each [release](https://github.com/paulk-asert/groovy-jupyter/releases/latest) has a zip for it. Unzip it, then:
 
 ```
 jupyter kernelspec install groovy-jupyter-kernelspec-groovy7-<version> --user --name groovy7
 ```
-
-For 0.4.0, [build it from source](building.md#for-groovy-7).
 
 ## Switching between kernels
 
@@ -54,8 +52,6 @@ for the kernel that most of your notebooks should open with, and have a notebook
 
 [Some libraries need a newer JDK](installing.md#choosing-a-jdk), and some don't work on the newest.
 
-### From 0.5.0
-
 The kernel can install itself, for the JDK you run it with. In the folder where you unzipped the release:
 
 ```
@@ -72,11 +68,6 @@ afterwards. The options are:
 | `--java` | the `java` that runs the kernel | the one running the command |
 | `--java-opt` | a [JVM flag](jvm-flags.md), such as `--java-opt=-Xmx8g`; repeat it for more | the usual two flags |
 | `--force` | replaces a kernel of the same name, along with any changes to its `kernel.json` | it stops instead |
-
-### With 0.4.0
-
-Install the zip once for each JDK, each with its own `--name`. Then, in each `kernel.json` (`jupyter kernelspec list` shows where they
-are), set the first entry of `argv` to the full path of that JDK's `java`, and give `display_name` a value of its own.
 
 ## With SDKMAN! or JBang
 
