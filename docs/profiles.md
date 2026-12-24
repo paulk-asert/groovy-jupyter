@@ -110,11 +110,35 @@ interrupted: `GroovyEvaluator.current().addCellListener(...)` takes a
 
 ## Settings
 
-A profile can read a variable set before it loads, for choices that don't change
-what it grabs. `sparkRemote = 'sc://host:15002'` before `profile 'spark-connect'` picks the server
-(else `SPARK_REMOTE`, else `sc://localhost:15002`), and `tornadoDriver = 'opencl'` before
-`profile 'jitnn-gpu'` picks the GPU driver (else `GROOVY_JUPYTER_TORNADO_DRIVER`, else Metal on
-macOS, CUDA with an NVIDIA GPU, and OpenCL otherwise). A profile reads its settings once, when it loads.
+Some profiles have settings, for where or on what a library runs, or how much it says. From 0.6.0, set them with `profileSettings`,
+before loading the profile:
+
+```groovy
+profileSettings 'jitnn-gpu', driver: 'opencl'
+profile 'jitnn-gpu'
+```
+
+`profileSettings 'jitnn-gpu'` shows a profile's settings, loaded or not, as a table of their values, choices and what they're
+for. `profileSettings()` shows those of every profile you've loaded or set.
+
+| Profile | Setting | Default | Or set this variable | Or this environment variable |
+|---|---|---|---|---|
+| `djl` | `platform` | this machine's | `djlPlatform` | `GROOVY_JUPYTER_DJL_PLATFORM` |
+| `dl4j` | `platform` | this machine's | `nd4jPlatform` | `GROOVY_JUPYTER_ND4J_PLATFORM` |
+| `duckdb` | `url` | in memory | `duckdbUrl` | |
+| `jitnn-gpu` | `driver` | `metal` on macOS, `cuda` with an NVIDIA GPU, else `opencl` | `tornadoDriver` | `GROOVY_JUPYTER_TORNADO_DRIVER` |
+| `python` | `command` | the active virtual environment's, else `python3` on the PATH | `pythonCommand` | `GROOVY_JUPYTER_PYTHON` |
+| `spark` | `progress` | `true` | `sparkProgress` | |
+| `spark-connect` | `remote` | `sc://localhost:15002` | `sparkRemote` | `SPARK_REMOTE` |
+
+* **The variables** (`tornadoDriver = 'opencl'`) are how it's done in earlier versions, and still work. But a misspelt one does nothing, where
+  `profileSettings` says so.
+* **The environment variables** go in a kernelspec's `env`, to set every notebook that uses the kernel. `profileSettings` comes before a variable, and a
+  variable before the environment.
+* **A profile takes its settings as it loads.** To change one after that, restart the kernel.
+* **`null` puts a default back**, as in `profileSettings 'jitnn-gpu', driver: null`.
+* **Passwords and tokens** in a server's address aren't shown, as a notebook is saved with its output. They're better kept in the environment
+  than in a notebook, though.
 
 ## Imports
 
@@ -145,7 +169,8 @@ Interrupting a cell stops its queries on a Spark Connect server. For the `spark`
 * **Interrupting a cell stops its Spark jobs**, where before they ran on. Jobs that other cells started carry on. A task that's in the
   middle of a long calculation may take a while to notice.
 * **A cell whose jobs take a while shows how far they are**: how many tasks are done, of those known so far, as Spark
-  works out later steps as it goes. For none of that, set `sparkProgress = false` before loading the profile.
+  works out later steps as it goes. For none of that, use `profileSettings 'spark', progress: false` before loading
+  the profile.
 
 ![A bar fills as Spark finishes a query's 96 tasks, then the answer shows](../demos/spark.gif)
 
@@ -160,7 +185,8 @@ minimum = 3
 duckdb.rows "select Distillery, Smoky from 'whisky.csv' where Smoky >= $minimum"
 ```
 
-For a database in a file, set `duckdbUrl = 'jdbc:duckdb:data.duckdb'` before loading the profile.
+For a database in a file, use `profileSettings 'duckdb', url: 'jdbc:duckdb:data.duckdb'` before loading the profile (before 0.6.0,
+`duckdbUrl = 'jdbc:duckdb:data.duckdb'`).
 There's no `sql '...'` helper, as the Spark profiles have, so the two never clash.
 
 ## Choco
@@ -341,7 +367,7 @@ Values are copied, as JSON, so what passes is numbers, text, booleans, lists and
 GINQ results become lists of dicts and dates become text. Coming back, a pandas `DataFrame` is a list of maps,
 which shows as a table, numpy arrays are lists, and NaN is `null`.
 
-Which Python: the first of a `pythonCommand` variable set before loading the profile,
+Which Python: the first of the profile's `command` [setting](#settings),
 `GROOVY_JUPYTER_PYTHON` (in the kernelspec's `env`, say), the active virtual environment, and `python3`
 on the PATH. It needs Python's shared library, which most have; on Debian and Ubuntu install `libpython3.x`.
 

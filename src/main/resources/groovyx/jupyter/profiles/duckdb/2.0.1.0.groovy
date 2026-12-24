@@ -21,11 +21,16 @@
 // duckdb is a groovy.sql.Sql, so all of Groovy SQL applies: rows, firstRow, eachRow, execute,
 // withBatch, and GString values as JDBC parameters. DuckDB also queries files directly:
 //   duckdb.rows "select * from 'whisky.csv'"   (also Parquet and JSON files)
-// For a database in a file, set duckdbUrl before loading this profile, e.g.
-// duckdbUrl = 'jdbc:duckdb:data.duckdb'. It's read once, when the profile loads.
+// For a database in a file, before loading this profile: profileSettings 'duckdb', url: 'jdbc:duckdb:data.duckdb'
+
+// %% settings
+setting 'url', "the database's JDBC URL: in memory, or for a file, jdbc:duckdb:data.duckdb", variable: 'duckdbUrl',
+        initial: 'jdbc:duckdb:', shown: { it.replaceFirst('[?;].*', '') } // which can hold a token
+
+// %%
 @Grab('org.duckdb:duckdb_jdbc:2.0.1.0')
 import groovy.sql.Sql
 
 // %%
-duckdb = Sql.newInstance(binding.hasVariable('duckdbUrl') && duckdbUrl ? duckdbUrl.toString() : 'jdbc:duckdb:')
+duckdb = Sql.newInstance(setting('url'))
 "DuckDB ${duckdb.firstRow('select version() as v').v} as duckdb: duckdb.rows 'select ...' shows a table"

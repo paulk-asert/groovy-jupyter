@@ -201,7 +201,7 @@ class ProfilesTest {
         Profiles.builtIns().forEach((name, versions) -> versions.forEach(version -> {
             String source = Profiles.readBuiltIn(name, version);
             assertFalse(Profiles.description(source).isEmpty(), name);
-            List<String> cells = Profiles.cells(source);
+            List<String> cells = Profiles.parse(source).stream().map(Profiles.Cell::source).toList();
             assertTrue(cells.size() > 1, name);
             for (String cell : cells) {
                 assertEquals(GroovyEvaluator.Syntax.COMPLETE, evaluator.checkSyntax(cell), name + ":\n" + cell);
@@ -291,7 +291,7 @@ class ProfilesTest {
 
     @Test
     void sparkConnectChecksItsServerBeforeDownloading() {
-        // cell 1 stops before cell 2 grabs anything
+        // the server is checked before anything is grabbed
         System.setProperty("spark.remote", "sc://localhost:1");
         try {
             IllegalStateException e = assertThrows(IllegalStateException.class,
@@ -312,12 +312,10 @@ class ProfilesTest {
     }
 
     @Test
-    void aTornadoDriverVariableIsChecked() {
-        // only on JDK 22+ does the profile get as far as the driver; either way nothing is grabbed
+    void aTornadoDriverVariableIsChecked() { // before anything is grabbed
         Exception e = assertThrows(Exception.class,
                 () -> evaluator.eval("tornadoDriver = 'vulkan'\nprofile 'jitnn-gpu'"));
-        String expected = Runtime.version().feature() >= 22 ? "unknown TornadoVM driver 'vulkan'" : "JDK 22+";
-        assertTrue(e.getMessage().contains(expected), e.getMessage());
+        assertEquals("the jitnn-gpu profile's driver can't be vulkan (tornadoDriver). The choices: metal, cuda, opencl", e.getMessage());
     }
 
     @Test
@@ -331,7 +329,7 @@ class ProfilesTest {
 
     @Test
     void sparkProfileChecksJvmFlagsBeforeDownloading() {
-        // the test JVM lacks Spark's --add-opens, so cell 1 must stop before cell 2's @Grab
+        // the test JVM lacks Spark's --add-opens, so it must stop before its @Grab
         assumeFalse(ModuleLayer.boot().findModule("java.security.jgss").get()
                 .isOpen("sun.security.krb5", getClass().getModule()));
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'spark'"));

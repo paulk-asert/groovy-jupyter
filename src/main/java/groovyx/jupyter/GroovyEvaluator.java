@@ -507,6 +507,14 @@ public class GroovyEvaluator {
         });
     }
 
+    /** Runs a profile's settings cell: with the session's imports, but in a scope of its own, which leaves nothing behind. */
+    void evalApart(String source, String scriptName, String profile) {
+        inSession(() -> {
+            imports.prepare(profile);
+            return InvokerHelper.createScript(loader.parseClass(source, scriptName + ".groovy"), new Binding()).run();
+        });
+    }
+
     private Object inSession(Supplier<Object> body) {
         boolean outermost;
         synchronized (evalLock) {

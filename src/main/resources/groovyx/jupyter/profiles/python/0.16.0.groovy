@@ -27,8 +27,7 @@
 // fromPython('expression') do the same from a Groovy cell. Values are copied, as JSON, so they're
 // numbers, strings, booleans, lists and maps: a list of maps for a pandas DataFrame.
 //
-// The Python: a pythonCommand variable set before loading this profile, else GROOVY_JUPYTER_PYTHON
-// (e.g. in the kernelspec's env), else the active virtual environment's (VIRTUAL_ENV), else python3
+// The Python, unless it's set, is the active virtual environment's (VIRTUAL_ENV), else python3
 // on the PATH. It's loaded once per session. It needs its shared library, which most have.
 //
 // The work is done by almond's scalapy support (https://github.com/almond-sh/almond-scalapy), whose
@@ -37,6 +36,14 @@
 //
 // With Spark, load this profile first: Spark's version of JNA is too old for a Mac with Apple Silicon.
 
+// %% settings
+setting 'command', 'the Python to run: a path, or a name on the PATH', variable: 'pythonCommand', env: 'GROOVY_JUPYTER_PYTHON', initial: {
+    def windows = System.getProperty('os.name').startsWith('Windows')
+    def active = System.getenv('VIRTUAL_ENV')
+    active ? new File(active, windows ? 'Scripts/python.exe' : 'bin/python').path : windows ? 'python' : 'python3'
+}
+
+// %%
 /** Turns a %%python cell into the Groovy that runs it (see GroovyEvaluator.rewriteCells). */
 class PythonCell {
 
@@ -91,7 +98,7 @@ print(sys.executable)
 print("%d.%d" % sys.version_info[:2])
 print(found[0] if found else "")
 '''
-    def advice = "Set pythonCommand = '/path/to/python' before loading this profile, or GROOVY_JUPYTER_PYTHON in the kernelspec's env."
+    def advice = "Name one before loading this profile, with profileSettings 'python', command: '/path/to/python', or GROOVY_JUPYTER_PYTHON in the kernelspec's env."
     def output = new StringBuffer()
     def process
     try {
@@ -127,13 +134,7 @@ print(found[0] if found else "")
     [executable, version, library]
 }
 
-def windows = System.getProperty('os.name').startsWith('Windows')
-def active = System.getenv('VIRTUAL_ENV')
-def command = binding.hasVariable('pythonCommand') && pythonCommand ? pythonCommand : System.getenv('GROOVY_JUPYTER_PYTHON')
-if (!command) {
-    command = active ? new File(active, windows ? 'Scripts/python.exe' : 'bin/python').path : windows ? 'python' : 'python3'
-}
-def (executable, version, library) = describePython(command.toString())
+def (executable, version, library) = describePython(setting('command'))
 // what ScalaPy reads when it loads Python
 System.setProperty('scalapy.python.library', library)
 System.setProperty('scalapy.python.programname', executable)

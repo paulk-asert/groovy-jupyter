@@ -18,12 +18,17 @@
  */
 // Apache Spark 4.3 driver inside the kernel (local[*]), bound to spark; JDK 17-25 plus Spark's JVM flags
 //
-// Cell 1 checks the JVM before cell 2 downloads Spark (~300 MB, cached afterwards).
+// It checks the JVM before downloading Spark (~300 MB, cached afterwards).
 // Spark's launcher gives a driver these flags (org.apache.spark.launcher.JavaModuleOptions);
 // an in-kernel driver needs them in the kernelspec's argv.
 //
 // Interrupting a cell cancels the Spark jobs it started. A cell whose jobs take a while shows how many of their tasks
-// are done: set sparkProgress = false before loading this profile for none of that.
+// are done: for none of that, profileSettings 'spark', progress: false before loading this profile.
+
+// %% settings
+setting 'progress', "show how far a cell's Spark jobs are", choices: [true, false], variable: 'sparkProgress', initial: true
+
+// %%
 if ('spark-connect' in profiles().findAll { it.loaded }*.profile) {
     throw new IllegalStateException("spark can't share a session with the spark-connect profile: both bring " +
             'their own org.apache.spark.sql.SparkSession. Restart the kernel to switch')
@@ -159,7 +164,7 @@ class SparkCells extends org.apache.spark.scheduler.SparkListener implements gro
     }
 }
 
-groovyx.jupyter.GroovyEvaluator.current().addCellListener(new SparkCells(binding, !binding.hasVariable('sparkProgress') || sparkProgress))
+groovyx.jupyter.GroovyEvaluator.current().addCellListener(new SparkCells(binding, setting('progress')))
 
 /** The first rows of a DataFrame as maps, which the notebook shows as a table. */
 List<Map<String, Object>> asRows(Dataset<Row> df, int limit = 20) {

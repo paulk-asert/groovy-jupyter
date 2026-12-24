@@ -16,24 +16,26 @@
  *  specific language governing permissions and limitations
  *  under the License.
  */
-// Spark Connect 4.3 client, bound to spark: queries run on a Spark Connect server (sparkRemote, SPARK_REMOTE or sc://localhost:15002)
+// Spark Connect 4.3 client, bound to spark: queries run on a Spark Connect server (sc://localhost:15002 unless set)
 //
-// The server's address: a sparkRemote variable set before loading this profile, else the spark.remote
-// system property, else SPARK_REMOTE (the standard Spark setting, e.g. in the kernelspec's env), else
-// sc://localhost:15002. It's read once, when the profile loads. Tokens are better kept in SPARK_REMOTE
-// than in a notebook, which is easily committed or shared; the address is shown without its parameters.
+// SPARK_REMOTE is the standard Spark setting for the server's address. Tokens are better kept there, e.g. in the
+// kernelspec's env, than in a notebook, which is easily committed or shared; the address is shown without its parameters.
 //
 // No Spark driver in the kernel, so far fewer JVM flags than the spark profile. For a server, e.g.:
 //   docker run -d -p 15002:15002 -e SPARK_NO_DAEMONIZE=1 spark:4.3.0-scala2.13-java25-ubuntu /opt/spark/sbin/start-connect-server.sh
 // The server reads files itself, so paths in queries are the server's. ship(SomeClass) uploads
 // classes compiled in cells, such as UDFs, when the kernel writes them to disk (groovy.jupyter.classOutputDir).
+
+// %% settings
+setting 'remote', "the Spark Connect server's address", variable: 'sparkRemote', property: 'spark.remote', env: 'SPARK_REMOTE',
+        initial: 'sc://localhost:15002', shown: { it.replaceFirst(';.*', '') } // no ;token=... in outputs
+
+// %%
 if ('spark' in profiles().findAll { it.loaded }*.profile) {
     throw new IllegalStateException("spark-connect can't share a session with the spark profile: both bring " +
             'their own org.apache.spark.sql.SparkSession. Restart the kernel to switch')
 }
-if (!binding.hasVariable('sparkRemote') || !sparkRemote) {
-    sparkRemote = System.getProperty('spark.remote', System.getenv('SPARK_REMOTE')) ?: 'sc://localhost:15002'
-}
+sparkRemote = setting('remote')
 def shown = sparkRemote.replaceFirst(';.*', '') // no ;token=... in outputs
 // fail fast: the gRPC client would otherwise retry with exponential backoff for minutes
 def server = URI.create(sparkRemote.replaceFirst('^sc://', 'http://'))
@@ -42,7 +44,7 @@ try {
 } catch (IOException e) {
     throw new IllegalStateException("""No Spark Connect server at $shown ($e.message). Start one, e.g.
 docker run -d -p 15002:15002 -e SPARK_NO_DAEMONIZE=1 spark:4.3.0-scala2.13-java25-ubuntu /opt/spark/sbin/start-connect-server.sh
-or point sparkRemote (set before loading this profile) or SPARK_REMOTE at another""")
+or name another before loading this profile: profileSettings 'spark-connect', remote: 'sc://host:15002' (or SPARK_REMOTE)""")
 }
 // Arrow, which decodes results, needs java.nio opened
 if (!Object.module.isOpen('java.nio', this.class.module)) {

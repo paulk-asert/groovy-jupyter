@@ -27,8 +27,11 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,6 +40,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -53,7 +57,8 @@ import java.util.stream.Stream;
  * anything, or put a jar on the classpath that a later cell imports.
  * Unlike notebook cells, {@code def} declarations stay local to their cell:
  * only undeclared assignments ({@code spark = ...}), methods and imports carry
- * into the session.
+ * into the session. A cell marked {@code // %% settings} declares what can be set
+ * about the profile, and runs before the others: see {@link ProfileSettings}.
  * <p>
  * <b>Versions.</b> A profile is versioned after its main component (Spark's
  * version for {@code spark}), and every released version stays available:
@@ -91,7 +96,11 @@ public final class Profiles {
 
     private static final String BUILT_IN_DIR = "profiles/";
 
-    private static final Pattern CELL_SEPARATOR = Pattern.compile("(?m)^//\\s*%%.*$");
+    private static final Pattern CELL_SEPARATOR = Pattern.compile("(?m)^//\\s*%%(.*)$");
+
+    /** A cell, and whether it's marked as one that declares settings. */
+    record Cell(String source, boolean settings) {
+    }
 
     /** One loadable profile: name, version (null: unversioned), where it's from, its source. */
     record Candidate(String name, String version, String from, Supplier<String> source) {
@@ -106,6 +115,9 @@ public final class Profiles {
     private final Map<String, Candidate> loaded = new LinkedHashMap<>();
     private final Set<String> loading = new LinkedHashSet<>();
     private final List<String> pending = new ArrayList<>();
+    private final Map<String, ProfileSettings> settings = new HashMap<>(); // of the profiles loaded or loading
+    private final Map<String, Map<String, Object>> asked = new LinkedHashMap<>(); // by profile, what profileSettings asked for
+    private final Deque<ProfileSettings> loadingSettings = new ArrayDeque<>(); // innermost first
 
     Profiles(GroovyEvaluator evaluator) {
         this.evaluator = evaluator;
@@ -170,14 +182,15 @@ public final class Profiles {
             }
             try {
                 Candidate candidate = resolve(request);
-                Object result = null;
-                List<String> cells = cells(candidate.source().get());
-                for (int i = 0; i < cells.size(); i++) {
-                    result = evaluator.eval(cells.get(i), scriptName(name, i + 1), name);
-                }
+                ProfileSettings own = declaredSettings(candidate);
+                own.settle(asked(name), evaluator.getBinding().getVariables());
+                settings.put(name, own);
+                results.add(run(candidate, own));
                 loaded.put(name, candidate);
-                results.add(result);
             } finally {
+                if (!loaded.containsKey(name)) {
+                    settings.remove(name); // it can be set differently, and tried again
+                }
                 loading.remove(name);
                 evaluator.endProfile(name);
             }
@@ -186,6 +199,95 @@ public final class Profiles {
             return "already loaded: " + String.join(", ", requests);
         }
         return results.size() == 1 ? results.get(0) : results;
+    }
+
+    /** Runs a profile's cells, other than those for its settings. */
+    private Object run(Candidate candidate, ProfileSettings own) {
+        Object result = null;
+        List<Cell> cells = parse(candidate.source().get());
+        loadingSettings.push(own);
+        try {
+            for (int i = 0; i < cells.size(); i++) {
+                if (!cells.get(i).settings()) {
+                    result = evaluator.eval(cells.get(i).source(), scriptName(candidate.name(), i + 1), candidate.name());
+                }
+            }
+        } finally {
+            loadingSettings.pop();
+        }
+        return result;
+    }
+
+    /** What a profile's settings cells declare, whether or not it's to be loaded. */
+    private ProfileSettings declaredSettings(Candidate candidate) {
+        ProfileSettings own = new ProfileSettings(candidate.name());
+        List<Cell> cells = parse(candidate.source().get());
+        loadingSettings.push(own);
+        try {
+            for (int i = 0; i < cells.size(); i++) {
+                if (cells.get(i).settings()) {
+                    evaluator.evalApart(cells.get(i).source(), scriptName(candidate.name(), i + 1), candidate.name());
+                }
+            }
+        } finally {
+            loadingSettings.pop();
+        }
+        return own;
+    }
+
+    /** The settings of the profile whose cell is running, or null. */
+    ProfileSettings loadingSettings() {
+        return loadingSettings.peek();
+    }
+
+    private Map<String, Object> asked(String name) {
+        return asked.getOrDefault(name, Map.of());
+    }
+
+    /**
+     * The settings of the profiles that are loaded, or have been set ahead of loading, as table rows. If there
+     * are none, a note of which profiles have some.
+     */
+    Object settings() {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        Set<String> names = new LinkedHashSet<>(loaded.keySet());
+        names.addAll(asked.keySet());
+        names.forEach(name -> rows.addAll(settingsRows(name, settingsOf(name))));
+        if (!rows.isEmpty()) {
+            return rows;
+        }
+        List<String> having = names().stream()
+                .filter(name -> parse(resolve(name).source().get()).stream().anyMatch(Cell::settings)).toList();
+        return "no loaded profile has settings; these have some to set before loading them: " + String.join(", ", having);
+    }
+
+    /** Changes a profile's settings, all or none, and returns them all as table rows. */
+    Object settings(String request, Map<String, ?> changes) {
+        String name = nameOf(request);
+        ProfileSettings own = settingsOf(request);
+        Map<String, Object> checked = own.check(changes);
+        if (settings.containsKey(name)) {
+            own.refuseChanges(checked, asked(name));
+        } else if (!checked.isEmpty()) {
+            Map<String, Object> all = new HashMap<>(asked(name));
+            all.putAll(checked);
+            all.values().removeIf(java.util.Objects::isNull);
+            if (all.isEmpty()) {
+                asked.remove(name);
+            } else {
+                asked.put(name, all);
+            }
+        }
+        return own.isEmpty() ? "the " + name + " profile has no settings" : settingsRows(name, own);
+    }
+
+    private ProfileSettings settingsOf(String request) {
+        ProfileSettings own = settings.get(nameOf(request));
+        return own != null ? own : declaredSettings(resolve(request));
+    }
+
+    private List<Map<String, Object>> settingsRows(String name, ProfileSettings own) {
+        return own.rows(asked(name), evaluator.getBinding().getVariables());
     }
 
     /**
@@ -354,11 +456,21 @@ public final class Profiles {
         return "";
     }
 
-    static List<String> cells(String source) {
-        List<String> cells = new ArrayList<>();
-        for (String cell : CELL_SEPARATOR.split(source)) {
+    static List<Cell> parse(String source) {
+        List<Cell> cells = new ArrayList<>();
+        Matcher separator = CELL_SEPARATOR.matcher(source);
+        int start = 0;
+        boolean settings = false;
+        boolean more = true;
+        while (more) {
+            more = separator.find();
+            String cell = source.substring(start, more ? separator.start() : source.length());
             if (!cell.isBlank()) {
-                cells.add(cell);
+                cells.add(new Cell(cell, settings));
+            }
+            if (more) {
+                start = separator.end();
+                settings = separator.group(1).strip().equals("settings");
             }
         }
         return cells;

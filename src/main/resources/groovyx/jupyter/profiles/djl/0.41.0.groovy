@@ -19,26 +19,27 @@
 // DJL 0.41.0 (Deep Java Library) running PyTorch 2.7.1 models on the CPU, with native libraries for this machine only
 //
 // DJL's PyTorch engine loads TorchScript models. Left to itself it downloads PyTorch's native
-// libraries when first used; this profile grabs them as jars instead, for one platform:
-// djlPlatform set before loading this profile, else the groovy.jupyter.djl.platform system
-// property, else GROOVY_JUPYTER_DJL_PLATFORM, else this machine's. It's read once, when the profile
-// loads. DJL unpacks the libraries to ~/.djl.ai (ENGINE_CACHE_DIR moves it). PyTorch has no build
+// libraries when first used; this profile grabs them as jars instead, for one platform.
+// DJL unpacks the libraries to ~/.djl.ai (ENGINE_CACHE_DIR moves it). PyTorch has no build
 // for Intel Macs since 2.2. DJL logs through SLF4J: profile 'slf4j-fallback' brings a quiet
 // backend if the session has none. Classifications show as a table and DJL's Image as a picture.
-def platform = binding.hasVariable('djlPlatform') && djlPlatform ? djlPlatform.toString()
-        : System.getProperty('groovy.jupyter.djl.platform', System.getenv('GROOVY_JUPYTER_DJL_PLATFORM'))
-if (!platform) {
+
+// %% settings
+/** This machine's, by DJL's name for it. */
+private String thisPlatform() {
     def os = System.getProperty('os.name').toLowerCase()
     def arch = System.getProperty('os.arch').toLowerCase()
     def osName = os.startsWith('mac') ? 'osx' : os.startsWith('windows') ? 'win' : os.startsWith('linux') ? 'linux' : os
     def archName = arch in ['aarch64', 'arm64'] ? 'aarch64' : arch in ['amd64', 'x86_64'] ? 'x86_64' : arch
-    platform = "$osName-$archName".toString()
+    "$osName-$archName"
 }
-def supported = ['linux-x86_64', 'linux-aarch64', 'osx-aarch64', 'win-x86_64']
-if (!(platform in supported)) {
-    throw new IllegalStateException("DJL has no PyTorch 2.7.1 CPU build for $platform: it has them for ${supported.join(', ')}")
-}
-djlPlatform = platform
+
+setting 'platform', 'the machine to grab a PyTorch 2.7.1 CPU build for', choices: ['linux-x86_64', 'linux-aarch64', 'osx-aarch64', 'win-x86_64'],
+        variable: 'djlPlatform', property: 'groovy.jupyter.djl.platform', env: 'GROOVY_JUPYTER_DJL_PLATFORM',
+        initial: { thisPlatform() }
+
+// %%
+djlPlatform = setting('platform')
 
 // %%
 profile 'slf4j-fallback:1.0.0'

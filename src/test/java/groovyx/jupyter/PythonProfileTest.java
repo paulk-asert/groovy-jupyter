@@ -46,7 +46,7 @@ class PythonProfileTest {
     private void failToLoad() {
         evaluator.eval("pythonCommand = '/no/such/python'");
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'python'"));
-        assertTrue(e.getMessage().startsWith("can't run Python as '/no/such/python'. Set pythonCommand"), e.getMessage());
+        assertTrue(e.getMessage().startsWith("can't run Python as '/no/such/python'. Name one before loading this profile, with profileSettings 'python', command:"), e.getMessage());
     }
 
     @Test

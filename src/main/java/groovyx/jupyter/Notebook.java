@@ -93,6 +93,26 @@ public class Notebook extends BaseNotebookStatics {
     }
 
     /**
+     * Change a profile's settings, before loading it: {@code profileSettings 'jitnn-gpu', driver: 'opencl'}. A setting that's
+     * left out stays as it was, and null puts its default back. A misspelt name or a wrong value is an error, and changes nothing.
+     *
+     * @return all the profile's settings, as a table
+     */
+    public static Object profileSettings(Map<String, ?> settings, String profile) {
+        return sessionProfiles().settings(profile, settings);
+    }
+
+    /** A profile's settings, as a table, whether or not it's loaded. */
+    public static Object profileSettings(String profile) {
+        return sessionProfiles().settings(profile, Map.of());
+    }
+
+    /** The settings of the profiles loaded, or set ahead of loading, as a table. */
+    public static Object profileSettings() {
+        return sessionProfiles().settings();
+    }
+
+    /**
      * The imports later cells get, as a table. A cell's import replaces an earlier
      * one of the same name; a profile's import never replaces one the session has.
      */

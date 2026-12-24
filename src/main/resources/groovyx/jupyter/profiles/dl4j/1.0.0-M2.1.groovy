@@ -20,30 +20,38 @@
 //
 // Maven can't choose native libraries per machine, so the usual nd4j-native-platform brings
 // ~170 jars for every platform. This profile grabs ND4J's natives (and JavaCPP's and OpenBLAS's)
-// for one platform: nd4jPlatform set before loading this profile, else the groovy.jupyter.nd4j.platform
-// system property, else GROOVY_JUPYTER_ND4J_PLATFORM, else this machine's (macosx-arm64,
-// linux-x86_64, ...; on Linux x86 with AVX2, the -avx2 build). It's read once, when the profile loads.
+// for one platform: this machine's, unless it's set (macosx-arm64, linux-x86_64, ...; on Linux x86 with AVX2, the
+// -avx2 build).
 // DL4J logs through SLF4J 1.7, so this brings a 1.7 backend (at the kernel's warn level).
 // 1.0.0-M2.1 (August 2022) is DL4J's latest release on Maven Central.
-def platform = binding.hasVariable('nd4jPlatform') && nd4jPlatform ? nd4jPlatform.toString()
-        : System.getProperty('groovy.jupyter.nd4j.platform', System.getenv('GROOVY_JUPYTER_ND4J_PLATFORM'))
-if (!platform) {
+
+// %% settings
+/** This machine's, by ND4J's name for it. */
+private String thisPlatform() {
     def os = System.getProperty('os.name').toLowerCase()
     def arch = System.getProperty('os.arch').toLowerCase()
     def osName = os.startsWith('mac') ? 'macosx' : os.startsWith('windows') ? 'windows' : os.startsWith('linux') ? 'linux' : os
     def archName = arch in ['aarch64', 'arm64'] ? 'arm64' : arch in ['amd64', 'x86_64'] ? 'x86_64' : arch
-    platform = "$osName-$archName"
+    def platform = "$osName-$archName".toString()
     def cpuinfo = new File('/proc/cpuinfo')
     if (platform == 'linux-x86_64' && cpuinfo.exists()
             && 'avx2' in (cpuinfo.readLines().find { it.startsWith('flags') } ?: '').tokenize(' :\t')) {
         platform += '-avx2'
     }
+    platform
 }
+
+setting 'platform', 'the machine to grab native libraries for, such as linux-x86_64-avx2',
+        variable: 'nd4jPlatform', property: 'groovy.jupyter.nd4j.platform', env: 'GROOVY_JUPYTER_ND4J_PLATFORM',
+        initial: { thisPlatform() }
+
+// %%
+def platform = setting('platform')
 // JavaCPP and OpenBLAS have one build per platform; ND4J also has CPU-feature variants (-avx2, -avx512, ...)
 def base = platform.tokenize('-').take(2).join('-')
 def supported = ['linux-x86_64', 'linux-arm64', 'linux-armhf', 'linux-ppc64le', 'macosx-x86_64', 'macosx-arm64', 'windows-x86_64']
 if (!(base in supported)) {
-    throw new IllegalStateException("ND4J has no native build for $platform: set nd4jPlatform to one of ${supported.join(', ')} " +
+    throw new IllegalStateException("ND4J has no native build for $platform: profileSettings 'dl4j', platform: '...' takes ${supported.join(', ')} " +
             '(with -avx2 or -avx512 on x86_64 for a faster ND4J build)')
 }
 groovy.grape.Grape.grab([classLoader: this.class.classLoader],

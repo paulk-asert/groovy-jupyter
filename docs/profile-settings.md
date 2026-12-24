@@ -19,13 +19,14 @@ under the License.
 
 # Profile settings
 
-*A design note for 0.6.0, December 2026. Status: **agreed**, but none of it is built yet.*
+*A design note for 0.6.0, December 2026. Status: **agreed**. [Step 1](#steps) is built. See [Settings](profiles.md#settings) for how to
+use it.*
 
 One way for a profile to say what can be set about it, and for a notebook to see and change those settings.
 
 ## The problem
 
-Seven built-in profiles have a setting, each with a variable of its own:
+Seven built-in profiles have a setting. Before this, each had only a variable of its own:
 
 | Profile | Set with | Otherwise | Read |
 |---|---|---|---|
@@ -82,11 +83,14 @@ At-load settings pick jars or native libraries, and a JVM can't swap those. jitN
 `tornado` is only one of the choices once `jitnn-gpu` has loaded a driver, and the driver itself is at-load, as TornadoVM sets itself
 up once for each JVM.
 
+Asking a loaded profile for the value it already has is fine, so that a notebook can be run again from the top.
+
 A change must never be ignored in silence. An unknown profile, setting or choice is an error that lists the known ones.
 
 ## Declaring settings
 
-In the profile, in a cell marked `// %% settings`, before any that use them:
+In the profile, in a cell marked `// %% settings`. These run before the profile's other cells, each in a scope of its own, so all they can do is
+declare settings, and methods to work them out:
 
 ```groovy
 // %% settings
@@ -134,11 +138,11 @@ So today's variables, properties and environment variables all keep working.
 ## The awkward part: before loading
 
 At-load settings matter most before the profile has loaded, which is when it hasn't run and so hasn't declared anything. That's what the marked
-cell is for. `profileSettings 'jitnn-gpu'` can run that cell alone, in a scope that's thrown away, to list the settings and check a choice.
+cell is for. `profileSettings 'jitnn-gpu'` runs that cell alone, in a scope that's thrown away, to list the settings and check a choice.
 
 That only works if the cell does nothing but declare. It can't grab, load other profiles, or use the library except inside a closure, and
 `choices` or `initial` may need the library to answer. Before loading, `profileSettings` therefore calls neither `get` nor a `choices`
-closure, and shows *once loaded* in their place.
+closure, and shows *known once loaded* in their place. The same goes for an `initial` closure that fails.
 
 The alternative is to describe settings as data, in a comment or a file beside the profile. That's safer to read, but it's a second format
 to learn, and defaults such as "CUDA if there's an NVIDIA GPU" need code anyway.
@@ -151,8 +155,7 @@ to learn, and defaults such as "CUDA if there's an NVIDIA GPU" need code anyway.
 
 ## Steps
 
-1. **`setting` and `profileSettings()`, for at-load settings**, and the seven profiles moved to them. That solves today's problem, and removes the
-   repeated lookup code.
+1. **Built: `setting` and `profileSettings()`, for at-load settings**, and the seven profiles moved to them.
 2. **Live settings**, for jitNN's backend and Spark's progress.
 3. **Later, if asked for:** dropdowns and checkboxes through the `widgets` profile, and settings from a library's own jar in
    `META-INF/groovy`, as with output transforms.

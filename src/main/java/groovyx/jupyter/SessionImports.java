@@ -53,11 +53,13 @@ import java.util.Set;
  *       note suggests an alias. Which profiles get combined can't be known in
  *       advance, so the first to claim a name keeps it.</li>
  * </ul>
- * The kernel's own {@code import static groovyx.jupyter.Notebook.*} is always there.
+ * The kernel's own {@code import static groovyx.jupyter.Notebook.*} is always there,
+ * and a profile's cells also have {@link ProfileSettings}' {@code setting}.
  */
 final class SessionImports extends CompilationCustomizer {
 
     private static final String NOTEBOOK = "groovyx.jupyter.Notebook";
+    private static final String FOR_PROFILES = "groovyx.jupyter.ProfileSettings";
 
     /** One import; {@code key} is the name it binds, {@code alias} null unless it was given one. */
     record Entry(String key, boolean isStatic, String target, String alias) {
@@ -96,6 +98,7 @@ final class SessionImports extends CompilationCustomizer {
     // per profile being loaded: its imports that yielded to the session's, still seen by its own later cells
     private final Map<String, Map<String, Remembered>> yielded = new HashMap<>();
     private Map<String, Remembered> visible = Map.of(); // what the source being compiled may see
+    private boolean forProfile;                         // whether it's a profile's
     private List<Entry> declared;                       // the imports it has itself
     private ImportCustomizer current;                   // what that leaves to add
 
@@ -138,6 +141,7 @@ final class SessionImports extends CompilationCustomizer {
         if (profile != null) {
             visible.putAll(yielded.getOrDefault(profile, Map.of()));
         }
+        forProfile = profile != null;
         declared = null;
         current = null;
     }
@@ -214,6 +218,9 @@ final class SessionImports extends CompilationCustomizer {
             declared.forEach(entry -> own.add(entry.key()));
             current = new ImportCustomizer();
             current.addStaticStars(NOTEBOOK);
+            if (forProfile) {
+                current.addStaticStars(FOR_PROFILES);
+            }
             visible.forEach((key, one) -> {
                 if (!own.contains(key)) {
                     one.entry().addTo(current);
