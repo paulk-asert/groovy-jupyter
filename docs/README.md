@@ -45,6 +45,7 @@ These pages describe the kernel in development, and say "from 0.6.0" of what isn
 
 * [Building from source](building.md), for Groovy 6 or 7, and the kernel on Maven Central
 * [Design](design.md): how the kernel is built, and its current limitations
+* [Profile controls](profile-controls.md): a proposal for 0.6.0, for settings you can list and change
 * [Assessment](assessment.md): the background, the alternatives and the original plan
 * [Demos](../demos/README.md): how the animations here are recorded
 * [Releasing](releasing.md): for maintainers
