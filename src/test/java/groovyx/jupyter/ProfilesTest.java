@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -246,6 +247,21 @@ class ProfilesTest {
             assertTrue(cells.size() > 1, name);
             for (String cell : cells) {
                 assertEquals(GroovyEvaluator.Syntax.COMPLETE, evaluator.checkSyntax(cell), name + ":\n" + cell);
+            }
+        }));
+    }
+
+    @Test
+    void aBuiltInProfileUsesAnothersClassesOnlyInALaterCell() {
+        // a cell is compiled before it runs, so before a profile that it loads has defined anything
+        Pattern loads = Pattern.compile("(?m)^\\s*profile '([\\w-]+)");
+        Pattern defines = Pattern.compile("(?m)^class (\\w+)");
+        Profiles.builtIns().forEach((name, versions) -> versions.forEach(version -> {
+            for (Profiles.Cell cell : Profiles.parse(Profiles.readBuiltIn(name, version))) {
+                loads.matcher(cell.source()).results().map(m -> m.group(1)).forEach(other ->
+                        Profiles.builtIns().get(other).forEach(v -> defines.matcher(Profiles.readBuiltIn(other, v)).results().forEach(m ->
+                                assertFalse(Pattern.compile("\\b" + m.group(1) + "\\b").matcher(cell.source()).find(),
+                                        name + " uses " + m.group(1) + " in the cell that loads " + other))));
             }
         }));
     }

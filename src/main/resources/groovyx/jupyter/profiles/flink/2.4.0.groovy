@@ -31,6 +31,8 @@ setting 'parallelism', 'how many parts of a job run at once', initial: { Math.mi
 // %%
 provides 'flink'
 profile 'slf4j-fallback:1.0.0'
+
+// %%
 // it warns of much that doesn't matter here; what does matter is an exception too. To see it all: logLevel('org.apache.flink', 'info')
 Slf4jLogging.set('org.apache.flink', 'error') // not logLevel(...), which a notebook can give another meaning
 
