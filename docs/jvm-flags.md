@@ -38,5 +38,5 @@ notebook again: restarting the kernel isn't enough, as Jupyter restarts it with 
   about each one instead.
 
 Some libraries need more. JVM flags can't be added to a running kernel, so a profile that
-needs them (Spark's `--add-opens`, for example) stops before downloading anything and lists
+needs them (those for Spark and DataFusion, which need `--add-opens`) stops before downloading anything and lists
 the flags to add to `argv`. The [Spark notebook](../notebooks/spark.ipynb) gives the full list.

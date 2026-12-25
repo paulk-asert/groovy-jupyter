@@ -53,6 +53,7 @@ profiles()   // what's available and what's loaded, as a table
 | `log4j-quiet` | As `slf4j-quiet`, and Log4j 2 API logging (Apache POI's) sent through it |
 | `choco` | [Choco](https://choco-solver.org/) constraint solving, with solutions, variables and models shown as tables (see [Choco](#choco)) |
 | `duckdb` | [DuckDB](https://duckdb.org/) as `duckdb`, a Groovy `Sql` on an in-memory database: `duckdb.rows 'select ...'` shows a table |
+| `datafusion` | [Apache DataFusion](https://datafusion.apache.org/) as `datafusion`: `datafusion.rows 'select ...'` shows a table (macOS and Linux; from 0.6.0, see [DataFusion](#datafusion)) |
 | `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
 | `python` | Experimental: `%%python` cells, `python(...)` and `fromPython(...)`, run by your own Python inside the kernel (see [Python](#python)) |
@@ -262,6 +263,7 @@ context.estimatedMillis                             // how long Wayang expected 
   `new WayangContext().withPlugin(Java.basicPlugin())` works too.
 * **Checkboxes for the engines** take one line with the `widgets` profile: `interact(java: true, spark: true) { java, spark -> ... }`.
 * **It can't share a session with `spark` or `spark-connect`.** Wayang needs Spark 3.5, and those bring Spark 4.3. Whichever loads second says so.
+* **Nor with `datafusion`**, which needs a later Apache Arrow.
 * **Spark needs the same JVM flags** as the `spark` profile does. Without them, Wayang still runs on Java streams, and asking for Spark lists what's missing.
 * **Interrupting a cell stops its Spark jobs.**
 * **ML4all**, Wayang's machine learning library, is there too.
@@ -287,6 +289,32 @@ duckdb.rows "select Distillery, Smoky from 'whisky.csv' where Smoky >= $minimum"
 For a database in a file, use `profileSettings 'duckdb', url: 'jdbc:duckdb:data.duckdb'` before loading the profile (before 0.6.0,
 `duckdbUrl = 'jdbc:duckdb:data.duckdb'`).
 It's `duckdb.rows` and not `sql`, which [is yours](#names).
+
+## DataFusion
+
+[Apache DataFusion](https://datafusion.apache.org/) is a fast query engine for files, written in Rust. `profile 'datafusion'` runs it in the kernel, as
+`datafusion`, its `SessionContext`:
+
+```groovy
+datafusion.registerCsv 'whisky', 'whisky.csv'
+datafusion.rows 'select "Distillery", "Smoky" from whisky where "Smoky" > 3'
+```
+
+* **Names with capitals need double quotes**, as DataFusion reads others as lower case. To do without, run
+  `datafusion.rows 'set datafusion.sql_parser.enable_ident_normalization = false'` first. Names then have to match exactly.
+* **`datafusion.rows` shows the first 100 rows**, and `datafusion.rows(query, n)` the first `n`. They're a list of maps, with Java's own types for dates,
+  lists and so on. Values in a GString become part of the query's text, not parameters as in DuckDB, so don't use one for text you don't trust.
+* **DataFrames work too**: `datafusion.readParquet('sales.parquet').filter('total > 100').show()`. In the kernel, `show()` shows a table, and
+  `datafusion.rows(df)` gives you the rows. `registerParquet`, `registerJson` and others are for more kinds of file.
+* **Interrupting a cell gives you the kernel back**, but DataFusion can't stop a query, which carries on in the background until it's done. That's for
+  `datafusion.rows` and `show()`: other methods, such as `count()`, can't be interrupted.
+* **It needs a JVM flag**, `--add-opens=java.base/java.nio=ALL-UNNAMED`, which is one of those that Spark needs. Without it, the profile says so before
+  downloading anything.
+* **It's for macOS and Linux**, as its Java library has no Windows version. It downloads about 230 MB, for all four machines it supports.
+* **It can share a session with `spark`, `flink` and `duckdb`**, but not with `wayang`.
+
+DuckDB does much the same, on Windows too, with a smaller download and Groovy SQL. DataFusion has the DataFrame API, and is what several other
+engines are built on.
 
 ## XML
 

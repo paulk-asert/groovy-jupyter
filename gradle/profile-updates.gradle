@@ -75,6 +75,7 @@ checks.each { task, check -> tasks.register(task) {
             (/candles-beakerx .*/)                   : 'the notebook is as it was written for BeakerX',
             (/(tribuo|neural-engine) com\.microsoft\.onnxruntime:.*/): 'from 1.29 it sends usage events to Microsoft by default',
             (/wayang (?!org\.apache\.wayang:).*/)     : 'what this Wayang works with',
+            (/datafusion org\.apache\.arrow:.*/)      : 'what this DataFusion works with',
             (/python org\.scala-lang:scala-library/) : 'almond and ScalaPy are built for Scala 2.13',
             (/python me\.shadaj:scalapy-core_2\.13/) : 'the version almond is built with',
     ]
