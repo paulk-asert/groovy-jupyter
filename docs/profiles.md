@@ -212,7 +212,12 @@ flink.env.fromData(1, 2, 3, 4).filter { it > limit }.map { it * 10 }.returns(Typ
 * **Data is a stream**, as is usual in Flink. If yours has an end, `profileSettings 'flink', mode: 'batch'` before loading the profile lets SQL sort
   it by any column, and gives each answer once rather than updating it.
 * **`cache()` works between cells and jobs**, as they share a cluster. It lasts as long as the kernel, and only this machine can reach it.
+* **When a job fails, the cell shows why**, with the line of the closure that failed.
 * **Interrupting a cell cancels the jobs it started.** Those that other cells started, such as an `insert`, carry on.
+
+The [whisky-flink](../notebooks/whisky-flink.ipynb) notebook finds groups of whiskies that taste alike, and shows it happening:
+
+![Dots change color as three rings move to the middle of their groups](../notebooks/whisky/flink-rounds.gif)
 
 Connectors other than files, CSV and JSON need a `@Grab`. Flink's own machine learning library, Flink ML, doesn't work with Flink 2.
 
