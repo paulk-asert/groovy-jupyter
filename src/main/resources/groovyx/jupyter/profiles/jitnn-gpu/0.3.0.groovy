@@ -58,12 +58,15 @@ def driver = setting('driver')
 tornadoDriver = driver
 
 // %%
+jitnnCameFirst = 'jitnn' in profiles().findAll { it.loaded }*.profile
 profile 'jitnn:0.3.0' // the jitNN this version of the profile was made for
 
 // %%
 import ai.beestream.jitnn.Backend
 import uk.ac.manchester.tornado.api.runtime.TornadoRuntimeProvider
 
+def cameFirst = jitnnCameFirst
+binding.removeVariable('jitnnCameFirst')
 def device = null
 try {
     device = TornadoRuntimeProvider.tornadoRuntime.defaultDevice?.physicalDevice
@@ -73,8 +76,11 @@ try {
 if (device == null) {
     JitnnRuntime.setBackend(ModuleLayer.boot().findModule('jdk.incubator.vector').present ? Backend.CPU : Backend.REFERENCE)
     def other = tornadoDriver == 'cuda' ? 'opencl (cuda needs the CUDA Toolkit)' : tornadoDriver == 'opencl' ? 'cuda' : 'opencl'
+    // for an operation it has no CPU code for, such as transpose, jitNN asks TornadoVM for a device, and it only looks for drivers once
+    def restart = cameFirst ? 'The jitnn profile was loaded first, and if jitNN has been used since, it may be too late to add a driver: ' +
+            'restart the kernel, and load jitnn-gpu before using jitNN. If that finds no device either, try ' : 'Try '
     throw new IllegalStateException("TornadoVM's $tornadoDriver driver found no device, so jitNN uses ${JitnnRuntime.backend()}. " +
-            "Try $other: in a new session, profileSettings 'jitnn-gpu', driver: '...' before loading this profile, " +
+            "$restart$other: in a new session, profileSettings 'jitnn-gpu', driver: '...' before loading this profile, " +
             'or GROOVY_JUPYTER_TORNADO_DRIVER in the kernelspec env')
 }
 if (JitnnRuntime.backend() != Backend.TORNADO) {
