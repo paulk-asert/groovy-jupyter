@@ -18,11 +18,19 @@
  */
 package groovyx.jupyter;
 
+import groovy.lang.Closure;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.ObjectStreamClass;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -336,5 +344,66 @@ class GroovyEvaluatorTest {
         assertEquals("Groovy", result);
         // and the grabbed classes stay available in later cells
         assertEquals("GROOVY", evaluator.eval("StringUtils.upperCase('groovy')"));
+    }
+
+    private static byte[] serialized(Object value) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(value);
+        }
+        return bytes.toByteArray();
+    }
+
+    private Object deserialized(byte[] bytes) throws IOException, ClassNotFoundException {
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes)) {
+            @Override
+            protected Class<?> resolveClass(ObjectStreamClass type) throws ClassNotFoundException {
+                return Class.forName(type.getName(), false, evaluator.getClassLoader());
+            }
+        }) {
+            return in.readObject();
+        }
+    }
+
+    @Test
+    void closuresCanBeSerializedAndStillSeeTheSession() throws Exception {
+        evaluator.eval("rate = 2\ndouble twice(n) { n * rate }");
+        Object closure = evaluator.eval("def scale() { def base = 10; return { base + twice(it) + rate } }\nscale()");
+        byte[] bytes = serialized(closure);
+        assertTrue(bytes.length < 3000, "without the session: " + bytes.length);
+        evaluator.eval("rate = 3");
+        assertEquals(28.0, ((Closure<?>) deserialized(bytes)).call(5));
+    }
+
+    @Test
+    void aClosureFromAnotherKernelSaysWhyItCantRun() throws Exception {
+        byte[] bytes = serialized(evaluator.eval("x = { it }"));
+        // as if from another kernel, with another id: a UUID's 16 bytes start 42 after the name of its class
+        int uuid = new String(bytes, StandardCharsets.ISO_8859_1).indexOf("java.util.UUID") + "java.util.UUID".length() + 42;
+        for (int i = uuid; i < uuid + 16; i++) {
+            bytes[i] ^= 1;
+        }
+        String message = assertThrows(IOException.class, () -> deserialized(bytes)).getMessage();
+        assertTrue(message.startsWith("a closure from Cell1 can only run in the notebook's kernel"), message);
+    }
+
+    @Test
+    void cellClassesHaveTheirClassFiles() {
+        evaluator.eval("package demo\nclass Scale { int by(int factor) { factor } }");
+        assertEquals(0xCAFEBABE, evaluator.eval("new DataInputStream(demo.Scale.classLoader.getResourceAsStream('demo/Scale.class')).readInt()"));
+        assertEquals(0xCAFEBABE, evaluator.eval("new DataInputStream(demo.Scale.getResourceAsStream('Scale.class')).readInt()"));
+        assertNull(evaluator.eval("demo.Scale.classLoader.getResource('demo/Missing.class')"));
+    }
+
+    @Test
+    void aClassDefinedAgainReplacesTheFirst() throws Exception {
+        evaluator.eval("class Cask { int litres }");
+        assertEquals(200, evaluator.eval("@groovy.transform.CompileStatic int size() { new Cask(litres: 200).litres }\nsize()"));
+        java.net.URL first = evaluator.getClassLoader().getResource("Cask.class");
+
+        evaluator.eval("class Cask { String wood }");
+        assertEquals("oak", evaluator.eval("@groovy.transform.CompileStatic String wood() { new Cask(wood: 'oak').wood }\nwood()"));
+        // Groovy's compiler and language server remember class files by their URL
+        assertFalse(first.toURI().equals(evaluator.getClassLoader().getResource("Cask.class").toURI()));
     }
 }

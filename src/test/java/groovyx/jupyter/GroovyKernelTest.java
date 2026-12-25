@@ -190,6 +190,17 @@ class GroovyKernelTest {
     }
 
     @Test
+    void completionSeesAClassDefinedAgain() {
+        assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
+        String code = "new Cask().";
+        kernel.evalBuilder("class Cask { void fill() {} }").resolveMagics().eval();
+        assertTrue(kernel.complete(code, code.length()).getReplacements().contains("fill"));
+        kernel.evalBuilder("class Cask { void drain() {} }").resolveMagics().eval();
+        assertTrue(kernel.complete(code, code.length()).getReplacements().contains("drain"));
+        assertFalse(kernel.complete(code, code.length()).getReplacements().contains("fill"));
+    }
+
+    @Test
     void completionSurvivesACellRedeclaringABindingVariable() {
         assumeTrue(GroovyKernel.hasLanguageServer(), "needs groovy-lsp (Groovy 7)");
         kernel.evalBuilder("def total = 41").resolveMagics().eval();

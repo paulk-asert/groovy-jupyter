@@ -23,14 +23,17 @@ import groovy.lang.GroovyClassLoader;
 import groovy.lang.GroovyShell;
 import groovy.lang.Script;
 import groovy.transform.ThreadInterrupt;
+import org.codehaus.groovy.ast.ClassNode;
 import org.codehaus.groovy.control.CompilationFailedException;
 import org.codehaus.groovy.control.CompilationUnit;
 import org.codehaus.groovy.control.CompilerConfiguration;
 import org.codehaus.groovy.control.Phases;
+import org.codehaus.groovy.control.SourceUnit;
 import org.codehaus.groovy.control.customizers.ASTTransformationCustomizer;
 import org.codehaus.groovy.runtime.InvokerHelper;
 import org.codehaus.groovy.runtime.MethodClosure;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -46,8 +49,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.lang.reflect.Modifier;
+import java.net.MalformedURLException;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -237,6 +244,10 @@ public class GroovyEvaluator {
 
     private static final class SessionClassLoader extends GroovyClassLoader {
 
+        private static final AtomicLong DEFINED = new AtomicLong();
+
+        private final Map<String, URL> classFiles = new ConcurrentHashMap<>(); // of classes defined in cells, by path
+
         SessionClassLoader(ClassLoader parent, CompilerConfiguration config) {
             super(parent, config);
         }
@@ -245,10 +256,59 @@ public class GroovyEvaluator {
             Class<?> compiled = getClassCacheEntry(name);
             return compiled != null ? compiled : findLoadedClass(name);
         }
+
+        @Override
+        protected ClassCollector createCollector(CompilationUnit unit, SourceUnit source) {
+            return new ClassCollector(new InnerLoader(this), unit, source) {
+                @Override
+                protected Class<?> createClass(byte[] code, ClassNode classNode) {
+                    String path = classNode.getName().replace('.', '/') + ".class";
+                    // Groovy remembers what it reads by URL, in the whole JVM, so a class defined again needs another
+                    classFiles.put(path, inMemory(DEFINED.incrementAndGet() + "/" + path, code));
+                    return super.createClass(code, classNode);
+                }
+            };
+        }
+
+        /** A cell's class files too, as those of a library's jar can be: Flink, for one, reads a function's to learn its parameters. */
+        @Override
+        public URL findResource(String name) {
+            URL classFile = classFiles.get(name);
+            return classFile == null ? super.findResource(name) : classFile;
+        }
+
+        @SuppressWarnings("deprecation") // its replacement needs JDK 20
+        private static URL inMemory(String path, byte[] content) {
+            try {
+                return new URL(null, "cell:" + path, new URLStreamHandler() {
+                    @Override
+                    protected URLConnection openConnection(URL url) {
+                        return new URLConnection(url) {
+                            @Override
+                            public void connect() {
+                            }
+
+                            @Override
+                            public InputStream getInputStream() {
+                                return new ByteArrayInputStream(content);
+                            }
+
+                            @Override
+                            public int getContentLength() {
+                                return content.length;
+                            }
+                        };
+                    }
+                });
+            } catch (MalformedURLException e) {
+                throw new IllegalStateException(e);
+            }
+        }
     }
 
     public GroovyEvaluator(ClassLoader parent) {
         CompilerConfiguration config = new CompilerConfiguration();
+        config.setScriptBaseClass(CellScript.class.getName());
         config.addCompilationCustomizers(
                 imports,
                 new DeclarationLifting(),
