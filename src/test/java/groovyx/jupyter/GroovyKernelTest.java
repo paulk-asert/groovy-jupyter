@@ -304,6 +304,27 @@ class GroovyKernelTest {
     }
 
     @Test
+    void errorsShowWhereTheyBeganHoweverOftenTheyWereWrapped() {
+        String shown = errorFrom("""
+                task = {
+                    throw new IllegalStateException('no peat')
+                }
+                failure = null
+                thread = Thread.start { try { task() } catch (e) { failure = e } }
+                thread.join()
+                wrapped = new java.util.concurrent.ExecutionException(new IOException('job failed', failure))
+                throw new RuntimeException('no result', wrapped)""");
+        assertTrue(shown.startsWith("|   RuntimeException: no result\nat Cell1.run(Cell1.groovy:8)"), shown);
+        assertTrue(shown.contains("\nCaused by: java.io.IOException: job failed\nCaused by: java.lang.IllegalStateException: no peat\nat "), shown);
+        assertFalse(shown.contains("ExecutionException: java.io"), shown); // says nothing more
+        assertTrue(shown.endsWith("--> 2      throw new IllegalStateException('no peat')\n    3  }\n    4  failure = null"), shown);
+        // one that began where it's already shown to have failed, and one that is its own cause's cause
+        String here = errorFrom("first = new IOException('a')\nsecond = new IOException('b', first)\nfirst.initCause(second)\nthrow second");
+        assertTrue(here.endsWith("Caused by: java.io.IOException: a\nat Cell2.run(Cell2.groovy:1)\n"
+                + "--> 1  first = new IOException('a')\n    2  second = new IOException('b', first)\n    3  first.initCause(second)"), here);
+    }
+
+    @Test
     void powerAssertsShowTheirCodeOnce() {
         String shown = errorFrom("x = 1\nassert x == 2");
         assertEquals(1, shown.split("assert x == 2", -1).length - 1, shown);

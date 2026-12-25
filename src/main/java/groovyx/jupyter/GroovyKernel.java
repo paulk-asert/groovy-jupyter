@@ -58,7 +58,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -391,17 +393,47 @@ public class GroovyKernel extends BaseKernel {
         if (e instanceof CellError && e.getCause() != null) {
             e = e.getCause();
         }
-        Throwable sanitized = StackTraceUtils.deepSanitize(e);
+        Throwable sanitized = StackTraceUtils.sanitize(e);
         List<String> lines = new ArrayList<>(
                 // multi-line messages (power asserts!) render as the primary block
                 errorStyler.primaryLines(sanitized.getClass().getSimpleName()
                         + (sanitized.getMessage() != null ? ": " + sanitized.getMessage() : "")));
         addTrace(lines, sanitized);
-        Throwable cause = sanitized.getCause();
-        if (cause != null && cause != sanitized) {
-            lines.add(errorStyler.secondary("Caused by: " + cause));
-        }
+        addCauses(lines, sanitized);
         return lines;
+    }
+
+    /**
+     * What caused the error, and what caused that, down to where it began, which is often the only one that says what's wrong:
+     * libraries that run a cell's code elsewhere wrap its errors several times. If it began in a cell, shows where.
+     */
+    private void addCauses(List<String> lines, Throwable error) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        seen.add(error);
+        Throwable first = error;
+        for (Throwable cause = error.getCause(); cause != null && seen.add(cause); cause = cause.getCause()) {
+            first = StackTraceUtils.sanitize(cause); // not deepSanitize, which never returns if an error is among its own causes
+            Throwable next = cause.getCause();
+            // a wrapper given no message of its own has its cause's
+            if (next == null || !next.toString().equals(cause.getMessage())) {
+                lines.add(errorStyler.secondary("Caused by: " + cause));
+            }
+        }
+        if (first == error) {
+            return;
+        }
+        for (StackTraceElement frame : first.getStackTrace()) {
+            String source = evaluator.cellSource(frame.getFileName());
+            if (source != null) {
+                if (!List.of(error.getStackTrace()).contains(frame)) { // else it's shown above
+                    lines.add(errorStyler.secondary("at " + frame));
+                    if (source.strip().lines().count() > 1) {
+                        addExcerpt(lines, source, frame.getLineNumber());
+                    }
+                }
+                return;
+            }
+        }
     }
 
     /**
