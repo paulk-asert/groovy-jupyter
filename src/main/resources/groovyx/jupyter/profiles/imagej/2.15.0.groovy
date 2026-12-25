@@ -26,6 +26,7 @@
 // each grabbed on its own, for one version of each. Nashorn is for Ops' formulas, given as JavaScript,
 // which JDKs no longer include. ImageJ logs through SLF4J: profile 'slf4j-fallback' brings a quiet backend if
 // the session has none.
+provides 'ij'
 profile 'slf4j-fallback:1.0.0'
 
 // %%
@@ -80,9 +81,10 @@ import org.scijava.log.LogLevel
 ij = new ImageJ()
 ij.log().level = LogLevel.WARN
 
+def imagej = ij // whatever a cell sets ij to
 def renderer = BaseKernel.notebookKernel().renderer
 renderer.createRegistration(RandomAccessibleInterval).preferring('image/png').register { image, context ->
-    def shown = ij.notebook().display(image instanceof ImgLabeling ? image.indexImg : image)
+    def shown = imagej.notebook().display(image instanceof ImgLabeling ? image.indexImg : image)
     if (shown instanceof java.awt.image.BufferedImage) {
         context.outputContainer.assign(renderer.render(shown))
     }

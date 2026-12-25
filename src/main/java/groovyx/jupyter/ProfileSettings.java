@@ -19,9 +19,12 @@
 package groovyx.jupyter;
 
 import groovy.lang.Closure;
+import org.codehaus.groovy.runtime.MethodClosure;
+import org.codehaus.groovy.runtime.typehandling.DefaultTypeTransformation;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,6 +115,7 @@ public final class ProfileSettings {
 
     private final String profile;
     private final Map<String, Setting> settings = new LinkedHashMap<>();
+    private final Set<String> provided = new HashSet<>();
     private Map<String, Object> values; // null until the profile loads
 
     ProfileSettings(String profile) {
@@ -138,11 +142,37 @@ public final class ProfileSettings {
         return loading().value(name);
     }
 
+    /**
+     * For a profile: says which variable it's about to set, before it downloads anything, so that it never replaces one of
+     * the user's. If they have one called that, loading stops, and says so.
+     */
+    public static void provides(String name) {
+        provides(name, null);
+    }
+
+    /** As {@link #provides(String)}, but one of the user's that {@code usable} says yes to is left for the profile to use. */
+    public static void provides(String name, Closure<?> usable) {
+        ProfileSettings loading = loading();
+        Object theirs = GroovyEvaluator.current().getBinding().getVariables().get(name);
+        if (theirs == null) {
+            loading.provided.add(name);
+        } else if (usable == null || !DefaultTypeTransformation.castToBoolean(usable.call(theirs))) {
+            throw new IllegalStateException("the " + loading.profile + " profile calls what it adds " + name + ", and you already have a "
+                    + (theirs instanceof MethodClosure ? "method" : theirs instanceof Closure ? "closure" : "variable") + " called that. Give yours another name, set "
+                    + name + " = null, and load the profile again");
+        }
+    }
+
+    /** The variables which are this profile's to set, rather than the user's. */
+    Set<String> provided() {
+        return provided;
+    }
+
     private static ProfileSettings loading() {
         GroovyEvaluator evaluator = GroovyEvaluator.current();
         ProfileSettings loading = evaluator == null ? null : evaluator.getProfiles().loadingSettings();
         if (loading == null) {
-            throw new IllegalStateException("setting(...) is for a profile to use as it loads; notebooks have profileSettings");
+            throw new IllegalStateException("setting(...) and provides(...) are for a profile to use as it loads; notebooks have profileSettings");
         }
         return loading;
     }

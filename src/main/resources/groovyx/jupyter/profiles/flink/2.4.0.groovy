@@ -29,6 +29,7 @@ setting 'mode', 'streaming, or batch if all the data has an end', choices: ['str
 setting 'parallelism', 'how many parts of a job run at once', initial: { Math.min(4, Runtime.runtime.availableProcessors()) }
 
 // %%
+provides 'flink'
 profile 'slf4j-fallback:1.0.0'
 // it warns of much that doesn't matter here; what does matter is an exception too. To see it all: logLevel('org.apache.flink', 'info')
 logLevel('org.apache.flink', 'error')

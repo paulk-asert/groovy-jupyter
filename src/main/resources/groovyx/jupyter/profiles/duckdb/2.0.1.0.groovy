@@ -28,6 +28,9 @@ setting 'url', "the database's JDBC URL: in memory, or for a file, jdbc:duckdb:d
         initial: 'jdbc:duckdb:', shown: { it.replaceFirst('[?;].*', '') } // which can hold a token
 
 // %%
+provides 'duckdb'
+
+// %%
 @Grab('org.duckdb:duckdb_jdbc:2.0.1.0')
 import groovy.sql.Sql
 

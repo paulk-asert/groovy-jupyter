@@ -190,7 +190,10 @@ public final class Profiles {
                 loaded.put(name, candidate);
             } finally {
                 if (!loaded.containsKey(name)) {
-                    settings.remove(name); // it can be set differently, and tried again
+                    ProfileSettings failed = settings.remove(name); // it can be set differently, and tried again
+                    if (failed != null) {
+                        failed.provided().forEach(evaluator.getBinding().getVariables()::remove);
+                    }
                 }
                 loading.remove(name);
                 evaluator.endProfile(name);

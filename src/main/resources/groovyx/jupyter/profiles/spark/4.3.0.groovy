@@ -33,6 +33,12 @@ if ('spark-connect' in profiles().findAll { it.loaded }*.profile) {
     throw new IllegalStateException("spark can't share a session with the spark-connect profile: both bring " +
             'their own org.apache.spark.sql.SparkSession. Restart the kernel to switch')
 }
+// a session of your own is fine
+provides('spark') { yours ->
+    def type = yours.getClass()
+    while (type != null && type.name != 'org.apache.spark.sql.SparkSession') type = type.superclass
+    type != null
+}
 def opens = [
         'java.base'         : ['java.lang', 'java.lang.invoke', 'java.lang.reflect', 'java.io', 'java.net', 'java.nio',
                                'java.util', 'java.util.concurrent', 'java.util.concurrent.atomic', 'jdk.internal.ref',
@@ -65,7 +71,7 @@ import org.apache.spark.sql.Dataset
 import org.apache.spark.sql.Row
 import org.apache.spark.sql.SparkSession
 
-if (!binding.hasVariable('spark')) {
+if (binding.variables.spark == null) {
     def builder = SparkSession.builder()
             .appName('groovy-jupyter')
             .master('local[*]')
@@ -81,7 +87,6 @@ if (!binding.hasVariable('spark')) {
 
 /** Ties Spark's jobs to the cell that starts them, by a tag: to show their progress, and to cancel them if it's interrupted. */
 class SparkCells extends org.apache.spark.scheduler.SparkListener implements groovyx.jupyter.CellListener {
-    private final Binding session
     private boolean showing
     private final Map<Integer, List<Integer>> jobs = [:] // by id: how many tasks it has, and has done
     private final Map<Integer, Integer> stages = [:] // the job of each stage
@@ -91,10 +96,6 @@ class SparkCells extends org.apache.spark.scheduler.SparkListener implements gro
     private volatile boolean stopped
     private final Set<String> interruptedTags = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private groovyx.jupyter.TaskProgress progress
-
-    SparkCells(Binding session) {
-        this.session = session
-    }
 
     synchronized boolean isShowing() { showing }
 
@@ -112,9 +113,9 @@ class SparkCells extends org.apache.spark.scheduler.SparkListener implements gro
     }
 
     void started() {
-        def spark = session.variables.spark
-        // looked up each time, as a cell may have stopped Spark and started it afresh
-        context = spark instanceof SparkSession && !spark.sparkContext().isStopped() ? spark.sparkContext() : null
+        // asked of Spark each time: a cell may have stopped it and started it afresh, or called the session something else
+        def session = SparkSession.getDefaultSession()
+        context = session.isDefined() && !session.get().sparkContext().isStopped() ? session.get().sparkContext() : null
         if (context == null) return
         stopped = false
         tag = 'groovy-cell-' + UUID.randomUUID()
@@ -176,7 +177,7 @@ class SparkCells extends org.apache.spark.scheduler.SparkListener implements gro
     }
 }
 
-def sparkCells = new SparkCells(binding)
+def sparkCells = new SparkCells()
 setting 'progress', get: { sparkCells.isShowing() }, set: { sparkCells.setShowing(it) }
 groovyx.jupyter.GroovyEvaluator.current().addCellListener(sparkCells)
 

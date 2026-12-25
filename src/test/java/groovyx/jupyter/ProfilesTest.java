@@ -124,6 +124,44 @@ class ProfilesTest {
     }
 
     @Test
+    void aProfileDoesNotReplaceAVariableOfYours() throws IOException {
+        write("tool", "// a tool\nprovides 'tool'\n// %%\nif (binding.hasVariable('fail')) { tool = 'half done'; throw new IOException('oops') }\ntool = 'theirs'");
+        evaluator.eval("tool = 'mine'");
+        String message = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'tool'")).getMessage();
+        assertTrue(message.contains("you already have a variable called that") && message.contains("tool = null"), message);
+        assertEquals("mine", evaluator.eval("tool"));
+
+        // what it set before it failed isn't yours, so it can be tried again
+        evaluator.eval("tool = null\nfail = true");
+        assertThrows(IOException.class, () -> evaluator.eval("profile 'tool'"));
+        evaluator.getBinding().getVariables().remove("fail");
+        assertEquals("theirs", evaluator.eval("profile 'tool'"));
+        assertEquals("already loaded: tool", evaluator.eval("tool = 'mine now'\nprofile 'tool'"));
+    }
+
+    @Test
+    void aProfileCanUseAVariableOfYoursThatSuitsIt() throws IOException {
+        write("tool", "provides('tool') { it instanceof Number }\nif (tool == 3) throw new IOException('oops')\ntool");
+        evaluator.eval("def tool() { 1 }");
+        String message = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'tool'")).getMessage();
+        assertTrue(message.contains("already have a method called that"), message);
+        evaluator.eval("tool = 3");
+        assertThrows(IOException.class, () -> evaluator.eval("profile 'tool'"));
+        assertEquals(3, evaluator.eval("tool")); // still there
+        assertEquals(7, evaluator.eval("tool = 7\nprofile 'tool'"));
+    }
+
+    @Test
+    void sparkFlinkAndTheRestCheckTheirNamesBeforeDownloading() {
+        evaluator.getProfiles().searchPath().clear();
+        for (String[] each : new String[][]{{"spark", "spark"}, {"spark-connect", "spark"}, {"flink", "flink"}, {"duckdb", "duckdb"}, {"imagej", "ij"}}) {
+            evaluator.eval(each[1] + " = 'mine'");
+            String message = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile '" + each[0] + "'")).getMessage();
+            assertTrue(message.startsWith("the " + each[0] + " profile calls what it adds " + each[1]), message);
+        }
+    }
+
+    @Test
     void unknownProfilesListWhatIsAvailable() throws IOException {
         write("greet", GREET);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,

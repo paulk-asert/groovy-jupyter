@@ -35,6 +35,12 @@ if ('spark' in profiles().findAll { it.loaded }*.profile) {
     throw new IllegalStateException("spark-connect can't share a session with the spark profile: both bring " +
             'their own org.apache.spark.sql.SparkSession. Restart the kernel to switch')
 }
+// a session of your own is fine
+provides('spark') { yours ->
+    def type = yours.getClass()
+    while (type != null && type.name != 'org.apache.spark.sql.SparkSession') type = type.superclass
+    type != null
+}
 sparkRemote = setting('remote')
 def shown = sparkRemote.replaceFirst(';.*', '') // no ;token=... in outputs
 // fail fast: the gRPC client would otherwise retry with exponential backoff for minutes
@@ -66,7 +72,7 @@ import org.apache.spark.sql.Dataset
 import org.apache.spark.sql.Row
 import org.apache.spark.sql.SparkSession
 
-if (!binding.hasVariable('spark')) {
+if (binding.variables.spark == null) {
     spark = SparkSession.builder().remote(sparkRemote).getOrCreate()
 }
 
