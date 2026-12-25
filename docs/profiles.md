@@ -222,7 +222,11 @@ flink.env.fromData(1, 2, 3, 4).filter { it > limit }.map { it * 10 }.returns(Typ
 * **When a job fails, the cell shows why**, with the line of the closure that failed.
 * **Interrupting a cell cancels the jobs it started.** Those that other cells started, such as an `insert`, carry on.
 
-The [whisky-flink](../notebooks/whisky-flink.ipynb) notebook finds groups of whiskies that taste alike, and shows it happening:
+The [flink-streaming](../notebooks/flink-streaming.ipynb) notebook follows a bar's orders as they arrive, with a chart that grows, late orders and an alert:
+
+![Bars for each hour grow in turn, higher until nine in the evening and then lower](../notebooks/whisky/bar-orders.gif)
+
+And [whisky-flink](../notebooks/whisky-flink.ipynb) finds groups of whiskies that taste alike, and shows it happening:
 
 ![Dots change color as three rings move to the middle of their groups](../notebooks/whisky/flink-rounds.gif)
 

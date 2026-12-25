@@ -82,12 +82,13 @@ which they say at the top.
 | [matrices](matrices.ipynb) | Fibonacci's rabbits, kangaroos and shapes with Commons Math and EJML, their matrices shown as maths by an output transform | 17+ |
 | [shapes3d](shapes3d.ipynb) | A spring, knots and a splash in 3D with JavaFX and FXyz; needs a Mac to draw them | 25+ |
 
-## Spark, language models and Colab
+## Spark, Flink, language models and Colab
 
 | Notebook | What it shows | JDK |
 |---|---|---|
 | [spark](spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
 | [spark-connect](spark-connect.ipynb) | A Spark Connect client, with a server in Docker | 17+ |
+| [flink-streaming](flink-streaming.ipynb) | Orders at a busy bar, with Apache Flink: a chart that grows as they arrive, what to do about late ones, and an alert; from 0.6.0 | 17+ |
 | [ai](ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [neural-engine](neural-engine.ipynb) | CPU, GPU or Neural Engine? A photo with ONNX Runtime and a Sherlock Holmes story with Gemma 4, on the chip in a Mac that most local AI doesn't use; needs an Apple silicon Mac, and macOS 27 for the story | 20+ |
 | [colab-kernel-bootstrap](colab-kernel-bootstrap.ipynb) | Installs the kernel on Google Colab, GPU included | |
