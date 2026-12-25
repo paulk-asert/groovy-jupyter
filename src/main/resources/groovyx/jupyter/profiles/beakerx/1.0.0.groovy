@@ -177,7 +177,7 @@ class BeakerXCells {
 
     private static final Map<String, String> INSTEAD = [
             html  : 'displayHtml(...)', HTML: 'displayHtml(...)', javascript: 'displayHtml(...)', js: 'displayHtml(...)',
-            bash  : "Groovy's 'command'.execute().text", sql: "the spark profile's sql(...) or groovy.sql.Sql",
+            bash  : "Groovy's 'command'.execute().text", sql: "the spark profile's spark.rows(...) or groovy.sql.Sql",
             time  : 'System.timedMillis { ... }', timeit: 'System.timedMillis { ... }',
             groovy: 'the cell without its %%groovy line', unimport: "an alias: import a.b.C as D"]
 

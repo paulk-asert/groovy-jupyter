@@ -20,7 +20,7 @@
 // %% offcamera
 profile 'spark'
 // %% pause=2500
-sql '''
+spark.rows '''
     select round(4 * avg(hit), 4) as pi from (
         select if(pow(rand(1), 2) + pow(rand(2), 2) < 1, 1, 0)
             as hit from range(0, 6000000000, 1, 96))

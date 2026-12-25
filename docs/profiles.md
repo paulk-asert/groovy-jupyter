@@ -31,8 +31,8 @@ profiles()   // what's available and what's loaded, as a table
 
 | Profile | What it sets up |
 |---|---|
-| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `sql 'select ...'` shows a result as a table |
-| `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `sql`, and `ship(SomeClass)` to upload UDFs |
+| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table |
+| `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (from 0.6.0; see [Flink](#flink)) |
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
 | `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL, with no TornadoVM install needed |
@@ -157,9 +157,16 @@ what later cells get and where each import came from.
 
 ## Names
 
-A profile puts what it adds under one name, its library's: `duckdb.rows '...'`, `flink.sql '...'`, `spark.sql '...'`. So you can use several in one
-notebook, and typing the name and a dot shows what there is. Two older profiles also have a bare name: `sql '...'` belongs to `spark` and `spark-connect`,
-which can't be loaded together, and shows a table where Spark's own `spark.sql` gives a DataFrame. New profiles won't add any.
+A profile puts what it adds under one name, its library's: `duckdb.rows '...'`, `flink.sql '...'`, `spark.rows '...'`. So you can use several in one
+notebook, and typing the name and a dot shows what there is. The name `sql` is left for you, such as for a database of your own with Groovy SQL:
+
+```groovy
+@Grab('com.h2database:h2:2.4.240')
+sql = groovy.sql.Sql.newInstance('jdbc:h2:mem:', 'org.h2.Driver')
+sql.rows 'select 6 * 7 as answer'
+```
+
+Up to 0.5.0, `spark` and `spark-connect` had `sql '...'` for what is now `spark.rows '...'`. Spark's own `spark.sql '...'` still gives a DataFrame.
 
 ## Groovy's modules
 
@@ -234,7 +241,7 @@ duckdb.rows "select Distillery, Smoky from 'whisky.csv' where Smoky >= $minimum"
 
 For a database in a file, use `profileSettings 'duckdb', url: 'jdbc:duckdb:data.duckdb'` before loading the profile (before 0.6.0,
 `duckdbUrl = 'jdbc:duckdb:data.duckdb'`).
-It's `duckdb.rows` and not `sql`, so it never clashes with [another profile](#names).
+It's `duckdb.rows` and not `sql`, which [is yours](#names).
 
 ## Choco
 
