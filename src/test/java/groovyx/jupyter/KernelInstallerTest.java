@@ -82,6 +82,9 @@ class KernelInstallerTest {
                 "-cp", "{resource_dir}/lib/*", "groovyx.jupyter.GroovyKernelLauncher", "{connection_file}"), argv(kernel));
         assertEquals("Groovy " + GroovySystem.getVersion(), spec(kernel).get("display_name").getAsString());
         assertEquals("message", spec(kernel).get("interrupt_mode").getAsString());
+        for (String logo : KernelInstaller.LOGOS) {
+            assertTrue(Files.size(kernel.resolve(logo)) > 0, logo);
+        }
         assertEquals(List.of("groovy"), kernelNames(), "nothing else is left behind");
     }
 

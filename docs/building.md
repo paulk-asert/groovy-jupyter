@@ -31,6 +31,9 @@ To pin a different JVM (e.g. JDK 25), pass `-PjavaHome=/path/to/jdk`; extra JVM 
 with `-PdefaultJvmArgs=`). `./gradlew kernelSpecZip` builds the same portable zip the releases
 ship, into `build/distributions/`.
 
+The kernel's logo is `logo-svg.svg` in `src/main/resources/groovyx/jupyter/logo`. If you change it, make the two PNGs beside it again:
+`rsvg-convert -w 64 -h 64 logo-svg.svg -o logo-64x64.png`, and the same with 32.
+
 `./gradlew build` runs the tests. [Design](design.md) explains how the kernel fits together.
 
 ## For Groovy 7

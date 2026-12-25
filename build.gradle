@@ -276,6 +276,9 @@ def kernelInstallDir = {
 def defaultJvmArgs = ((hasProperty('defaultJvmArgs') ? findProperty('defaultJvmArgs')
         : '--add-modules=ALL-SYSTEM --enable-native-access=ALL-UNNAMED') as String).tokenize(' ')
 
+// what Jupyter shows for the kernel, in its launcher, for one: it knows them by these names
+def kernelLogos = fileTree('src/main/resources/groovyx/jupyter/logo')
+
 // portable kernelspec: relies on Jupyter's {resource_dir} argv substitution and
 // a `java` (17+) on the PATH, so the zip installs anywhere with
 // `jupyter kernelspec install <unzipped-dir> --user --name groovy`
@@ -342,6 +345,7 @@ tasks.register('kernelSpecZip', Zip) {
         from('src/dist/licenses') { into 'licenses' }
         from(tasks.jar) { into 'lib' }
         from(configurations.runtimeClasspath) { into 'lib' }
+        from(kernelLogos)
     }
 }
 
@@ -355,6 +359,7 @@ tasks.register('installKernelSpec', Sync) {
     inputs.property('kernelName', project.findProperty('kernelName') ?: 'groovy')
     from(tasks.jar) { into 'lib' }
     from(configurations.runtimeClasspath) { into 'lib' }
+    from(kernelLogos)
     into kernelInstallDir()
     doLast {
         def dir = kernelInstallDir()

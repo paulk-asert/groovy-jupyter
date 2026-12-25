@@ -23,6 +23,7 @@ import groovy.lang.GroovySystem;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -57,6 +58,9 @@ final class KernelInstaller {
               --java-opt=FLAG        a JVM flag for the kernel, after the usual ones; repeat it for more
               --force                replaces a kernel that has the same name
             """;
+
+    /** The pictures Jupyter shows for a kernel, by the names it looks for. */
+    static final List<String> LOGOS = List.of("logo-svg.svg", "logo-64x64.png", "logo-32x32.png");
 
     private KernelInstaller() {
     }
@@ -171,6 +175,11 @@ final class KernelInstaller {
             spec.put("env", Map.of());
             Files.writeString(staged.resolve("kernel.json"),
                     new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(spec) + "\n");
+            for (String logo : LOGOS) {
+                try (InputStream in = KernelInstaller.class.getResourceAsStream("logo/" + logo)) {
+                    Files.copy(in, staged.resolve(logo));
+                }
+            }
             Path old = work.resolve("old");
             if (replace) {
                 Files.move(target, old, StandardCopyOption.ATOMIC_MOVE);
