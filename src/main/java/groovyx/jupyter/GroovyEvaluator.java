@@ -19,6 +19,7 @@
 package groovyx.jupyter;
 
 import groovy.lang.Binding;
+import groovy.lang.Closure;
 import groovy.lang.GroovyClassLoader;
 import groovy.lang.GroovyShell;
 import groovy.lang.Script;
@@ -105,6 +106,7 @@ public class GroovyEvaluator {
     private final Map<String, String> cellSources = new ConcurrentHashMap<>(); // by file name, as in stack traces
     private final Object evalLock = new Object();
     private Thread evalThread;
+    private volatile boolean interrupted; // the cell that's running, or ran last
     private final List<CellListener> cellListeners = new CopyOnWriteArrayList<>();
     private boolean inCell; // guarded by evalLock
     private final Profiles profiles = new Profiles(this);
@@ -401,6 +403,7 @@ public class GroovyEvaluator {
             if (nested) {
                 return body.get();
             }
+            interrupted = false;
             try {
                 cellListeners.forEach(listener -> tell(listener, CellListener::started));
                 return body.get();
@@ -613,10 +616,16 @@ public class GroovyEvaluator {
             if (evalThread != null) {
                 evalThread.interrupt();
                 if (inCell) {
+                    interrupted = true;
                     cellListeners.forEach(listener -> tell(listener, CellListener::interrupted));
                 }
             }
         }
+    }
+
+    /** Whether the user interrupted the cell that ran last. */
+    boolean wasInterrupted() {
+        return interrupted;
     }
 
     /**

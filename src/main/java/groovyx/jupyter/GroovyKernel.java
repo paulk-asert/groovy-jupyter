@@ -286,6 +286,11 @@ public class GroovyKernel extends BaseKernel {
                 Header.PROTOCOL_VERISON);
     }
 
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> T unchecked(Throwable e) throws T {
+        throw (T) e;
+    }
+
     @Override
     protected Object doEval(String source) {
         Object result;
@@ -297,6 +302,12 @@ public class GroovyKernel extends BaseKernel {
             // would kill the shell-channel loop and hang the kernel. Wrap it so the
             // normal error path applies; formatError unwraps for display.
             throw new CellError(e);
+        } catch (Exception e) {
+            if (evaluator.wasInterrupted() && !(e instanceof InterruptedException)) {
+                // however the library it was in put it
+                throw GroovyKernel.<RuntimeException>unchecked(new InterruptedException().initCause(e));
+            }
+            throw e;
         } finally {
             grabProgress.finish();
         }
@@ -388,7 +399,19 @@ public class GroovyKernel extends BaseKernel {
     @Override
     protected List<String> formatError(Throwable e) {
         if (e instanceof InterruptedException) {
-            return List.of(errorStyler.secondary("Execution interrupted."));
+            List<String> lines = new ArrayList<>(List.of(errorStyler.secondary("Execution interrupted.")));
+            Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+            Throwable first = null;
+            for (Throwable cause = e.getCause(); cause != null && seen.add(cause); cause = cause.getCause()) {
+                if (cause instanceof InterruptedException) {
+                    return lines;
+                }
+                first = cause;
+            }
+            if (first != null) { // most likely only how a library says so, but it could be something else
+                lines.add(errorStyler.secondary("It ended with: " + first));
+            }
+            return lines;
         }
         if (e instanceof CellError && e.getCause() != null) {
             e = e.getCause();

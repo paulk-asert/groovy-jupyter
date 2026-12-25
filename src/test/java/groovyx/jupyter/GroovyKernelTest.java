@@ -331,6 +331,23 @@ class GroovyKernelTest {
     }
 
     @Test
+    void anInterruptedCellSaysSoHoweverItsLibraryPutsIt() throws Exception {
+        String[] endings = {"new RuntimeException('no result', e)", "new IllegalStateException('gone')"};
+        String[] shown = {"Execution interrupted.", "Execution interrupted.\nIt ended with: java.lang.IllegalStateException: gone"};
+        for (int i = 0; i < endings.length; i++) {
+            String cell = "try { Thread.sleep(20000) } catch (InterruptedException e) { throw " + endings[i] + " }";
+            java.util.concurrent.FutureTask<String> run = new java.util.concurrent.FutureTask<>(() -> errorFrom(cell));
+            new Thread(run).start();
+            while (!run.isDone()) {
+                Thread.sleep(50);
+                kernel.interrupt();
+            }
+            assertEquals(shown[i], run.get());
+        }
+        assertTrue(errorFrom("throw new IllegalStateException('gone')").startsWith("|   IllegalStateException: gone"));
+    }
+
+    @Test
     void interruptionRendersAsOneFriendlyLine() {
         String rendered = String.join("\n", kernel.formatError(new InterruptedException()));
         assertTrue(rendered.contains("Execution interrupted"));
