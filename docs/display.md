@@ -57,7 +57,7 @@ doc.whisky
 ```
 
 That's only how it shows: `doc.whisky.name.text()` is still `ArdbegScapa`, as is `println doc`. Attributes, such as
-`doc.whisky.@smoky`, show as their text. The first 100 lines are shown, unless you [change that](#settings).
+`doc.whisky.@smoky`, show as their text. For a table instead, see the [`xml` profile](profiles.md#xml). The first 100 lines are shown, unless you [change that](#settings).
 
 ### Settings
 

@@ -56,6 +56,7 @@ profiles()   // what's available and what's loaded, as a table
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
 | `python` | Experimental: `%%python` cells, `python(...)` and `fromPython(...)`, run by your own Python inside the kernel (see [Python](#python)) |
 | `groovy-yaml`, `groovy-toml` | YAML and TOML with Groovy's slurpers and builders (bring Jackson) |
+| `xml` | Groovy's XML support as `xml`: `xml.parse(...)`, `xml.rows(...)` for a table, and `xml.builder` (from 0.6.0; see [XML](#xml)) |
 | `groovy-templates` | Groovy's template engines, including `MarkupTemplateEngine` |
 | `groovy-dateutil`, `groovy-contracts`, `groovy-typecheckers`, `groovy-jmx` | Groovy's other modules, from `Date` extension methods to design by contract |
 | `groovy-fx` | Groovy's DSL for JavaFX, with the `javafx` profile (Groovy 7 and JDK 25+; see [JavaFX](#javafx)) |
@@ -258,6 +259,36 @@ duckdb.rows "select Distillery, Smoky from 'whisky.csv' where Smoky >= $minimum"
 For a database in a file, use `profileSettings 'duckdb', url: 'jdbc:duckdb:data.duckdb'` before loading the profile (before 0.6.0,
 `duckdbUrl = 'jdbc:duckdb:data.duckdb'`).
 It's `duckdb.rows` and not `sql`, which [is yours](#names).
+
+## XML
+
+`profile 'xml'` puts Groovy's XML support under one name. It downloads nothing, as `groovy-xml` comes with the kernel:
+
+```groovy
+bar = xml.parse('<bar><whisky smoky="4"><name>Ardbeg</name></whisky><whisky smoky="1"><name>Scapa</name></whisky></bar>')
+xml.rows(bar.whisky)
+```
+
+| smoky | name |
+|---|---|
+| 4 | Ardbeg |
+| 1 | Scapa |
+
+* `xml.parse(...)` is `XmlSlurper`'s result for a file, path, URL, stream or reader. A string can be XML itself, a URL, or a file's path.
+* `xml.rows(...)` gives a map for each element: its attributes, then the text of the elements in it. So the rows can go to a chart, or
+  to GINQ, too. Values are text, as they are in XML. Several elements of one name give a list, and one with only elements in it a map.
+  If an attribute and an element share a name, the attribute is `@name`.
+* `xml.slurper` and `xml.parser` are a new `XmlSlurper` and `XmlParser`, for the rest of what they do: `xml.parser.parseText(...)`.
+* `xml.builder` makes elements, which show as XML, and which you can query as `XmlParser`'s:
+
+```groovy
+bar = xml.builder.bar(open: 'yes') {
+    whisky(smoky: 4) { name 'Ardbeg' }
+}
+XmlUtil.serialize(bar)   // as a string
+```
+
+Parsed XML [shows indented and highlighted](display.md#parsed-xml) without the profile too.
 
 ## Choco
 

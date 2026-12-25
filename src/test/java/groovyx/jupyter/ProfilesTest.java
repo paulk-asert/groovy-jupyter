@@ -156,7 +156,7 @@ class ProfilesTest {
         evaluator.getProfiles().searchPath().clear();
         for (String[] each : new String[][]{{"spark", "spark"}, {"spark-connect", "spark"}, {"flink", "flink"}, {"duckdb", "duckdb"}, {"imagej", "ij"},
                 {"widgets", "slider"}, {"widgets", "interact"}, {"python", "python"}, {"plotly", "displayPlotly"}, {"jfreechart", "chartPicture"},
-                {"slf4j-fallback", "logLevel"}}) {
+                {"slf4j-fallback", "logLevel"}, {"xml", "xml"}}) {
             evaluator.eval(each[1] + " = 'mine'");
             String message = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile '" + each[0] + "'")).getMessage();
             evaluator.eval(each[1] + " = null");
@@ -169,7 +169,7 @@ class ProfilesTest {
         write("greet", GREET);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> evaluator.eval("profile 'nope'"));
-        assertTrue(e.getMessage().contains("greet, beakerx, choco, dflib, djl, dl4j, duckdb, eclipse-collections, flink, groovy-contracts, groovy-dateutil, groovy-fx, groovy-jmx, groovy-templates, groovy-toml, groovy-typecheckers, groovy-yaml, imagej, javafx, jfreechart, jitnn, jitnn-gpu, log4j-quiet, matrix, plotly, python, slf4j-fallback, slf4j-quiet, smile, spark, spark-connect, tablesaw, tribuo, widgets, xchart"), e.getMessage());
+        assertTrue(e.getMessage().contains("greet, beakerx, choco, dflib, djl, dl4j, duckdb, eclipse-collections, flink, groovy-contracts, groovy-dateutil, groovy-fx, groovy-jmx, groovy-templates, groovy-toml, groovy-typecheckers, groovy-yaml, imagej, javafx, jfreechart, jitnn, jitnn-gpu, log4j-quiet, matrix, plotly, python, slf4j-fallback, slf4j-quiet, smile, spark, spark-connect, tablesaw, tribuo, widgets, xchart, xml"), e.getMessage());
     }
 
     @Test
@@ -189,7 +189,7 @@ class ProfilesTest {
         write("greet", GREET);
         evaluator.eval("profile 'greet'");
         List<Map<String, Object>> rows = (List<Map<String, Object>>) evaluator.eval("profiles()");
-        assertEquals(List.of("greet", "spark", "beakerx", "choco", "dflib", "djl", "dl4j", "duckdb", "eclipse-collections", "flink", "groovy-contracts", "groovy-dateutil", "groovy-fx", "groovy-jmx", "groovy-templates", "groovy-toml", "groovy-typecheckers", "groovy-yaml", "imagej", "javafx", "jfreechart", "jitnn", "jitnn-gpu", "log4j-quiet", "matrix", "plotly", "python", "slf4j-fallback", "slf4j-quiet", "smile", "spark-connect", "tablesaw", "tribuo", "widgets", "xchart"),
+        assertEquals(List.of("greet", "spark", "beakerx", "choco", "dflib", "djl", "dl4j", "duckdb", "eclipse-collections", "flink", "groovy-contracts", "groovy-dateutil", "groovy-fx", "groovy-jmx", "groovy-templates", "groovy-toml", "groovy-typecheckers", "groovy-yaml", "imagej", "javafx", "jfreechart", "jitnn", "jitnn-gpu", "log4j-quiet", "matrix", "plotly", "python", "slf4j-fallback", "slf4j-quiet", "smile", "spark-connect", "tablesaw", "tribuo", "widgets", "xchart", "xml"),
                 rows.stream().map(r -> r.get("profile")).toList());
         assertEquals("says hello", rows.get(0).get("description"));
         assertEquals("unversioned", rows.get(0).get("loaded"));
