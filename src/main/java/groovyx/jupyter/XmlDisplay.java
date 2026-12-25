@@ -40,7 +40,7 @@ import java.util.Map;
  * <p>
  * Not with {@code XmlUtil.serialize}, which needs a single root element, and writes all of a document however large.
  */
-final class XmlDisplay {
+public final class XmlDisplay {
 
     static final MIMEType MARKDOWN = MIMEType.parse("text/markdown");
 
@@ -83,21 +83,35 @@ final class XmlDisplay {
         return elements;
     }
 
-    static void render(Collection<?> values, RenderContext context) {
-        XmlDisplay display = new XmlDisplay(GroovyDisplays.maxRows());
+    /** All of the XML that these elements show as, however long: {@code xml.text(...)} in the {@code xml} profile. */
+    public static String text(Collection<?> elements) {
+        XmlDisplay display = new XmlDisplay(Integer.MAX_VALUE);
+        display.write(elements);
+        if (display.cutOff) {
+            throw new IllegalArgumentException("too much XML for a string");
+        }
+        return display.out.toString();
+    }
+
+    private void write(Collection<?> values) {
         for (Object value : values) {
-            if (display.cutOff) {
+            if (cutOff) {
                 break;
             }
             if (value instanceof GPathResult result) {
-                display.rememberPrefixes(result);
-                for (Iterator<?> nodes = result.nodeIterator(); nodes.hasNext() && !display.cutOff; ) {
-                    display.line(nodes.next(), 0, Map.of());
+                rememberPrefixes(result);
+                for (Iterator<?> nodes = result.nodeIterator(); nodes.hasNext() && !cutOff; ) {
+                    line(nodes.next(), 0, Map.of());
                 }
             } else {
-                display.line(value, 0, Map.of());
+                line(value, 0, Map.of());
             }
         }
+    }
+
+    static void render(Collection<?> values, RenderContext context) {
+        XmlDisplay display = new XmlDisplay(GroovyDisplays.maxRows());
+        display.write(values);
         String xml = display.out.toString();
         String note = display.cutOff ? "… showing the first " + (display.lines == 1 ? "line" : display.lines + " lines") : null;
         context.renderIfRequested(MARKDOWN, () -> {

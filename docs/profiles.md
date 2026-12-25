@@ -56,7 +56,7 @@ profiles()   // what's available and what's loaded, as a table
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
 | `python` | Experimental: `%%python` cells, `python(...)` and `fromPython(...)`, run by your own Python inside the kernel (see [Python](#python)) |
 | `groovy-yaml`, `groovy-toml` | YAML and TOML with Groovy's slurpers and builders (bring Jackson) |
-| `xml` | Groovy's XML support as `xml`: `xml.parse(...)`, `xml.rows(...)` for a table, and `xml.builder` (from 0.6.0; see [XML](#xml)) |
+| `xml` | Groovy's XML support as `xml`: `xml.parse(...)`, `xml.rows(...)` for a table, `xml.text(...)` and `xml.builder` (from 0.6.0; see [XML](#xml)) |
 | `groovy-templates` | Groovy's template engines, including `MarkupTemplateEngine` |
 | `groovy-dateutil`, `groovy-contracts`, `groovy-typecheckers`, `groovy-jmx` | Groovy's other modules, from `Date` extension methods to design by contract |
 | `groovy-fx` | Groovy's DSL for JavaFX, with the `javafx` profile (Groovy 7 and JDK 25+; see [JavaFX](#javafx)) |
@@ -285,8 +285,10 @@ xml.rows(bar.whisky)
 bar = xml.builder.bar(open: 'yes') {
     whisky(smoky: 4) { name 'Ardbeg' }
 }
-XmlUtil.serialize(bar)   // as a string
+new File('bar.xml').text = xml.text(bar)
 ```
+
+* `xml.text(...)` is the XML as a string: what's shown, but never cut off. It's indented, and has no `<?xml ...?>` line.
 
 Parsed XML [shows indented and highlighted](display.md#parsed-xml) without the profile too.
 

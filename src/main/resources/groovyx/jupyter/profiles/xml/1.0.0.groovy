@@ -28,6 +28,7 @@ import groovy.xml.XmlSlurper
 import groovy.xml.XmlUtil
 import groovy.xml.slurpersupport.Attributes
 import groovy.xml.slurpersupport.GPathResult
+import groovyx.jupyter.XmlDisplay
 
 class XmlSupport {
     /** A new one each time, as one can't be used by two threads at once. */
@@ -61,15 +62,21 @@ class XmlSupport {
      * Several of one name give a list, and one with only elements in it a map. An attribute whose name an element has too is '@name'.
      */
     List<Map<String, Object>> rows(elements) {
-        if (elements instanceof Attributes || !(elements instanceof GPathResult || elements instanceof Node || elements instanceof Iterable)) {
-            throw new IllegalArgumentException("xml.rows needs elements, such as doc.whisky, not ${elements instanceof Attributes ? 'attributes' : elements?.class?.name}")
+        all(elements, 'rows').collect { row(it) }
+    }
+
+    /** The XML for a document, or some elements, as it shows but all of it: indented, with no <?xml ...?> line. */
+    String text(elements) {
+        XmlDisplay.text(all(elements, 'text'))
+    }
+
+    private static List all(elements, String method) {
+        def all = elements instanceof Iterable && !(elements instanceof Attributes) ? elements.collect { it } : [elements]
+        def wrong = all.find { !isElement(it) }
+        if (wrong != null || all.contains(null)) {
+            throw new IllegalArgumentException("xml.$method needs elements, such as doc.whisky, not ${wrong instanceof Attributes ? 'attributes' : wrong?.class?.name}")
         }
-        (elements instanceof Node ? [elements] : elements).collect { element ->
-            if (!isElement(element)) {
-                throw new IllegalArgumentException("xml.rows needs elements, such as doc.whisky, not ${element?.class?.name}")
-            }
-            row(element)
-        }
+        all
     }
 
     private static boolean isElement(value) {
@@ -102,7 +109,7 @@ class XmlSupport {
         name instanceof QName ? name.localPart : name.toString().replaceFirst(/^\{.*\}/, '')
     }
 
-    String toString() { "Groovy's XML support: parse(...), rows(...), slurper, parser and builder" }
+    String toString() { "Groovy's XML support: parse(...), rows(...), text(...), slurper, parser and builder" }
 }
 
 xml = new XmlSupport()

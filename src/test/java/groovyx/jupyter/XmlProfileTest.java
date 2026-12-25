@@ -88,6 +88,28 @@ class XmlProfileTest {
     }
 
     @Test
+    void textIsAllOfTheXml() {
+        String whiskies = """
+                <whisky smoky="4">
+                  <name>Ardbeg</name>
+                </whisky>
+                <whisky smoky="1">
+                  <name>Scapa</name>
+                </whisky>""";
+        for (String parse : new String[]{"xml.parse", "xml.parser.parseText"}) {
+            evaluator.eval("doc = " + parse + "(bar)");
+            assertEquals("<bar>\n" + whiskies.indent(2) + "</bar>", evaluator.eval("xml.text(doc)"));
+            assertEquals(whiskies, evaluator.eval("xml.text(doc.whisky)"));
+            assertEquals(whiskies, evaluator.eval("xml.text(doc.whisky.findAll { true })"));
+            assertEquals("", evaluator.eval("xml.text(doc.nope)"));
+            assertEquals(true, evaluator.eval("xml.text(xml.parse(xml.text(doc))) == xml.text(doc)"));
+            assertEquals(502L, evaluator.eval("xml.text(" + parse + "('<r>' + '<i>1</i>' * 500 + '</r>')).lines().count()"));
+        }
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> evaluator.eval("xml.text(xml.parse(bar).whisky.@smoky)")).getMessage()
+                .startsWith("xml.text needs elements, such as doc.whisky, not attributes"));
+    }
+
+    @Test
     void builtElementsAreLikeParsedOnes() {
         evaluator.eval("built = xml.builder.bar(open: 'yes') { ['Ardbeg', 'Scapa'].each { n -> whisky(smoky: 4) { name n } } }");
         assertEquals("[[smoky:4, name:Ardbeg], [smoky:4, name:Scapa]]", show("xml.rows(built.whisky).toString()"));
