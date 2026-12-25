@@ -28,6 +28,9 @@
 // The widgets are the ones ipywidgets has, drawn by its frontend extension: this profile has no
 // JavaScript of its own. JupyterLab and Notebook get the extension with pip install
 // jupyterlab_widgets; VS Code and Colab have it.
+provides 'slider', 'interact'
+
+// %%
 import org.dflib.jjava.jupyter.kernel.BaseKernel
 import org.dflib.jjava.jupyter.kernel.display.DisplayData
 
@@ -75,7 +78,7 @@ import org.dflib.jjava.jupyter.kernel.display.DisplayData
 def slider(Number start, Range range) { new WidgetSlider(start: start, range: range) }
 
 /** A control for {@code value}: the widget, and a closure that reads its value. */
-List widgetControl(String name, value) {
+private List widgetControl(String name, value) {
     def common = [description: name, layout: JupyterWidget.open('Layout', [:], 'base').reference]
     if (value instanceof Range) {
         def whole = value.from instanceof Integer && value.to instanceof Integer

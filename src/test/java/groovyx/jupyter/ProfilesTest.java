@@ -154,9 +154,12 @@ class ProfilesTest {
     @Test
     void sparkFlinkAndTheRestCheckTheirNamesBeforeDownloading() {
         evaluator.getProfiles().searchPath().clear();
-        for (String[] each : new String[][]{{"spark", "spark"}, {"spark-connect", "spark"}, {"flink", "flink"}, {"duckdb", "duckdb"}, {"imagej", "ij"}}) {
+        for (String[] each : new String[][]{{"spark", "spark"}, {"spark-connect", "spark"}, {"flink", "flink"}, {"duckdb", "duckdb"}, {"imagej", "ij"},
+                {"widgets", "slider"}, {"widgets", "interact"}, {"python", "python"}, {"plotly", "displayPlotly"}, {"jfreechart", "chartPicture"},
+                {"slf4j-fallback", "logLevel"}}) {
             evaluator.eval(each[1] + " = 'mine'");
             String message = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile '" + each[0] + "'")).getMessage();
+            evaluator.eval(each[1] + " = null");
             assertTrue(message.startsWith("the " + each[0] + " profile calls what it adds " + each[1]), message);
         }
     }

@@ -31,6 +31,9 @@
 // Levels: trace, debug, info, warn, error, off, for slf4j-simple, Logback, Log4j 2, Log4j 1 (or reload4j)
 // and java.util.logging (slf4j-jdk14). slf4j-simple loggers change even once created.
 
+provides 'logLevel'
+
+// %%
 /** What logLevel needs from whichever backend SLF4J uses. */
 class Slf4jLogging {
     static final List<String> LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'off']

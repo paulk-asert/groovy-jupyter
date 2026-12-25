@@ -27,6 +27,8 @@ import groovy.json.JsonOutput
 import org.dflib.jjava.jupyter.kernel.BaseKernel
 import org.dflib.jjava.jupyter.kernel.display.DisplayData
 
+provides 'displayPlotly'
+
 String displayPlotly(traces, Map layout = [:], Map config = [:]) {
     def all = traces instanceof Map ? [traces] : traces.toList()
     // "</script>" in a label would end the script

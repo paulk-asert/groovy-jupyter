@@ -27,6 +27,8 @@ import groovy.json.JsonOutput
 import org.dflib.jjava.jupyter.kernel.BaseKernel
 import org.dflib.jjava.jupyter.kernel.display.DisplayData
 
+provides 'displayPlotly'
+
 /** plotly.js wants [text: 'Heights'] for the title of a chart, axis or colour bar, where a string reads better. */
 private titled(value) {
     if (value instanceof Map) {

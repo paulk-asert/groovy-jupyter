@@ -44,6 +44,9 @@ setting 'command', 'the Python to run: a path, or a name on the PATH', variable:
 }
 
 // %%
+provides 'python', 'fromPython'
+
+// %%
 /** Turns a %%python cell into the Groovy that runs it (see GroovyEvaluator.rewriteCells). */
 class PythonCell {
 
@@ -63,10 +66,11 @@ class PythonCell {
                 throw new IllegalArgumentException("%%python doesn't understand '$word': use %%python -i input, ... -o output, ...")
             }
         }
-        def inputs = names.i.collect { ", $it: $it" }.join('')
-        def outputs = names.o.collect { "; $it = fromPython('$it')" }.join('')
+        // by the class, not python(...), as a notebook can have a variable called python
+        def inputs = names.i.collect { "$it: $it" }.join(', ') ?: ':'
+        def outputs = names.o.collect { "; $it = PythonSession.value('$it')" }.join('')
         // one line, so that a missing input is reported against the %%python line
-        ["python(${(cell.group(2) ?: '').inspect()}$inputs)$outputs; HIDDEN".toString()]
+        ["PythonSession.run(${(cell.group(2) ?: '').inspect()}, [$inputs])$outputs; HIDDEN".toString()]
     }
 }
 

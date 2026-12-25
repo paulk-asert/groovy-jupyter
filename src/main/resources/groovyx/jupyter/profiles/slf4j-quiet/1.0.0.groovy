@@ -34,5 +34,5 @@ def backend = Slf4jLogging.backend() // chosen now, so one a library brings late
 if (Slf4jLogging.describe(backend) == 'no backend') {
     throw new IllegalStateException(Slf4jLogging.TOO_LATE)
 }
-logLevel('warn')
+Slf4jLogging.set('', 'warn')
 "SLF4J logs warnings and errors with ${Slf4jLogging.describe(backend)}; logLevel('org.example', 'debug') shows more"

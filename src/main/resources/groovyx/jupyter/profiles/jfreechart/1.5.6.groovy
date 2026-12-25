@@ -20,6 +20,9 @@
 //
 // A chart that's a cell's result, or that you display, is drawn 600 by 400: chartPicture(chart, 900, 300) gives another
 // size. Neither needs a window. JFreeChart's ChartPanel shows too, as other Swing components do.
+provides 'chartPicture'
+
+// %%
 @Grab('org.jfree:jfreechart:1.5.6')
 import org.jfree.chart.*
 import org.jfree.chart.plot.*

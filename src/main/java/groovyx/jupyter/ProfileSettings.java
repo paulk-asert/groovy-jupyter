@@ -143,14 +143,16 @@ public final class ProfileSettings {
     }
 
     /**
-     * For a profile: says which variable it's about to set, before it downloads anything, so that it never replaces one of
-     * the user's. If they have one called that, loading stops, and says so.
+     * For a profile: says which variables it's about to set, and methods to add, before it downloads anything, so that it never
+     * replaces one of the user's. If they have one called that, loading stops, and says so.
      */
-    public static void provides(String name) {
-        provides(name, null);
+    public static void provides(String... names) {
+        for (String name : names) {
+            provides(name, null);
+        }
     }
 
-    /** As {@link #provides(String)}, but one of the user's that {@code usable} says yes to is left for the profile to use. */
+    /** As {@link #provides(String...)}, but one of the user's that {@code usable} says yes to is left for the profile to use. */
     public static void provides(String name, Closure<?> usable) {
         ProfileSettings loading = loading();
         Object theirs = GroovyEvaluator.current().getBinding().getVariables().get(name);

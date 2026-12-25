@@ -59,9 +59,9 @@ class PythonProfileTest {
         failToLoad(); // but only after defining PythonCell
         evaluator.eval("cell = { PythonCell.rewrite(it) }");
         assertEquals("[1 + 1]", evaluator.eval("cell('1 + 1').toString()"));
-        assertEquals("[python('print(\"$a\")\\nb = 1'); HIDDEN]", evaluator.eval("cell('%%python\\nprint(\"$a\")\\nb = 1').toString()"));
-        assertEquals("[python('x', a: a, b: b); c = fromPython('c'); HIDDEN]", evaluator.eval("cell('%%python -i a, b -o c\\r\\nx').toString()"));
-        assertEquals("[python(''); HIDDEN]", evaluator.eval("cell('%%python').toString()"));
+        assertEquals("[PythonSession.run('print(\"$a\")\\nb = 1', [:]); HIDDEN]", evaluator.eval("cell('%%python\\nprint(\"$a\")\\nb = 1').toString()"));
+        assertEquals("[PythonSession.run('x', [a: a, b: b]); c = PythonSession.value('c'); HIDDEN]", evaluator.eval("cell('%%python -i a, b -o c\\r\\nx').toString()"));
+        assertEquals("[PythonSession.run('', [:]); HIDDEN]", evaluator.eval("cell('%%python').toString()"));
         assertEquals("[%%pythonic\\n1]", evaluator.eval("cell('%%pythonic\\n1').toString().replace('\\n', '\\\\n')"));
         for (String options : new String[] {"-x a", "a", "-i a.b"}) {
             assertThrows(IllegalArgumentException.class, () -> evaluator.eval("cell('%%python " + options + "\\n1')"), options);

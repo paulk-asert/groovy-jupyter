@@ -104,7 +104,7 @@ check prerequisites, or add a jar that a later cell imports. Unlike in a noteboo
 `def` variables stay local: undeclared assignments (`spark = ...`), methods and imports carry into the
 session. The first `//` comment line is its description in `profiles()`.
 
-From 0.6.0, `provides 'spark'` in an early cell says which variable the profile is about to set. Loading stops there if the notebook already has
+From 0.6.0, `provides 'spark'` in an early cell says which variables the profile is about to set, and which methods it adds. Loading stops there if the notebook already has
 one, rather than replacing it. `provides('spark') { it instanceof Something }` accepts one that suits.
 
 From 0.6.0, a profile whose library works outside the cell's own thread, as Spark does, can hear when each cell starts, ends and is
@@ -169,7 +169,7 @@ sql = groovy.sql.Sql.newInstance('jdbc:h2:mem:', 'org.h2.Driver')
 sql.rows 'select 6 * 7 as answer'
 ```
 
-A profile never replaces a variable of yours. If you already have a `flink`, say, `profile 'flink'` stops before downloading anything, and asks you to
+A profile never replaces a variable or method of yours. If you already have a `flink`, say, `profile 'flink'` stops before downloading anything, and asks you to
 rename yours. One you've made for the profile to use, a Spark session called `spark`, is fine. Once a profile has loaded, its name is an ordinary
 variable: `fl = flink` gives you a shorter one.
 

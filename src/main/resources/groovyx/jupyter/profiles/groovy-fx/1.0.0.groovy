@@ -27,6 +27,7 @@ if (GroovySystem.version.tokenize('.')[0].toInteger() < 7) {
 }
 
 // %%
+provides 'fxNode'
 profile 'javafx:27.0.1.1'
 
 // %%

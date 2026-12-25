@@ -25,6 +25,7 @@ if (Runtime.version().feature() < 25) {
     throw new IllegalStateException("JavaFX 27 needs JDK 25+, but this kernel runs JDK ${Runtime.version()}: " +
             "point argv[0] in the kernelspec's kernel.json at a newer java")
 }
+provides 'plotFx', 'displayFx', 'updateFx', 'fxImage', 'onFx'
 // JavaFX reads these once, as it starts
 def os = System.getProperty('os.name')
 System.setProperty('glass.platform', 'headless')
