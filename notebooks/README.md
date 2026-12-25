@@ -41,6 +41,7 @@ which they say at the top.
 | [whisky-matrix](whisky-matrix.ipynb) | The same with Matrix's tables and charts | 25+ |
 | [whisky-jitnn](whisky-jitnn.ipynb) | k-means, PCA, t-SNE and an autoencoder with jitNN | 22+ |
 | [whisky-flink](whisky-flink.ipynb) | k-means written with Apache Flink, SQL included, and an animation of it at work; from 0.6.0 | 17+ |
+| [whisky-wayang](whisky-wayang.ipynb) | k-means with Apache Wayang, which runs it on Java streams or Apache Spark, and two checkboxes to choose; from 0.6.0 | 17+ |
 | [whisky-jfreechart](whisky-jfreechart.ipynb) | If you like this whisky, try... Flavours as spider charts with JFreeChart, and groups with Hipparchus | 21+ |
 | [whisky-python](whisky-python.ipynb) | Experimental: Groovy and Python in one notebook, with a seaborn heatmap; needs Python with pandas, seaborn and SciPy, so not on Binder | 17+ |
 | [iris](iris.ipynb) | Classifying iris flowers with k-nearest neighbours, using Smile | 25+ |

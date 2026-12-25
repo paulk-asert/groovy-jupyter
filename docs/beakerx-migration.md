@@ -113,7 +113,7 @@ its port in this repository:
 | `HousePrices.ipynb` | [`houseprices.ipynb`](../notebooks/houseprices.ipynb) | Smile 7 data frame (unzipped via `GZIPInputStream`) and OLS R² comparison table; Smile Vega-Lite histogram and layered fit-line scatter |
 | `LanguageProcessing.ipynb` | [`languageprocessing.ipynb`](../notebooks/languageprocessing.ipynb) | OpenNLP models via Maven Central `@Grab`s where available; cached classic models; results as tables |
 | `Candles.ipynb` | [`candles.ipynb`](../notebooks/candles.ipynb), [`candles-svg.ipynb`](../notebooks/candles-svg.ipynb), [`candles-beakerx.ipynb`](../notebooks/candles-beakerx.ipynb) | tablesaw-excel → Apache Fesod `@Grab` (rows read into a Groovy class); Vega-Lite time series with reference line and error-whisker bars (`candles-svg`: the same as hand-rolled SVG); `candles-beakerx` is the original, run with `profile 'beakerx'` |
+| `WhiskeyWayang` | [`whisky-wayang.ipynb`](../notebooks/whisky-wayang.ipynb) | `profile 'wayang'` (Wayang 1.2.0, Spark 3.5); checkboxes to choose the engine; ML4all |
 
-Not ported: `WhiskeyWayang` (pending an Apache Wayang version refresh),
-`WhiskeyIgnite` (Ignite 2.x needs `--add-opens` JVM flags on modern JDKs),
+Not ported: `WhiskeyIgnite` (Ignite 2.x needs `--add-opens` JVM flags on modern JDKs),
 `DrunkenSailor` (superseded by the SVG examples above).
