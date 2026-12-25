@@ -93,8 +93,8 @@ public class Notebook extends BaseNotebookStatics {
     }
 
     /**
-     * Change a profile's settings, before loading it: {@code profileSettings 'jitnn-gpu', driver: 'opencl'}. A setting that's
-     * left out stays as it was, and null puts its default back. A misspelt name or a wrong value is an error, and changes nothing.
+     * Change a profile's settings: {@code profileSettings 'jitnn-gpu', driver: 'opencl'}. Most can only be changed before loading the
+     * profile, and some, such as Spark's {@code progress}, at any time: the table says which. A setting that's left out stays as it was, and null puts its default back. A misspelt name or a wrong value is an error, and changes nothing.
      *
      * @return all the profile's settings, as a table
      */

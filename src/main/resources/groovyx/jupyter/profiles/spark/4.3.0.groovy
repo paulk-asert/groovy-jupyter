@@ -23,10 +23,10 @@
 // an in-kernel driver needs them in the kernelspec's argv.
 //
 // Interrupting a cell cancels the Spark jobs it started. A cell whose jobs take a while shows how many of their tasks
-// are done: for none of that, profileSettings 'spark', progress: false before loading this profile.
+// are done: for none of that, profileSettings 'spark', progress: false.
 
 // %% settings
-setting 'progress', "show how far a cell's Spark jobs are", choices: [true, false], variable: 'sparkProgress', initial: true
+setting 'progress', "show how far a cell's Spark jobs are", choices: [true, false], variable: 'sparkProgress', initial: true, live: true
 
 // %%
 if ('spark-connect' in profiles().findAll { it.loaded }*.profile) {
@@ -82,7 +82,7 @@ if (!binding.hasVariable('spark')) {
 /** Ties Spark's jobs to the cell that starts them, by a tag: to show their progress, and to cancel them if it's interrupted. */
 class SparkCells extends org.apache.spark.scheduler.SparkListener implements groovyx.jupyter.CellListener {
     private final Binding session
-    private final boolean showing
+    private boolean showing
     private final Map<Integer, List<Integer>> jobs = [:] // by id: how many tasks it has, and has done
     private final Map<Integer, Integer> stages = [:] // the job of each stage
     private org.apache.spark.SparkContext heard
@@ -92,9 +92,23 @@ class SparkCells extends org.apache.spark.scheduler.SparkListener implements gro
     private final Set<String> interruptedTags = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private groovyx.jupyter.TaskProgress progress
 
-    SparkCells(Binding session, boolean showing) {
+    SparkCells(Binding session) {
         this.session = session
-        this.showing = showing
+    }
+
+    synchronized boolean isShowing() { showing }
+
+    /** From the next job on, even in the cell that's running. */
+    void setShowing(boolean showing) {
+        def before
+        synchronized (this) {
+            if (showing == this.showing) return
+            this.showing = showing
+            if (tag == null) return
+            before = progress
+            progress = showing ? new groovyx.jupyter.TaskProgress('Spark') : null
+        }
+        before?.finish(false)
     }
 
     void started() {
@@ -105,10 +119,8 @@ class SparkCells extends org.apache.spark.scheduler.SparkListener implements gro
         stopped = false
         tag = 'groovy-cell-' + UUID.randomUUID()
         context.addJobTag(tag)
-        if (showing) {
-            synchronized (this) {
-                progress = new groovyx.jupyter.TaskProgress('Spark')
-            }
+        synchronized (this) {
+            progress = showing ? new groovyx.jupyter.TaskProgress('Spark') : null
         }
         if (!context.is(heard)) {
             context.addSparkListener(this)
@@ -164,7 +176,9 @@ class SparkCells extends org.apache.spark.scheduler.SparkListener implements gro
     }
 }
 
-groovyx.jupyter.GroovyEvaluator.current().addCellListener(new SparkCells(binding, setting('progress')))
+def sparkCells = new SparkCells(binding)
+setting 'progress', get: { sparkCells.isShowing() }, set: { sparkCells.setShowing(it) }
+groovyx.jupyter.GroovyEvaluator.current().addCellListener(sparkCells)
 
 /** The first rows of a DataFrame as maps, which the notebook shows as a table. */
 List<Map<String, Object>> asRows(Dataset<Row> df, int limit = 20) {

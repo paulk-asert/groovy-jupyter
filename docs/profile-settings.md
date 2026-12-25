@@ -19,7 +19,7 @@ under the License.
 
 # Profile settings
 
-*A design note for 0.6.0, December 2026. Status: **agreed**. [Step 1](#steps) is built. See [Settings](profiles.md#settings) for how to
+*A design note for 0.6.0, December 2026. Status: **agreed**. [Steps 1 and 2](#steps) are built. See [Settings](profiles.md#settings) for how to
 use it.*
 
 One way for a profile to say what can be set about it, and for a notebook to see and change those settings.
@@ -103,21 +103,30 @@ setting 'driver', 'which TornadoVM driver to grab',
 def driver = setting('driver')     // its value
 ```
 
-A live setting says how to read and change it:
+A live setting says so, with `live: true`. How to read and change it comes in a later cell, as it takes the library, which
+the settings cell runs too early to have:
 
 ```groovy
-setting 'backend', "what runs jitNN's tensors",
-        choices: { usableBackends() },
-        get: { JitnnRuntime.backend() }, set: { JitnnRuntime.setBackend(it) },
-        note: 'tensors made before stay where they are'
+// %% settings
+setting 'backend', "what runs jitNN's operators", choices: ['tornado', 'cpu', 'reference'], initial: 'cpu', live: true
+
+// %%
+@Grab('ai.beestream:jitnn-nn:0.3.0')
+import ai.beestream.jitnn.*
+
+setting 'backend', choices: { usableBackends() },
+        get: { JitnnRuntime.backend() }, set: { JitnnRuntime.setBackend(Backend.valueOf(it.toUpperCase())) }
 ```
+
+That second part also sets the value it starts with, so the profile needn't.
 
 | Option | Meaning |
 |---|---|
-| `choices` | a list, or a closure for a list that can change. Without it, any value |
+| `choices` | a list, or in the second part, a closure for a list that can change. Without it, any value |
 | `initial` | the default: a value, or a closure to work it out |
 | `variable`, `property`, `env` | where else a value can come from |
-| `get`, `set` | make the setting live. Without `set`, it's at-load |
+| `live` | `true` if it can change at any time. Without it, it's at-load |
+| `get`, `set` | how to read and change a live setting, in the second part |
 | `note` | shown when the setting changes, for what the change doesn't reach |
 | `shown` | how to show the value, if not as it is |
 
@@ -140,9 +149,9 @@ So today's variables, properties and environment variables all keep working.
 At-load settings matter most before the profile has loaded, which is when it hasn't run and so hasn't declared anything. That's what the marked
 cell is for. `profileSettings 'jitnn-gpu'` runs that cell alone, in a scope that's thrown away, to list the settings and check a choice.
 
-That only works if the cell does nothing but declare. It can't grab, load other profiles, or use the library except inside a closure, and
-`choices` or `initial` may need the library to answer. Before loading, `profileSettings` therefore calls neither `get` nor a `choices`
-closure, and shows *known once loaded* in their place. The same goes for an `initial` closure that fails.
+That only works if the cell does nothing but declare. It can't grab, load other profiles, or use the library, which is why a live setting has
+two parts. Before loading, `profileSettings` shows the choices as declared, and *known once loaded* for a default whose `initial` closure
+fails. The library may turn out to allow fewer, so a value is checked again as the profile loads.
 
 The alternative is to describe settings as data, in a comment or a file beside the profile. That's safer to read, but it's a second format
 to learn, and defaults such as "CUDA if there's an NVIDIA GPU" need code anyway.
@@ -156,7 +165,7 @@ to learn, and defaults such as "CUDA if there's an NVIDIA GPU" need code anyway.
 ## Steps
 
 1. **Built: `setting` and `profileSettings()`, for at-load settings**, and the seven profiles moved to them.
-2. **Live settings**, for jitNN's backend and Spark's progress.
+2. **Built: live settings**, for jitNN's backend and Spark's progress.
 3. **Later, if asked for:** dropdowns and checkboxes through the `widgets` profile, and settings from a library's own jar in
    `META-INF/groovy`, as with output transforms.
 

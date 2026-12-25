@@ -146,7 +146,7 @@ class ProfileSettingsTest {
     @Test
     void allTheSettingsThereAre() {
         assertEquals("no loaded profile has settings; these have some to set before loading them: "
-                + "db, djl, dl4j, duckdb, jitnn-gpu, python, spark, spark-connect", evaluator.eval("profile 'plain'; profileSettings()"));
+                + "db, djl, dl4j, duckdb, jitnn, jitnn-gpu, python, spark, spark-connect", evaluator.eval("profile 'plain'; profileSettings()"));
         evaluator.eval("profile 'db'; profileSettings 'duckdb', url: 'jdbc:duckdb:md:?motherduck_token=secret'");
         assertEquals("[db.server=test, db.quiet=false, db.password=null, duckdb.url=jdbc:duckdb:md:]", values("profileSettings()"));
         assertEquals("the plain profile has no settings", evaluator.eval("profileSettings 'plain'"));
@@ -174,15 +174,76 @@ class ProfileSettingsTest {
         write("late", "setting 'a', 'too late'");
         assertEquals("the late profile should declare 'a' in a cell marked // %% settings", fails("profile 'late'"));
         write("option", "// %% settings\nsetting 'a', 'b', choice: []");
-        assertEquals("a setting has no option 'choice': there are choices, env, initial, property, shown, variable", fails("profile 'option'"));
+        assertEquals("a setting has no option 'choice': there are choices, env, initial, live, property, shown, variable", fails("profile 'option'"));
         write("early", "// %% settings\nsetting 'a', 'b'\nsetting('a')");
         assertTrue(fails("profile 'early'").startsWith("'a' has no value yet"));
         assertThrows(Exception.class, () -> evaluator.eval("setting('a')"), "a notebook's cells don't have it");
     }
 
+    private static final String ENGINE = String.join("\n",
+            "// %% settings",
+            "setting 'backend', 'where it runs', choices: ['gpu', 'cpu', 'slow'], variable: 'engineBackend', initial: 'cpu', live: true",
+            "setting 'jar', 'which one', initial: 'a'",
+            "// %%",
+            "enum Where { GPU, CPU, SLOW }",
+            "engine = [backend: null, changes: 0, choices: ['cpu', 'slow']]",
+            "setting 'backend', choices: { engine.choices }, get: { engine.backend }, note: 'only from now on',",
+            "        set: { if (it == 'slow' && engine.stuck) throw new IllegalStateException('stuck'); engine.backend = Where.valueOf(it.toUpperCase()); engine.changes++ }",
+            "setting('backend')");
+
+    @Test
+    void aLiveSettingCanChangeAtAnyTime() throws IOException {
+        write("engine", ENGINE);
+        assertEquals("[any time, before loading]", evaluator.eval("profileSettings('engine')*.change.toString()"));
+        assertEquals("cpu", evaluator.eval("profile 'engine'"));
+        assertEquals("[any time, after a restart]", evaluator.eval("profileSettings('engine')*.change.toString()"));
+        assertEquals("[engine.backend=slow, engine.jar=a]", values("profileSettings 'engine', backend: 'Slow', jar: 'a'"));
+        assertEquals("SLOW 2", evaluator.eval("\"$engine.backend $engine.changes\".toString()"));
+        evaluator.eval("profileSettings 'engine', backend: 'slow'");
+        assertEquals(2, evaluator.eval("engine.changes"), "it was that already");
+        evaluator.eval("engine.backend = 'CPU'"); // by the library's own means
+        assertEquals("[engine.backend=cpu, engine.jar=a]", values("profileSettings()"));
+        assertEquals("[engine.backend=slow, engine.jar=a]", values("engineBackend = 'slow'; profileSettings 'engine', backend: null"));
+    }
+
+    @Test
+    void aLiveSettingSetBeforeLoading() throws IOException {
+        write("engine", ENGINE);
+        evaluator.eval("profileSettings 'engine', backend: 'slow'");
+        assertEquals("slow", evaluator.eval("profile 'engine'"));
+    }
+
+    @Test
+    void aLiveSettingsChoicesCanChange() throws IOException {
+        write("engine", ENGINE);
+        evaluator.eval("profileSettings 'engine', backend: 'gpu'");
+        assertEquals("the engine profile's backend can't be gpu. The choices: cpu, slow", fails("profile 'engine'"));
+        evaluator.eval("profileSettings 'engine', backend: null; profile 'engine'");
+        assertEquals("[engine.backend=gpu, engine.jar=a]", values("engine.choices << 'gpu'; profileSettings 'engine', backend: 'gpu'"));
+    }
+
+    @Test
+    void aRefusedChangeStopsTheLiveOnesToo() throws IOException {
+        write("engine", ENGINE);
+        evaluator.eval("profile 'engine'");
+        assertTrue(fails("profileSettings 'engine', backend: 'slow', jar: 'b'").startsWith("the engine profile has loaded, with jar: a."));
+        assertEquals("stuck", fails("engine.stuck = true; profileSettings 'engine', backend: 'slow'"));
+        assertEquals("[engine.backend=cpu, engine.jar=a]", values("profileSettings 'engine'"));
+    }
+
+    @Test
+    void mistakesInALiveSetting() throws IOException {
+        write("half", "// %% settings\nsetting 'a', 'b', live: true\n// %%\n1");
+        assertEquals("the half profile says 'a' is live, but gives no get and set for it", fails("profile 'half'"));
+        write("fixed", "// %% settings\nsetting 'a', 'b'\n// %%\nsetting 'a', get: { 1 }, set: { }");
+        assertTrue(fails("profile 'fixed'").startsWith("the fixed profile should declare 'a' with live: true"));
+        write("noset", "// %% settings\nsetting 'a', 'b', live: true\n// %%\nsetting 'a', get: { 1 }");
+        assertEquals("'a' needs both get and set, as closures", fails("profile 'noset'"));
+    }
+
     @Test
     void theBuiltInProfilesSettings() {
-        for (String name : List.of("djl", "dl4j", "duckdb", "jitnn-gpu", "python", "spark", "spark-connect")) {
+        for (String name : List.of("djl", "dl4j", "duckdb", "jitnn", "jitnn-gpu", "python", "spark", "spark-connect")) {
             assertFalse(values("profileSettings '" + name + "'").endsWith("=null]"), name);
         }
         assertEquals("[spark-connect.remote=sc://host]", values("profileSettings 'spark-connect', remote: 'sc://host;token=secret'"));

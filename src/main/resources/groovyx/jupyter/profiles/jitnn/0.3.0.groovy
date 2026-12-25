@@ -20,6 +20,14 @@
 //
 // The CPU backend uses the Vector API when the kernel's JVM has the jdk.incubator.vector module
 // (the kernelspec's default --add-modules=ALL-SYSTEM adds it), else jitNN's scalar reference backend. For a GPU, load jitnn-gpu instead (it loads this profile itself).
+// To switch, at any time: profileSettings 'jitnn', backend: 'reference'
+
+// %% settings
+setting 'backend', "what runs jitNN's operators: tornado, a GPU, needs the jitnn-gpu profile", choices: ['tornado', 'cpu', 'reference'],
+        property: 'jitnn.backend', live: true,
+        initial: { ModuleLayer.boot().findModule('jdk.incubator.vector').present ? 'cpu' : 'reference' }
+
+// %%
 if (Runtime.version().feature() < 22) {
     throw new IllegalStateException("jitNN needs JDK 22+, but this kernel runs JDK ${Runtime.version()}: " +
             "point argv[0] in the kernelspec's kernel.json at a newer java")
@@ -47,11 +55,28 @@ import ai.beestream.jitnn.Grad
 import ai.beestream.jitnn.JitnnRuntime
 import ai.beestream.jitnn.Tensor
 
-// jitNN defaults to TornadoVM, which has no device without jitnn-gpu's runtime and driver;
-// a -Djitnn.backend in the kernelspec still wins
-if (!binding.hasVariable('tornadoDriver') && System.getProperty('jitnn.backend') == null) {
-    JitnnRuntime.setBackend(ModuleLayer.boot().findModule('jdk.incubator.vector').present ? Backend.CPU : Backend.REFERENCE)
+// What can run here, fastest first. TornadoVM sets itself up once per JVM, when it's first asked for a device, so it's asked only
+// once jitnn-gpu has grabbed a driver, which this service gives away: any earlier, and it would never find the GPU
+def backends = {
+    def usable = ['reference']
+    if (ModuleLayer.boot().findModule('jdk.incubator.vector').present) {
+        usable.add(0, 'cpu')
+    }
+    def loader = this.class.classLoader
+    if (loader.getResource('META-INF/services/uk.ac.manchester.tornado.runtime.TornadoBackendProvider')) {
+        try {
+            def provider = Class.forName('uk.ac.manchester.tornado.api.runtime.TornadoRuntimeProvider', true, loader)
+            if (provider.tornadoRuntime.defaultDevice?.physicalDevice) {
+                usable.add(0, 'tornado')
+            }
+        } catch (Throwable ignored) {
+            // no device, which jitnn-gpu reports
+        }
+    }
+    usable
 }
+setting 'backend', choices: backends, initial: { backends().first() },
+        get: { JitnnRuntime.backend() }, set: { JitnnRuntime.setBackend(Backend.valueOf(it.toUpperCase())) }
 def pom = new Properties()
 JitnnRuntime.getResourceAsStream('/META-INF/maven/ai.beestream/jitnn-core/pom.properties')?.withCloseable { pom.load(it) }
 jitnnVersion = pom.version

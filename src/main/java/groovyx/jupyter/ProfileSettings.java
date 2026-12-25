@@ -25,6 +25,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -42,16 +43,26 @@ import java.util.Set;
  *       it can come from</li>
  *   <li>{@code initial}: the default, or a closure to work it out</li>
  *   <li>{@code shown}: a closure from the value to what to show of it, for one that can hold a password</li>
+ *   <li>{@code live: true}: it can be changed at any time, else only before the profile loads</li>
  * </ul>
+ * A live setting's declaration can't use the library, which hasn't been grabbed yet. So a later cell, one that can, says how to
+ * read and change it, and that also gives it the value it was declared with, or was asked for:
+ * <pre>{@code
+ * setting 'backend', get: { Library.backend() }, set: { Library.useBackend(it) }, note: 'tensors made before stay where they are'
+ * }</pre>
+ * {@code note} is what to say after a change. {@code choices} and {@code initial} can be given again here, if the library knows better,
+ * and here {@code choices} can also be a closure, for a list that changes.
+ * <p>
  * The value is the first there is of: what {@link Notebook#profileSettings(Map, String)} asked for, the variable, the
- * property, the environment variable, and the default. It's settled when the profile loads.
+ * property, the environment variable, and the default. It's settled when the profile loads, unless it's live.
  * <p>
  * Settings cells run before the profile's others, and also when it's only asked what its settings are. So each has a scope
  * of its own, sees none of the session's variables, and should do nothing but declare settings, and methods for working them out.
  */
 public final class ProfileSettings {
 
-    private static final Set<String> OPTIONS = Set.of("choices", "initial", "variable", "property", "env", "shown");
+    private static final Set<String> OPTIONS = Set.of("choices", "initial", "variable", "property", "env", "shown", "live");
+    private static final Set<String> LIVE_OPTIONS = Set.of("get", "set", "note", "choices", "initial");
 
     /** A setting, as declared. */
     private record Setting(String name, String description, Map<String, ?> options) {
@@ -62,7 +73,27 @@ public final class ProfileSettings {
         }
 
         Collection<?> choices() {
-            return (Collection<?>) options.get("choices");
+            return (Collection<?>) (options.get("choices") instanceof Closure<?> closure ? closure.call() : options.get("choices"));
+        }
+
+        boolean isLive() {
+            return Boolean.TRUE.equals(options.get("live"));
+        }
+
+        /** Whether it's known how to change it, which is once the profile has its library. */
+        boolean isConnected() {
+            return options.get("set") != null;
+        }
+
+        /** What the library says it is now, as the choice that's for: a library may have an enum, say. */
+        Object current() {
+            Object value = plain(((Closure<?>) options.get("get")).call());
+            Object choice = matching(choices(), value);
+            return choice == null ? value : choice;
+        }
+
+        void change(Object value) {
+            ((Closure<?>) options.get("set")).call(value);
         }
 
         Object initial() {
@@ -97,6 +128,11 @@ public final class ProfileSettings {
         setting(Map.of(), name, description);
     }
 
+    /** For a profile: how to read and change a setting it has declared as live, which also gives it its first value. */
+    public static void setting(Map<String, ?> options, String name) {
+        loading().connect(options, name);
+    }
+
     /** For a profile: the value of a setting it has declared. */
     public static Object setting(String name) {
         return loading().value(name);
@@ -115,12 +151,7 @@ public final class ProfileSettings {
         if (values != null) {
             throw new IllegalStateException("the " + profile + " profile should declare '" + name + "' in a cell marked // %% settings");
         }
-        for (String option : options.keySet()) {
-            if (!OPTIONS.contains(option)) {
-                throw new IllegalArgumentException("a setting has no option '" + option + "': there are "
-                        + String.join(", ", OPTIONS.stream().sorted().toList()));
-            }
-        }
+        checkOptions(options, OPTIONS, "a setting");
         if (options.get("choices") != null && !(options.get("choices") instanceof Collection<?>)) {
             throw new IllegalArgumentException("the choices for '" + name + "' should be a list");
         }
@@ -129,12 +160,52 @@ public final class ProfileSettings {
         }
     }
 
+    private void connect(Map<String, ?> options, String name) {
+        Setting setting = find(name);
+        checkOptions(options, LIVE_OPTIONS, "a live setting's second part");
+        if (values == null || !setting.isLive()) {
+            throw new IllegalStateException("the " + profile + " profile should declare '" + name
+                    + "' with live: true in a cell marked // %% settings, then give its get and set in a later one");
+        }
+        if (!(options.get("get") instanceof Closure<?>) || !(options.get("set") instanceof Closure<?>)) {
+            throw new IllegalArgumentException("'" + name + "' needs both get and set, as closures");
+        }
+        Map<String, Object> all = new LinkedHashMap<>(setting.options());
+        all.putAll(options);
+        Setting connected = new Setting(name, setting.description(), all);
+        // checked again, as the choices may be fewer; and set without a get first, as a library may choose its own default then
+        connected.change(checked(connected, new Value(values.get(name), null)));
+        settings.put(name, connected);
+    }
+
+    private static void checkOptions(Map<String, ?> options, Set<String> known, String of) {
+        for (String option : options.keySet()) {
+            if (!known.contains(option)) {
+                throw new IllegalArgumentException(of + " has no option '" + option + "': there are "
+                        + String.join(", ", known.stream().sorted().toList()));
+            }
+        }
+    }
+
+    /** Once the profile has run, every live setting should be one that can be changed. */
+    void checkConnected() {
+        for (Setting setting : settings.values()) {
+            if (setting.isLive() && !setting.isConnected()) {
+                throw new IllegalStateException("the " + profile + " profile says '" + setting.name() + "' is live, but gives no get and set for it");
+            }
+        }
+    }
+
     private Object value(String name) {
         Setting setting = find(name);
         if (values == null) {
             throw new IllegalStateException("'" + name + "' has no value yet: read it in a cell after // %% settings");
         }
-        return values.get(setting.name());
+        return valueNow(setting);
+    }
+
+    private Object valueNow(Setting setting) {
+        return setting.isConnected() ? setting.current() : values.get(setting.name());
     }
 
     boolean isEmpty() {
@@ -155,13 +226,14 @@ public final class ProfileSettings {
         Map<String, Object> settled = new LinkedHashMap<>();
         asked.keySet().forEach(this::find); // asked of another version, perhaps
         for (Setting setting : settings.values()) {
-            Value given = given(setting, asked, variables);
-            if (given == null) {
-                given = new Value(setting.initial(), "its default here");
-            }
-            settled.put(setting.name(), checked(setting, given));
+            settled.put(setting.name(), firstValue(setting, asked, variables));
         }
         values = settled;
+    }
+
+    private Object firstValue(Setting setting, Map<String, Object> asked, Map<?, ?> variables) {
+        Value given = given(setting, asked, variables);
+        return checked(setting, given != null ? given : new Value(setting.initial(), "its default here"));
     }
 
     /** The changes with each value checked, and null for one that puts a default back. */
@@ -171,12 +243,27 @@ public final class ProfileSettings {
         return checked;
     }
 
-    /** Once it's loaded, asking for what's there already is fine, as when a cell is run again, but not for anything else. */
-    void refuseChanges(Map<String, Object> changes, Map<String, Object> asked) {
+    /**
+     * Changes the live settings, once the profile has loaded. For the others, asking for what's there already is fine, as when a
+     * cell is run again, but asking for anything else is an error, and then nothing changes.
+     */
+    void change(Map<String, Object> changes, Map<String, Object> asked, Map<?, ?> variables) {
+        Map<Setting, Object> live = new LinkedHashMap<>();
         changes.forEach((name, value) -> {
-            if (value == null ? asked.containsKey(name) : !value.equals(values.get(name))) {
+            Setting setting = find(name);
+            if (setting.isConnected()) {
+                live.put(setting, value == null ? firstValue(setting, Map.of(), variables) : value);
+            } else if (value == null ? asked.containsKey(name) : !value.equals(values.get(name))) {
                 throw new IllegalStateException("the " + profile + " profile has loaded, with " + name + ": "
-                        + find(name).show(values.get(name)) + ". To change that, restart the kernel, and set it before loading the profile");
+                        + setting.show(values.get(name)) + ". To change that, restart the kernel, and set it before loading the profile");
+            }
+        });
+        live.forEach((setting, value) -> {
+            if (!Objects.equals(value, setting.current())) {
+                setting.change(value);
+                if (setting.text("note") != null) {
+                    System.out.println("note: " + setting.text("note"));
+                }
             }
         });
     }
@@ -210,13 +297,23 @@ public final class ProfileSettings {
         if (value == null || choices == null) {
             return value;
         }
-        for (Object choice : choices) {
-            if (choice.equals(value) || choice.toString().equalsIgnoreCase(value.toString())) {
-                return plain(choice);
-            }
+        Object match = matching(choices, value);
+        if (match != null) {
+            return match;
         }
         throw new IllegalArgumentException("the " + profile + " profile's " + setting.name() + " can't be " + setting.show(value)
                 + (given.from() == null ? "" : " (" + given.from() + ")") + ". The choices: " + list(choices));
+    }
+
+    private static Object matching(Collection<?> choices, Object value) {
+        if (choices != null && value != null) {
+            for (Object choice : choices) {
+                if (choice.equals(value) || choice.toString().equalsIgnoreCase(value.toString())) {
+                    return plain(choice);
+                }
+            }
+        }
+        return null;
     }
 
     /** The settings as table rows, with the values they have or, before the profile loads, would have. */
@@ -226,10 +323,11 @@ public final class ProfileSettings {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("profile", profile);
             row.put("setting", setting.name());
-            row.put("value", values != null ? setting.show(values.get(setting.name())) : expected(setting, asked, variables));
-            row.put("choices", setting.choices() == null ? "any" : list(setting.choices()));
+            row.put("value", values != null ? setting.show(valueNow(setting)) : expected(setting, asked, variables));
+            Collection<?> choices = setting.choices();
+            row.put("choices", choices == null ? "any" : list(choices));
             row.put("description", setting.description());
-            row.put("change", values != null ? "after a restart" : "before loading");
+            row.put("change", setting.isLive() ? "any time" : values != null ? "after a restart" : "before loading");
             rows.add(row);
         }
         return rows;

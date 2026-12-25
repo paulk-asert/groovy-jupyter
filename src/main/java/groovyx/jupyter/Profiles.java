@@ -186,6 +186,7 @@ public final class Profiles {
                 own.settle(asked(name), evaluator.getBinding().getVariables());
                 settings.put(name, own);
                 results.add(run(candidate, own));
+                own.checkConnected();
                 loaded.put(name, candidate);
             } finally {
                 if (!loaded.containsKey(name)) {
@@ -267,7 +268,7 @@ public final class Profiles {
         ProfileSettings own = settingsOf(request);
         Map<String, Object> checked = own.check(changes);
         if (settings.containsKey(name)) {
-            own.refuseChanges(checked, asked(name));
+            own.change(checked, asked(name), evaluator.getBinding().getVariables());
         } else if (!checked.isEmpty()) {
             Map<String, Object> all = new HashMap<>(asked(name));
             all.putAll(checked);
