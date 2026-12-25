@@ -47,6 +47,11 @@ public final class GroovyKernelLauncher {
         if (System.getProperty("org.slf4j.simpleLogger.defaultLogLevel") == null) {
             System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
         }
+        // @Grab says so for each library with an untidy POM, which a notebook can do nothing about
+        String poms = "org.slf4j.simpleLogger.log.org.apache.maven.repository.internal";
+        if (System.getProperty(poms) == null) {
+            System.setProperty(poms, "error");
+        }
 
         String connectionFile = Files.readString(Path.of(args[0]));
         KernelConnectionProperties connProps = KernelConnectionProperties.parse(connectionFile);
