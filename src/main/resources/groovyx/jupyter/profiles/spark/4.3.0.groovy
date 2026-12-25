@@ -180,28 +180,24 @@ def sparkCells = new SparkCells(binding)
 setting 'progress', get: { sparkCells.isShowing() }, set: { sparkCells.setShowing(it) }
 groovyx.jupyter.GroovyEvaluator.current().addCellListener(sparkCells)
 
-/** The first rows of a DataFrame as maps, which the notebook shows as a table. */
-List<Map<String, Object>> asRows(Dataset<Row> df, int limit = 20) {
+// spark.rows 'select ...' runs a query and shows its first 100 rows as a table, and spark.rows(query, n) the first n. Statements
+// with no result show nothing. spark.rows(df) does the same for a DataFrame, such as Spark's own spark.sql gives
+def rowsOf = { Dataset<Row> df, int limit, String note ->
     def columns = df.columns() as List
-    df.limit(limit).collectAsList().collect { row ->
-        columns.withIndex().collectEntries { name, i -> [name, row.get(i)] }
-    }
-}
-
-// spark.rows 'select ...' runs a query and shows its first 100 rows as a table, as asRows does, and spark.rows(query, n) the first n.
-// Statements with no result show nothing. For a DataFrame, there's Spark's own spark.sql
-def rowsOf = { session, query, int limit, String note ->
-    def df = session.sql(query.toString())
-    if (!df.columns()) {
+    if (!columns) {
         return null
     }
-    def rows = asRows(df, limit + 1)
+    def rows = df.limit(limit + 1).collectAsList()
     if (rows.size() > limit) {
         println note
     }
-    rows.take(limit)
+    rows.take(limit).collect { row -> columns.withIndex().collectEntries { name, i -> [name, row.get(i)] } }
 }
-spark.getClass().metaClass.rows << { CharSequence query -> rowsOf(delegate, query, 100, 'first 100 rows: spark.rows(query, n) shows n') }
-spark.getClass().metaClass.rows << { CharSequence query, int limit -> rowsOf(delegate, query, limit, "first $limit rows") }
+spark.getClass().metaClass.with {
+    rows << { CharSequence query -> rowsOf(delegate.sql(query.toString()), 100, 'first 100 rows: spark.rows(query, n) shows n') }
+    rows << { CharSequence query, int limit -> rowsOf(delegate.sql(query.toString()), limit, "first $limit rows") }
+    rows << { Dataset<Row> df -> rowsOf(df, 100, 'first 100 rows: spark.rows(df, n) shows n') }
+    rows << { Dataset<Row> df, int limit -> rowsOf(df, limit, "first $limit rows") }
+}
 
-"Spark ${spark.version()} (local[*], ${Runtime.runtime.availableProcessors()} cores) as spark; spark.rows 'select ...' and asRows(df) show tables"
+"Spark ${spark.version()} (local[*], ${Runtime.runtime.availableProcessors()} cores) as spark; spark.rows 'select ...' shows a table"

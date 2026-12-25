@@ -32,7 +32,7 @@ profiles()   // what's available and what's loaded, as a table
 | Profile | What it sets up |
 |---|---|
 | `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table |
-| `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `ship(SomeClass)` to upload UDFs |
+| `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (from 0.6.0; see [Flink](#flink)) |
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
 | `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL, with no TornadoVM install needed |
@@ -166,7 +166,8 @@ sql = groovy.sql.Sql.newInstance('jdbc:h2:mem:', 'org.h2.Driver')
 sql.rows 'select 6 * 7 as answer'
 ```
 
-Up to 0.5.0, `spark` and `spark-connect` had `sql '...'` for what is now `spark.rows '...'`. Spark's own `spark.sql '...'` still gives a DataFrame.
+Up to 0.5.0, `spark` and `spark-connect` had `sql '...'` for what is now `spark.rows '...'`, `asRows(df)` for `spark.rows(df)`, and `ship(SomeClass)` for
+`spark.ship(SomeClass)`. Spark's own `spark.sql '...'` still gives a DataFrame.
 
 ## Groovy's modules
 

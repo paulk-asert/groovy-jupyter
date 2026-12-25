@@ -23,7 +23,7 @@
 //
 // No Spark driver in the kernel, so far fewer JVM flags than the spark profile. For a server, e.g.:
 //   docker run -d -p 15002:15002 -e SPARK_NO_DAEMONIZE=1 spark:4.3.0-scala2.13-java25-ubuntu /opt/spark/sbin/start-connect-server.sh
-// The server reads files itself, so paths in queries are the server's. ship(SomeClass) uploads
+// The server reads files itself, so paths in queries are the server's. spark.ship(SomeClass) uploads
 // classes compiled in cells, such as UDFs, when the kernel writes them to disk (groovy.jupyter.classOutputDir).
 
 // %% settings
@@ -53,7 +53,7 @@ kernelspec's kernel.json (jupyter kernelspec list shows where), before -cp, and 
 -XX:+IgnoreUnrecognizedVMOptions --add-opens=java.base/java.nio=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow''')
 }
 if (!System.getProperty('groovy.jupyter.classOutputDir', System.getenv('GROOVY_JUPYTER_CLASS_DIR'))) {
-    System.err.println 'note: without -Dgroovy.jupyter.classOutputDir in the kernelspec, ship() has no class files to upload'
+    System.err.println 'note: without -Dgroovy.jupyter.classOutputDir in the kernelspec, spark.ship() has no class files to upload'
 }
 // read by Spark's shaded Netty when its classes load, so it can still be set here
 ['org.sparkproject.io.netty.tryReflectionSetAccessible', 'io.netty.tryReflectionSetAccessible'].each {
@@ -70,46 +70,40 @@ if (!binding.hasVariable('spark')) {
     spark = SparkSession.builder().remote(sparkRemote).getOrCreate()
 }
 
-/** The first rows of a DataFrame as maps, which the notebook shows as a table. */
-List<Map<String, Object>> asRows(Dataset<Row> df, int limit = 20) {
+// spark.rows 'select ...' runs a query and shows its first 100 rows as a table, and spark.rows(query, n) the first n. Statements
+// with no result show nothing. spark.rows(df) does the same for a DataFrame, such as Spark's own spark.sql gives
+def rowsOf = { Dataset<Row> df, int limit, String note ->
     def columns = df.columns() as List
-    df.limit(limit).collectAsList().collect { row ->
-        columns.withIndex().collectEntries { name, i -> [name, row.get(i)] }
-    }
-}
-
-// spark.rows 'select ...' runs a query and shows its first 100 rows as a table, as asRows does, and spark.rows(query, n) the first n.
-// Statements with no result show nothing. For a DataFrame, there's Spark's own spark.sql
-def rowsOf = { session, query, int limit, String note ->
-    def df = session.sql(query.toString())
-    if (!df.columns()) {
+    if (!columns) {
         return null
     }
-    def rows = asRows(df, limit + 1)
+    def rows = df.limit(limit + 1).collectAsList()
     if (rows.size() > limit) {
         println note
     }
-    rows.take(limit)
+    rows.take(limit).collect { row -> columns.withIndex().collectEntries { name, i -> [name, row.get(i)] } }
 }
-spark.getClass().metaClass.rows << { CharSequence query -> rowsOf(delegate, query, 100, 'first 100 rows: spark.rows(query, n) shows n') }
-spark.getClass().metaClass.rows << { CharSequence query, int limit -> rowsOf(delegate, query, limit, "first $limit rows") }
+spark.getClass().metaClass.with {
+    rows << { CharSequence query -> rowsOf(delegate.sql(query.toString()), 100, 'first 100 rows: spark.rows(query, n) shows n') }
+    rows << { CharSequence query, int limit -> rowsOf(delegate.sql(query.toString()), limit, "first $limit rows") }
+    rows << { Dataset<Row> df -> rowsOf(df, 100, 'first 100 rows: spark.rows(df, n) shows n') }
+    rows << { Dataset<Row> df, int limit -> rowsOf(df, limit, "first $limit rows") }
+}
 
-@groovy.transform.Field boolean groovyShipped
-
-/**
- * Uploads classes compiled in cells (with their nested and closure classes) to the
- * server, so it can run them, e.g. as UDFs; the first call also uploads Groovy's runtime.
- */
-List<String> ship(Class... classes) {
+// spark.ship(SomeClass) uploads classes compiled in cells (with their nested and closure classes) to the
+// server, so it can run them, e.g. as UDFs; the first call also uploads Groovy's runtime
+boolean groovyShipped = false
+spark.getClass().metaClass.ship << { Class... classes ->
+    def session = delegate
     def dir = System.getProperty('groovy.jupyter.classOutputDir', System.getenv('GROOVY_JUPYTER_CLASS_DIR'))
     if (!dir) {
-        throw new IllegalStateException('ship() needs the kernel to write cell classes to disk: ' +
+        throw new IllegalStateException('spark.ship() needs the kernel to write cell classes to disk: ' +
                 'add -Dgroovy.jupyter.classOutputDir=<dir> to the kernelspec')
     }
     def shipped = []
     if (!groovyShipped) {
         def groovyJar = new File(GroovySystem.protectionDomain.codeSource.location.toURI())
-        spark.addArtifact(groovyJar.absolutePath)
+        session.addArtifact(groovyJar.absolutePath)
         groovyShipped = true
         shipped << groovyJar.name
     }
@@ -123,11 +117,11 @@ List<String> ship(Class... classes) {
         }
         def prefix = path.contains('/') ? path.substring(0, path.lastIndexOf('/') + 1) : ''
         files.sort { it.name }.each { file ->
-            spark.addArtifact(file.absolutePath, prefix + file.name)
+            session.addArtifact(file.absolutePath, prefix + file.name)
             shipped << prefix + file.name
         }
     }
     shipped
 }
 
-"Spark ${spark.version()} via Spark Connect at ${sparkRemote.replaceFirst(';.*', '')} as spark; spark.rows 'select ...' and asRows(df) show tables, ship(SomeClass) uploads cell classes"
+"Spark ${spark.version()} via Spark Connect at ${sparkRemote.replaceFirst(';.*', '')} as spark; spark.rows 'select ...' shows a table, spark.ship(SomeClass) uploads cell classes"
