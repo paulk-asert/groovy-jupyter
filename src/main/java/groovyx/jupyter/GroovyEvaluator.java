@@ -444,7 +444,7 @@ public class GroovyEvaluator {
         try {
             String source = Files.readString(file);
             inSession(() -> {
-                imports.prepare(null);
+                imports.prepare(null, Set.of());
                 Class<?> parsed = loader.parseClass(source, "OutputTransforms.groovy");
                 Binding own = new Binding();
                 own.setVariable(OutputTransforms.VARIABLE, binding.getVariables().get(OutputTransforms.VARIABLE));
@@ -554,7 +554,7 @@ public class GroovyEvaluator {
             if (source == null) {
                 return profiles.loadPending();
             }
-            imports.prepare(profile);
+            imports.prepare(profile, callable());
             Class<?> parsed = loader.parseClass(source, scriptName + ".groovy");
             drivers.registerNew(); // compiling may have grabbed a JDBC driver this source uses
             List<SessionImports.Entry> declared = imports.declared(); // before running, which may load a profile
@@ -570,10 +570,22 @@ public class GroovyEvaluator {
         });
     }
 
+    /** The names a cell can call that aren't the kernel's: closures and methods from earlier cells. */
+    private Set<String> callable() {
+        Set<String> names = new HashSet<>();
+        for (Object variable : new ArrayList<>(binding.getVariables().entrySet())) {
+            Map.Entry<?, ?> entry = (Map.Entry<?, ?>) variable;
+            if (entry.getValue() instanceof Closure) {
+                names.add(String.valueOf(entry.getKey()));
+            }
+        }
+        return names;
+    }
+
     /** Runs a profile's settings cell: with the session's imports, but in a scope of its own, which leaves nothing behind. */
     void evalApart(String source, String scriptName, String profile) {
         inSession(() -> {
-            imports.prepare(profile);
+            imports.prepare(profile, Set.of());
             return InvokerHelper.createScript(loader.parseClass(source, scriptName + ".groovy"), new Binding()).run();
         });
     }

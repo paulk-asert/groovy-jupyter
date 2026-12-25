@@ -406,4 +406,35 @@ class GroovyEvaluatorTest {
         // Groovy's compiler and language server remember class files by their URL
         assertFalse(first.toURI().equals(evaluator.getClassLoader().getResource("Cask.class").toURI()));
     }
+
+    @Test
+    void yourOwnClosureOrMethodComesBeforeAHelperOfThatName() {
+        assertEquals("mine: x", evaluator.eval("latex = { 'mine: ' + it }\nlatex('x')"));
+        assertEquals("mine: x", evaluator.eval("latex('x')"));
+        assertEquals(List.of("mine: x"), evaluator.eval("['x'].collect { latex(it) }"));
+        assertEquals("mine: x", evaluator.eval("def progress(a) { \"mine: $a\".toString() }\nprogress('x')"));
+        assertEquals("mine: x", evaluator.eval("progress('x')"));
+        assertEquals("mine: x", evaluator.eval("def displaySettings = { a -> 'mine: ' + a }\ndisplaySettings('x')"));
+        // the others are still there, as are the kernel's own by their full name, or once yours has gone
+        assertInstanceOf(java.util.List.class, evaluator.eval("imports()"));
+        assertNull(evaluator.eval("HIDDEN"));
+        assertInstanceOf(org.dflib.jjava.jupyter.kernel.display.DisplayData.class, evaluator.eval("groovyx.jupyter.Notebook.latex('x')"));
+        evaluator.eval("latex = null");
+        assertInstanceOf(org.dflib.jjava.jupyter.kernel.display.DisplayData.class, evaluator.eval("latex('x')"));
+        // a variable that can't be called is no reason to lose one
+        assertInstanceOf(java.util.List.class, evaluator.eval("imports = 3\nimports()"));
+    }
+
+    @Test
+    void anImportOfYourOwnStillComesBeforeAHelper() {
+        evaluator.eval("latex = { 'mine' }");
+        assertEquals(4, evaluator.eval("import static java.lang.Math.max as progress\nprogress(3, 4)"));
+        assertEquals(4, evaluator.eval("progress(3, 4)"));
+    }
+
+    @Test
+    void aProfileHasTheKernelsHelpersWhateverYouCallYours() {
+        evaluator.eval("latex = { 'mine' }");
+        assertInstanceOf(org.dflib.jjava.jupyter.kernel.display.DisplayData.class, evaluator.eval("latex('x')", "Someones", "someones"));
+    }
 }

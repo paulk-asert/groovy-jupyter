@@ -21,12 +21,21 @@ package groovyx.jupyter;
 import org.codehaus.groovy.ast.ClassNode;
 import org.codehaus.groovy.ast.ImportNode;
 import org.codehaus.groovy.ast.ModuleNode;
+import org.codehaus.groovy.ast.expr.BinaryExpression;
+import org.codehaus.groovy.ast.expr.ClosureExpression;
+import org.codehaus.groovy.ast.expr.MethodPointerExpression;
+import org.codehaus.groovy.ast.expr.VariableExpression;
+import org.codehaus.groovy.ast.stmt.ExpressionStatement;
+import org.codehaus.groovy.ast.stmt.Statement;
 import org.codehaus.groovy.classgen.GeneratorContext;
 import org.codehaus.groovy.control.CompilePhase;
 import org.codehaus.groovy.control.SourceUnit;
 import org.codehaus.groovy.control.customizers.CompilationCustomizer;
 import org.codehaus.groovy.control.customizers.ImportCustomizer;
+import org.codehaus.groovy.syntax.Types;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -35,6 +44,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * The imports a session remembers, re-applied to each later cell.
@@ -53,13 +63,25 @@ import java.util.Set;
  *       note suggests an alias. Which profiles get combined can't be known in
  *       advance, so the first to claim a name keeps it.</li>
  * </ul>
- * The kernel's own {@code import static groovyx.jupyter.Notebook.*} is always there,
+ * The kernel's own {@code import static groovyx.jupyter.Notebook.*} is always there, less any
+ * helper whose name the user gave a closure or method, as an import would silently win over those;
  * and a profile's cells also have {@link ProfileSettings}' {@code setting}.
  */
 final class SessionImports extends CompilationCustomizer {
 
     private static final String NOTEBOOK = "groovyx.jupyter.Notebook";
+    private static final Set<String> HELPERS = helpers();
     private static final String FOR_PROFILES = "groovyx.jupyter.ProfileSettings";
+
+    private static Set<String> helpers() {
+        Set<String> names = new TreeSet<>(Set.of("HIDDEN"));
+        for (Method method : Notebook.class.getMethods()) {
+            if (Modifier.isStatic(method.getModifiers())) {
+                names.add(method.getName());
+            }
+        }
+        return names;
+    }
 
     /** One import; {@code key} is the name it binds, {@code alias} null unless it was given one. */
     record Entry(String key, boolean isStatic, String target, String alias) {
@@ -98,6 +120,7 @@ final class SessionImports extends CompilationCustomizer {
     // per profile being loaded: its imports that yielded to the session's, still seen by its own later cells
     private final Map<String, Map<String, Remembered>> yielded = new HashMap<>();
     private Map<String, Remembered> visible = Map.of(); // what the source being compiled may see
+    private Set<String> callable = Set.of();            // the closures and methods the session has
     private boolean forProfile;                         // whether it's a profile's
     private List<Entry> declared;                       // the imports it has itself
     private ImportCustomizer current;                   // what that leaves to add
@@ -136,7 +159,8 @@ final class SessionImports extends CompilationCustomizer {
     }
 
     /** Sets up for compiling a cell or (with {@code profile}) a profile's cell. */
-    void prepare(String profile) {
+    void prepare(String profile, Set<String> callable) {
+        this.callable = callable;
         visible = new LinkedHashMap<>(remembered);
         if (profile != null) {
             visible.putAll(yielded.getOrDefault(profile, Map.of()));
@@ -210,6 +234,43 @@ final class SessionImports extends CompilationCustomizer {
         return rows;
     }
 
+    /** Adds the kernel's helpers, but for a cell, not those the user has their own of. */
+    private void addHelpers(Set<String> own, ModuleNode module) {
+        Set<String> users = new HashSet<>();
+        if (!forProfile) {
+            users.addAll(callable);
+            users.addAll(definedIn(module));
+            users.retainAll(HELPERS);
+        }
+        if (users.isEmpty()) {
+            current.addStaticStars(NOTEBOOK);
+            return;
+        }
+        for (String name : HELPERS) {
+            String key = "static " + name;
+            if (!users.contains(name) && !own.contains(key) && !visible.containsKey(key)) {
+                current.addStaticImport(NOTEBOOK, name);
+            }
+        }
+    }
+
+    /** The methods a cell defines, and the variables it sets to closures, other than inside something. */
+    private static Set<String> definedIn(ModuleNode module) {
+        Set<String> names = new HashSet<>();
+        module.getMethods().forEach(method -> names.add(method.getName()));
+        for (Statement statement : module.getStatementBlock().getStatements()) {
+            if (statement instanceof ExpressionStatement line
+                    && line.getExpression() instanceof BinaryExpression set // a declaration is one too
+                    && set.getOperation().getType() == Types.ASSIGN
+                    && set.getLeftExpression() instanceof VariableExpression variable
+                    && (set.getRightExpression() instanceof ClosureExpression
+                            || set.getRightExpression() instanceof MethodPointerExpression)) {
+                names.add(variable.getName());
+            }
+        }
+        return names;
+    }
+
     @Override
     public void call(SourceUnit source, GeneratorContext context, ClassNode classNode) {
         if (current == null) { // called for each class, but only the first time are all the imports its own
@@ -217,7 +278,7 @@ final class SessionImports extends CompilationCustomizer {
             Set<String> own = new HashSet<>();
             declared.forEach(entry -> own.add(entry.key()));
             current = new ImportCustomizer();
-            current.addStaticStars(NOTEBOOK);
+            addHelpers(own, source.getAST());
             if (forProfile) {
                 current.addStaticStars(FOR_PROFILES);
             }

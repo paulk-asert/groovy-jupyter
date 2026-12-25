@@ -169,6 +169,10 @@ sql.rows 'select 6 * 7 as answer'
 Up to 0.5.0, `spark` and `spark-connect` had `sql '...'` for what is now `spark.rows '...'`, `asRows(df)` for `spark.rows(df)`, and `ship(SomeClass)` for
 `spark.ship(SomeClass)`. Spark's own `spark.sql '...'` still gives a DataFrame.
 
+The kernel's own helpers, such as `latex`, `progress` and `saveGif`, are bare names, but from 0.6.0 they give way to yours. Define a closure or a method
+called `latex`, and that's what your cells call. The kernel's is still there as `groovyx.jupyter.Notebook.latex`, and profiles keep using it. To have it back
+in later cells, set yours to `null`.
+
 ## Groovy's modules
 
 The kernel comes with Groovy's `groovy-json`, `groovy-xml`, `groovy-sql`, `groovy-csv`,
