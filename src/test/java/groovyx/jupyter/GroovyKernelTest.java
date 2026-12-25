@@ -736,6 +736,82 @@ class GroovyKernelTest {
         }
     }
 
+    private static final String BAR = """
+            src = '''<bar open="yes">
+              <!-- peat -->
+              <whisky smoky="4"><name>Ardbeg &amp; co</name><note>very <b>smoky</b> one</note></whisky>
+              <whisky smoky="1"><name>Scapa</name><empty/></whisky>
+            </bar>'''
+            """;
+    private static final String WHISKIES = """
+            <whisky smoky="4">
+              <name>Ardbeg &amp; co</name>
+              <note>very <b>smoky</b> one</note>
+            </whisky>
+            <whisky smoky="1">
+              <name>Scapa</name>
+              <empty/>
+            </whisky>""";
+
+    private String xml(String code) {
+        DisplayData data = rendered(code);
+        String xml = String.valueOf(data.getData(MIMEType.TEXT_PLAIN));
+        assertEquals("```xml\n" + xml + "\n```", data.getData(MIMEType.parse("text/markdown")));
+        return xml;
+    }
+
+    @Test
+    void parsedXmlShowsIndented() {
+        for (String parser : new String[]{"XmlSlurper", "XmlParser"}) {
+            String doc = BAR + "doc = new groovy.xml." + parser + "().parseText(src)\n";
+            assertEquals("<bar open=\"yes\">\n" + WHISKIES.indent(2) + "</bar>", xml(doc + "doc"));
+            assertEquals(WHISKIES, xml(doc + "doc.whisky"));
+            assertEquals(WHISKIES, xml(doc + "doc.whisky.findAll { it.@smoky.toString() > '0' }"));
+            assertEquals("<name>Scapa</name>", xml(doc + "doc.whisky[1].name"));
+            assertEquals("<b>smoky</b>", xml(doc + "doc.'**'.findAll { !(it instanceof String) && it.name() == 'b' }"));
+            assertFalse(rendered(doc + "doc.whisky.@smoky").hasDataForType(MIMEType.parse("text/markdown")));
+            assertFalse(rendered(doc + "doc.nope").hasDataForType(MIMEType.parse("text/markdown")));
+        }
+        assertEquals("very\n<b>smoky</b>\none", xml(BAR + "new groovy.xml.XmlParser().parseText(src).whisky[0].note[0].children()"));
+        assertEquals("<a b=\"&lt;&quot;\">1</a>", xml("new groovy.util.Node(null, 'a', [b: '<\"'], 1)"));
+    }
+
+    @Test
+    void parsedXmlKeepsItsNamespaces() {
+        String src = "'<bar xmlns=\"urn:bar\" xmlns:w=\"urn:w\" xml:lang=\"en\"><w:whisky w:smoky=\"4\"><name/></w:whisky><none xmlns=\"\"/></bar>'";
+        for (String parser : new String[]{"XmlSlurper", "XmlParser"}) {
+            String doc = "doc = new groovy.xml." + parser + "().parseText(" + src + ")\n";
+            assertEquals("""
+                    <bar xmlns="urn:bar" xml:lang="en">
+                      <w:whisky xmlns:w="urn:w" w:smoky="4">
+                        <name/>
+                      </w:whisky>
+                      <none xmlns=""/>
+                    </bar>""", xml(doc + "doc"));
+            // as they're written, for a parser that knows nothing of namespaces
+            String raw = "new groovy.xml." + parser + "(false, false).parseText(" + src + ")";
+            assertTrue(xml(raw).contains("<w:whisky w:smoky=\"4\">"), xml(raw));
+        }
+    }
+
+    @Test
+    void longXmlIsCutOff() {
+        String big = "new groovy.xml.XmlSlurper().parseText('<r>' + '<i>1</i>' * 500 + '</r>')";
+        DisplayData data = rendered(big);
+        String text = String.valueOf(data.getData(MIMEType.TEXT_PLAIN));
+        assertEquals("<r>\n" + "  <i>1</i>\n".repeat(99) + "… showing the first 100 lines", text);
+        assertTrue(String.valueOf(data.getData(MIMEType.parse("text/markdown"))).endsWith("</i>\n```\n\n*… showing the first 100 lines*"));
+        // however few lines there are
+        String wide = String.valueOf(rendered("new groovy.xml.XmlParser().parseText('<r>' + 'x' * 1000000 + '</r>')").getData(MIMEType.TEXT_PLAIN));
+        assertTrue(wide.length() < 21000 && wide.endsWith("x…\n… showing the first line"), wide.length() + "");
+        String tall = String.valueOf(rendered("new groovy.xml.XmlParser().parseText('<r>' + 'x\\n' * 1000 + '</r>')").getData(MIMEType.TEXT_PLAIN));
+        assertEquals("<r>" + "x\n".repeat(100) + "… showing the first 100 lines", tall);
+        rendered("displaySettings rows: 0");
+        assertEquals(502, xml(big).lines().count());
+        assertTrue(String.valueOf(rendered("new groovy.xml.XmlParser().parseText('<r>```</r>')").getData(MIMEType.parse("text/markdown")))
+                .startsWith("````xml\n<r>```</r>\n````"));
+    }
+
     @Test
     void mapsRenderAsKeyValueTable() {
         Object counts = kernel.evalBuilder("[alpha: 1, beta: 2]").resolveMagics().eval();

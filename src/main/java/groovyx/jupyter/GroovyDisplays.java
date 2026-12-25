@@ -18,6 +18,8 @@
  */
 package groovyx.jupyter;
 
+import groovy.util.Node;
+import groovy.xml.slurpersupport.GPathResult;
 import org.codehaus.groovy.runtime.InvokerHelper;
 import org.dflib.jjava.jupyter.kernel.display.RenderContext;
 import org.dflib.jjava.jupyter.kernel.display.Renderer;
@@ -50,7 +52,8 @@ import java.util.function.Function;
  *       {@code Set}, as a {@code List} is;</li>
  *   <li>two-dimensional arrays → HTML table without headings, and other arrays → their values as text;</li>
  *   <li>{@code Map} → two-column HTML table;</li>
- *   <li>GINQ {@code Queryable} results (incl. {@code NamedRecord} rows) → HTML table.</li>
+ *   <li>GINQ {@code Queryable} results (incl. {@code NamedRecord} rows) → HTML table;</li>
+ *   <li>what {@code XmlSlurper} and {@code XmlParser} parse → indented XML: see {@link XmlDisplay}.</li>
  * </ul>
  * Every bundle keeps the {@code text/plain} fallback the base renderer adds, so
  * console frontends still see useful output.
@@ -98,8 +101,14 @@ public final class GroovyDisplays {
     public static void registerAll(Renderer renderer) {
         renderer.createRegistration(Collection.class)
                 .onType(List.class) // and by name, so that a library's renderer for lists adds to this one, not replaces it
-                .preferring(MIMEType.TEXT_HTML)
+                .preferring(MIMEType.TEXT_HTML, XmlDisplay.MARKDOWN)
                 .register(GroovyDisplays::renderRows);
+        renderer.createRegistration(GPathResult.class)
+                .preferring(XmlDisplay.MARKDOWN)
+                .register(XmlDisplay::render);
+        renderer.createRegistration(Node.class)
+                .preferring(XmlDisplay.MARKDOWN)
+                .register(XmlDisplay::render);
         renderer.createRegistration(Map.class)
                 .preferring(MIMEType.TEXT_HTML)
                 .register(GroovyDisplays::renderMap);
@@ -115,6 +124,11 @@ public final class GroovyDisplays {
         } catch (ClassNotFoundException ignored) {
             // groovy-ginq not on the classpath; nothing to register
         }
+    }
+
+    /** The most rows, or lines, to show. */
+    static int maxRows() {
+        return maxRows;
     }
 
     /** Changes the settings given, all or none, and returns them all. See {@link Notebook#displaySettings(Map)}. */
@@ -157,6 +171,10 @@ public final class GroovyDisplays {
     }
 
     private static void renderRows(Collection<?> values, RenderContext context) {
+        if (XmlDisplay.isXml(values)) {
+            XmlDisplay.render(values, context);
+            return;
+        }
         List<?> rows = values instanceof List<?> list ? list : new ArrayList<>(values);
         String table = tableFor(rows);
         String html = table != null ? table : gridFor(rows);

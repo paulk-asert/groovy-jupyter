@@ -35,6 +35,30 @@ Tables show their first 100 rows, unless you [change that](#settings), and say h
 `[1.5, 2.5]`, up to 100 values. Everything also comes as plain
 text, for console frontends.
 
+### Parsed XML
+
+From 0.6.0, what `XmlSlurper` and `XmlParser` give you shows as XML, indented, and highlighted where the frontend does that for
+code in Markdown:
+
+```groovy
+import groovy.xml.XmlSlurper
+
+doc = new XmlSlurper().parseText('<bar><whisky smoky="4"><name>Ardbeg</name></whisky><whisky smoky="1"><name>Scapa</name></whisky></bar>')
+doc.whisky
+```
+
+```xml
+<whisky smoky="4">
+  <name>Ardbeg</name>
+</whisky>
+<whisky smoky="1">
+  <name>Scapa</name>
+</whisky>
+```
+
+That's only how it shows: `doc.whisky.name.text()` is still `ArdbegScapa`, as is `println doc`. Attributes, such as
+`doc.whisky.@smoky`, show as their text. The first 100 lines are shown, unless you [change that](#settings).
+
 ### Settings
 
 `displaySettings` changes how many rows tables show, and rounds the numbers in tables and arrays:
@@ -43,7 +67,7 @@ text, for console frontends.
 displaySettings rows: 20, decimals: 2
 ```
 
-* `rows`: the most rows a table shows, or 0 for all of them, which can make for a very large notebook. The default is 100.
+* `rows`: the most rows a table shows, and the most lines of parsed XML, or 0 for all of them, which can make for a very large notebook. The default is 100.
 * `decimals`: how many decimal places to round to, so that 2.5 shows as 2.50. Only what's shown is rounded, and whole-number
   types such as `int` stay whole. By default, numbers show in full.
 

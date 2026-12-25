@@ -93,9 +93,10 @@ dependencies {
     // ASF Groovy optional modules shipped with the kernel: small ones which notebooks often use. Most
     // need only Groovy itself, but groovy-ginq brings groovy-macro, and groovy-csv brings Jackson.
     // Others come as profiles, e.g. profile 'groovy-yaml', which grab the version the kernel runs.
-    ['csv', 'ginq', 'json', 'sql', 'xml', 'datetime', 'nio'].each {
+    ['csv', 'ginq', 'json', 'sql', 'datetime', 'nio'].each {
         runtimeOnly "org.apache.groovy:groovy-${it}:${groovyVersion}"
     }
+    implementation "org.apache.groovy:groovy-xml:${groovyVersion}" // one the kernel uses too (XmlDisplay)
     // SVG -> PNG for displaySvg, so plots render in untrusted notebooks (MIT, no dependencies)
     implementation 'com.github.weisj:jsvg:2.2.0'
     // slf4j-simple, NOT slf4j-jdk14: grabbed libraries that install the JUL->SLF4J
