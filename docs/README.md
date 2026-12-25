@@ -36,7 +36,7 @@ These pages describe the kernel in development, and say "from 0.6.0" of what isn
 ## Use it
 
 * [Display](display.md): tables, charts, pictures, animations, progress and widgets
-* [Profiles](profiles.md): one line sets a session up for Spark, data frames, machine learning and more
+* [Profiles](profiles.md): one line sets a session up for Spark, Flink, data frames, machine learning and more
 * [Coming from BeakerX](beakerx-migration.md): running BeakerX notebooks, or porting them
 * [Apache Zeppelin](zeppelin.md): using the kernel through Zeppelin's Jupyter bridge
 * [JVM flags](jvm-flags.md): the ones the kernel starts with, and adding your own

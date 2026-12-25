@@ -33,6 +33,7 @@ profiles()   // what's available and what's loaded, as a table
 |---|---|
 | `spark` | A Spark 4.3 driver in the kernel, as `spark`; `sql 'select ...'` shows a result as a table |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `sql`, and `ship(SomeClass)` to upload UDFs |
+| `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (from 0.6.0; see [Flink](#flink)) |
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
 | `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL, with no TornadoVM install needed |
 | `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
@@ -126,6 +127,8 @@ for, and when each can change. `profileSettings()` shows those of every profile 
 | `djl` | `platform` | this machine's | `djlPlatform` | `GROOVY_JUPYTER_DJL_PLATFORM` |
 | `dl4j` | `platform` | this machine's | `nd4jPlatform` | `GROOVY_JUPYTER_ND4J_PLATFORM` |
 | `duckdb` | `url` | in memory | `duckdbUrl` | |
+| `flink` | `mode` | `streaming` | | |
+| `flink` | `parallelism` | the number of processors, up to 4 | | |
 | `jitnn` | `backend` | `cpu`, or `tornado` once `jitnn-gpu` has loaded | | |
 | `jitnn-gpu` | `driver` | `metal` on macOS, `cuda` with an NVIDIA GPU, else `opencl` | `tornadoDriver` | `GROOVY_JUPYTER_TORNADO_DRIVER` |
 | `python` | `command` | the active virtual environment's, else `python3` on the PATH | `pythonCommand` | `GROOVY_JUPYTER_PYTHON` |
@@ -151,6 +154,12 @@ has, so whichever profile imports `Row` first keeps it. A note suggests an alias
 (`import org.duckdb.Row as DuckdbRow`). A cell's own import, by contrast, always replaces an
 earlier one of the same name, as a later assignment replaces a variable. `imports()` lists
 what later cells get and where each import came from.
+
+## Names
+
+A profile puts what it adds under one name, its library's: `duckdb.rows '...'`, `flink.sql '...'`, `spark.sql '...'`. So you can use several in one
+notebook, and typing the name and a dot shows what there is. Two older profiles also have a bare name: `sql '...'` belongs to `spark` and `spark-connect`,
+which can't be loaded together, and shows a table where Spark's own `spark.sql` gives a DataFrame. New profiles won't add any.
 
 ## Groovy's modules
 
@@ -180,6 +189,33 @@ Interrupting a cell stops its queries on a Spark Connect server. For the `spark`
 
 ![A bar fills as Spark finishes a query's 96 tasks, then the answer shows](../demos/spark.gif)
 
+## Flink
+
+`profile 'flink'` starts a small [Apache Flink](https://flink.apache.org/) cluster in the kernel, with everything under one name, `flink`:
+
+* **`flink.sql '...'`** runs a statement, and shows a query's result as a table: the first 100 rows, or the first `n` with `flink.sql(query, n)`
+* **`flink.env`** is a `StreamExecutionEnvironment`, for the DataStream API
+* **`flink.tables`** is a `StreamTableEnvironment`, for the Table API
+
+```groovy
+flink.sql "create temporary table ticks (id bigint, ts as proctime()) with ('connector' = 'datagen', 'rows-per-second' = '100')"
+flink.sql("select window_end, count(*) as n from table(tumble(table ticks, descriptor(ts), interval '1' second)) group by window_start, window_end", 3)
+```
+
+```groovy
+limit = 2
+flink.env.fromData(1, 2, 3, 4).filter { it > limit }.map { it * 10 }.returns(Types.INT).executeAndCollect(10)
+```
+
+* **Closures can use the notebook's variables**, as `limit` is here. That only works in the kernel: for a program to send to a cluster elsewhere, use
+  classes. Flink can't tell what type a closure returns, so say so with `returns`.
+* **Data is a stream**, as is usual in Flink. If yours has an end, `profileSettings 'flink', mode: 'batch'` before loading the profile lets SQL sort
+  it by any column, and gives each answer once rather than updating it.
+* **`cache()` works between cells and jobs**, as they share a cluster. It lasts as long as the kernel, and only this machine can reach it.
+* **Interrupting a cell cancels the jobs it started.** Those that other cells started, such as an `insert`, carry on.
+
+Connectors other than files, CSV and JSON need a `@Grab`. Flink's own machine learning library, Flink ML, doesn't work with Flink 2.
+
 ## DuckDB
 
 `profile 'duckdb'` opens an in-memory [DuckDB](https://duckdb.org/) database as `duckdb`, a Groovy
@@ -193,7 +229,7 @@ duckdb.rows "select Distillery, Smoky from 'whisky.csv' where Smoky >= $minimum"
 
 For a database in a file, use `profileSettings 'duckdb', url: 'jdbc:duckdb:data.duckdb'` before loading the profile (before 0.6.0,
 `duckdbUrl = 'jdbc:duckdb:data.duckdb'`).
-There's no `sql '...'` helper, as the Spark profiles have, so the two never clash.
+It's `duckdb.rows` and not `sql`, so it never clashes with [another profile](#names).
 
 ## Choco
 
