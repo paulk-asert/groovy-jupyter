@@ -74,6 +74,7 @@ checks.each { task, check -> tasks.register(task) {
             (/dl4j org\.(bytedeco|slf4j):.*/)        : "the versions DL4J's own release uses",
             (/candles-beakerx .*/)                   : 'the notebook is as it was written for BeakerX',
             (/(tribuo|neural-engine) com\.microsoft\.onnxruntime:.*/): 'from 1.29 it sends usage events to Microsoft by default',
+            (/wayang (?!org\.apache\.wayang:).*/)     : 'what this Wayang works with',
             (/python org\.scala-lang:scala-library/) : 'almond and ScalaPy are built for Scala 2.13',
             (/python me\.shadaj:scalapy-core_2\.13/) : 'the version almond is built with',
     ]
@@ -86,6 +87,8 @@ checks.each { task, check -> tasks.register(task) {
                     code.findAll(/group: '([\w.-]+)', module: (?:'([\w.-]+)'|[^,]+), version: '([\w.-]+)'/) {
                         [it[1], it[2] ?: it[1] == 'org.tribuo' ? 'tribuo-core' : 'tornado-api', it[3]]
                     } +
+                    // the wayang profile's solo('group', 'version', 'module', ...), of which one module will do
+                    code.findAll(/solo\('([\w.-]+)', '([\w.-]+)', '([\w.-]+)'/) { [it[1], it[3], it[2]] } +
                     code.findAll(/cdn\.plot\.ly\/plotly-([\d.]+)\.min/) { ['', 'plotly.js', it[1]] }
             // BeakerX's magics: %%classpath add mvn, with a library a line to the end of the cell, and %classpath add mvn
             // for one, each as group:name:version or the same split by spaces

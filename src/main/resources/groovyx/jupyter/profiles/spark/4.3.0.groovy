@@ -29,6 +29,9 @@
 setting 'progress', "show how far a cell's Spark jobs are", choices: [true, false], variable: 'sparkProgress', initial: true, live: true
 
 // %%
+if ('wayang' in profiles().findAll { it.loaded }*.profile) {
+    throw new IllegalStateException("spark can't share a session with the wayang profile, which brings Spark 3.5. Restart the kernel to switch")
+}
 if ('spark-connect' in profiles().findAll { it.loaded }*.profile) {
     throw new IllegalStateException("spark can't share a session with the spark-connect profile: both bring " +
             'their own org.apache.spark.sql.SparkSession. Restart the kernel to switch')

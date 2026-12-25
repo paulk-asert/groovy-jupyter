@@ -31,6 +31,9 @@ setting 'remote', "the Spark Connect server's address", variable: 'sparkRemote',
         initial: 'sc://localhost:15002', shown: { it.replaceFirst(';.*', '') } // no ;token=... in outputs
 
 // %%
+if ('wayang' in profiles().findAll { it.loaded }*.profile) {
+    throw new IllegalStateException("spark-connect can't share a session with the wayang profile, which brings Spark 3.5. Restart the kernel to switch")
+}
 if ('spark' in profiles().findAll { it.loaded }*.profile) {
     throw new IllegalStateException("spark-connect can't share a session with the spark profile: both bring " +
             'their own org.apache.spark.sql.SparkSession. Restart the kernel to switch')

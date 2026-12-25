@@ -155,7 +155,7 @@ class ProfilesTest {
     @Test
     void sparkFlinkAndTheRestCheckTheirNamesBeforeDownloading() {
         evaluator.getProfiles().searchPath().clear();
-        for (String[] each : new String[][]{{"spark", "spark"}, {"spark-connect", "spark"}, {"flink", "flink"}, {"duckdb", "duckdb"}, {"imagej", "ij"},
+        for (String[] each : new String[][]{{"spark", "spark"}, {"spark-connect", "spark"}, {"flink", "flink"}, {"wayang", "wayang"}, {"duckdb", "duckdb"}, {"imagej", "ij"},
                 {"widgets", "slider"}, {"widgets", "interact"}, {"python", "python"}, {"plotly", "displayPlotly"}, {"jfreechart", "chartPicture"},
                 {"slf4j-fallback", "logLevel"}, {"xml", "xml"}}) {
             evaluator.eval(each[1] + " = 'mine'");
@@ -170,7 +170,7 @@ class ProfilesTest {
         write("greet", GREET);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> evaluator.eval("profile 'nope'"));
-        assertTrue(e.getMessage().contains("greet, beakerx, choco, dflib, djl, dl4j, duckdb, eclipse-collections, flink, groovy-contracts, groovy-dateutil, groovy-fx, groovy-jmx, groovy-templates, groovy-toml, groovy-typecheckers, groovy-yaml, imagej, javafx, jfreechart, jitnn, jitnn-gpu, log4j-quiet, matrix, plotly, python, slf4j-fallback, slf4j-quiet, smile, spark, spark-connect, tablesaw, tribuo, widgets, xchart, xml"), e.getMessage());
+        assertTrue(e.getMessage().contains("greet, beakerx, choco, dflib, djl, dl4j, duckdb, eclipse-collections, flink, groovy-contracts, groovy-dateutil, groovy-fx, groovy-jmx, groovy-templates, groovy-toml, groovy-typecheckers, groovy-yaml, imagej, javafx, jfreechart, jitnn, jitnn-gpu, log4j-quiet, matrix, plotly, python, slf4j-fallback, slf4j-quiet, smile, spark, spark-connect, tablesaw, tribuo, wayang, widgets, xchart, xml"), e.getMessage());
     }
 
     @Test
@@ -190,7 +190,7 @@ class ProfilesTest {
         write("greet", GREET);
         evaluator.eval("profile 'greet'");
         List<Map<String, Object>> rows = (List<Map<String, Object>>) evaluator.eval("profiles()");
-        assertEquals(List.of("greet", "spark", "beakerx", "choco", "dflib", "djl", "dl4j", "duckdb", "eclipse-collections", "flink", "groovy-contracts", "groovy-dateutil", "groovy-fx", "groovy-jmx", "groovy-templates", "groovy-toml", "groovy-typecheckers", "groovy-yaml", "imagej", "javafx", "jfreechart", "jitnn", "jitnn-gpu", "log4j-quiet", "matrix", "plotly", "python", "slf4j-fallback", "slf4j-quiet", "smile", "spark-connect", "tablesaw", "tribuo", "widgets", "xchart", "xml"),
+        assertEquals(List.of("greet", "spark", "beakerx", "choco", "dflib", "djl", "dl4j", "duckdb", "eclipse-collections", "flink", "groovy-contracts", "groovy-dateutil", "groovy-fx", "groovy-jmx", "groovy-templates", "groovy-toml", "groovy-typecheckers", "groovy-yaml", "imagej", "javafx", "jfreechart", "jitnn", "jitnn-gpu", "log4j-quiet", "matrix", "plotly", "python", "slf4j-fallback", "slf4j-quiet", "smile", "spark-connect", "tablesaw", "tribuo", "wayang", "widgets", "xchart", "xml"),
                 rows.stream().map(r -> r.get("profile")).toList());
         assertEquals("says hello", rows.get(0).get("description"));
         assertEquals("unversioned", rows.get(0).get("loaded"));
@@ -382,6 +382,26 @@ class ProfilesTest {
         IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> evaluator.eval("profile 'spark-connect'"));
         assertTrue(e.getMessage().contains("can't share a session"), e.getMessage());
+    }
+
+    @Test
+    void wayangDoesntMixWithTheOtherSparks() throws IOException {
+        write("spark", "spark = 'a stand-in for the spark profile'");
+        write("wayang", "wayang = 'a stand-in for the wayang profile'");
+        evaluator.eval("profile 'spark'");
+        evaluator.getProfiles().searchPath().clear();
+        String message = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'wayang'")).getMessage();
+        assertTrue(message.startsWith("wayang can't share a session with the spark profile"), message);
+
+        for (String other : List.of("spark", "spark-connect")) {
+            GroovyEvaluator another = new GroovyEvaluator();
+            another.getProfiles().searchPath().clear();
+            another.getProfiles().searchPath().add(dir);
+            another.eval("profile 'wayang'");
+            another.getProfiles().searchPath().clear();
+            message = assertThrows(IllegalStateException.class, () -> another.eval("profile '" + other + "'")).getMessage();
+            assertTrue(message.startsWith(other + " can't share a session with the wayang profile"), message);
+        }
     }
 
     @Test

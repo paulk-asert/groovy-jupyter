@@ -34,6 +34,7 @@ profiles()   // what's available and what's loaded, as a table
 | `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (from 0.6.0; see [Flink](#flink)) |
+| `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (from 0.6.0; see [Wayang](#wayang)) |
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
 | `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL, with no TornadoVM install needed |
 | `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
@@ -244,6 +245,33 @@ And [whisky-flink](../notebooks/whisky-flink.ipynb) finds groups of whiskies tha
 ![Dots change color as three rings move to the middle of their groups](../notebooks/whisky/flink-rounds.gif)
 
 Connectors other than files, CSV and JSON need a `@Grab`. Flink's own machine learning library, Flink ML, doesn't work with Flink 2.
+
+## Wayang
+
+[Apache Wayang](https://wayang.apache.org/) runs one program on different engines, and picks the one it expects to be fastest. `profile 'wayang'` gives it
+Java streams and Apache Spark:
+
+```groovy
+context = wayang.context(java: true, spark: true)   // the engines to choose from
+new JavaPlanBuilder(context).loadCollection([1, 2, 3]).collect()
+context.platforms                                   // what it ran on: [Java Streams]
+context.estimatedMillis                             // how long Wayang expected it to take
+```
+
+* **To force one engine**, leave the other out: `wayang.context(spark: true)`. The context is an ordinary `WayangContext`, and
+  `new WayangContext().withPlugin(Java.basicPlugin())` works too.
+* **Checkboxes for the engines** take one line with the `widgets` profile: `interact(java: true, spark: true) { java, spark -> ... }`.
+* **It can't share a session with `spark` or `spark-connect`.** Wayang needs Spark 3.5, and those bring Spark 4.3. Whichever loads second says so.
+* **Spark needs the same JVM flags** as the `spark` profile does. Without them, Wayang still runs on Java streams, and asking for Spark lists what's missing.
+* **Interrupting a cell stops its Spark jobs.**
+* **ML4all**, Wayang's machine learning library, is there too.
+
+It downloads about 280 MB, where all that Wayang asks for comes to 1.6 GB. Left out are its other engines, such as Flink and PostgreSQL, and what it takes to
+read from cloud storage, Kafka or Iceberg.
+
+[whisky-wayang](../notebooks/whisky-wayang.ipynb) groups whiskies that taste alike on both engines:
+
+![Unticking java makes the job run on Apache Spark, and ticking it again puts it back on Java Streams](../notebooks/whisky/wayang-checkboxes.gif)
 
 ## DuckDB
 
