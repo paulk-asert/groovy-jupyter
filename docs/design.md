@@ -71,7 +71,7 @@ the original plan are in the [assessment](assessment.md).
   the cell finishes.
 * The kernel keeps no history between sessions, so `jupyter console` can't recall earlier ones.
 * Interrupts are cooperative: a loop inside a third-party jar can't be stopped, so restart the
-  kernel.
+  kernel. Profiles do better for some libraries: `spark` and `flink` cancel the jobs a cell started.
 * With Groovy 6, completion covers variables, keywords and members of a variable, without
   chaining through expressions, and there are no tooltips.
 * With Groovy 7, completion after a call offers a compiled class's getters but not the properties they
