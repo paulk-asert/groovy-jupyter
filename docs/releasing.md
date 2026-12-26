@@ -94,8 +94,8 @@ step logs a warning and is skipped.
 
    * `butterflies` uses the `groovy7` kernel, so install that too (see [Building](building.md#for-groovy-7)).
    * `shapes3d` draws its shapes only on a Mac.
-   * `neural-engine` needs an Apple silicon Mac with macOS 27, and two LiteRT-LM servers running. For its power figures, also run
-     `sh ane/watts.sh`, which asks for your password.
+   * `neural-engine` needs an Apple silicon Mac with macOS 27, and two LiteRT-LM servers running. For its third contender, also
+     run a jitLLM server, and for its power figures `sh ane/watts.sh`, which asks for your password.
    * `iris-tribuo` shows the full path of its data file. To keep your user name out of it, copy the notebook and the `iris` folder
      somewhere neutral, such as `/tmp/notebooks`, run it there, and copy the notebook back.
 
