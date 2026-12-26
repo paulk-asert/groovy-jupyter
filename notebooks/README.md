@@ -40,8 +40,8 @@ which they say at the top.
 | [whisky](whisky.ipynb) | Clustering Scotch whiskies by flavour with Smile, and GINQ | 25+ |
 | [whisky-matrix](whisky-matrix.ipynb) | The same with Matrix's tables and charts | 25+ |
 | [whisky-jitnn](whisky-jitnn.ipynb) | k-means, PCA, t-SNE and an autoencoder with jitNN | 22+ |
-| [whisky-flink](whisky-flink.ipynb) | k-means written with Apache Flink, SQL included, and an animation of it at work; from 0.6.0 | 17+ |
-| [whisky-wayang](whisky-wayang.ipynb) | k-means with Apache Wayang, which runs it on Java streams or Apache Spark, and two checkboxes to choose; from 0.6.0 | 17+ |
+| [whisky-flink](whisky-flink.ipynb) | k-means written with Apache Flink, SQL included, and an animation of it at work | 17+ |
+| [whisky-wayang](whisky-wayang.ipynb) | k-means with Apache Wayang, which runs it on Java streams or Apache Spark, and two checkboxes to choose | 17+ |
 | [whisky-jfreechart](whisky-jfreechart.ipynb) | If you like this whisky, try... Flavours as spider charts with JFreeChart, and groups with Hipparchus | 21+ |
 | [whisky-python](whisky-python.ipynb) | Experimental: Groovy and Python in one notebook, with a seaborn heatmap; needs Python with pandas, seaborn and SciPy, so not on Binder | 17+ |
 | [iris](iris.ipynb) | Classifying iris flowers with k-nearest neighbours, using Smile | 25+ |
@@ -90,7 +90,7 @@ which they say at the top.
 |---|---|---|
 | [spark](spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
 | [spark-connect](spark-connect.ipynb) | A Spark Connect client, with a server in Docker | 17+ |
-| [flink-streaming](flink-streaming.ipynb) | Orders at a busy bar, with Apache Flink: a chart that grows as they arrive, what to do about late ones, and an alert; from 0.6.0 | 17+ |
+| [flink-streaming](flink-streaming.ipynb) | Orders at a busy bar, with Apache Flink: a chart that grows as they arrive, what to do about late ones, and an alert | 17+ |
 | [ai](ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [neural-engine](neural-engine.ipynb) | CPU, GPU or Neural Engine? A photo with ONNX Runtime and a Sherlock Holmes story with Gemma 4, on the chip in a Mac that most local AI doesn't use; needs an Apple silicon Mac, and macOS 27 for the story | 20+ |
 | [colab-kernel-bootstrap](colab-kernel-bootstrap.ipynb) | Installs the kernel on Google Colab, GPU included | |

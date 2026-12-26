@@ -37,7 +37,7 @@ text, for console frontends.
 
 ### Parsed XML
 
-From 0.6.0, what `XmlSlurper` and `XmlParser` give you shows as XML, indented, and highlighted where the frontend does that for
+What `XmlSlurper` and `XmlParser` give you shows as XML, indented, and highlighted where the frontend does that for
 code in Markdown:
 
 ```groovy
@@ -240,7 +240,7 @@ progress(files, 'Reading') { file -> read(file) }
 ```
 
 A cell whose `@Grab` or `profile` takes a while to download shows the file it's on, then how many
-there were. Nothing shows for what's already downloaded. From 0.6.0, Spark's jobs [show their progress](profiles.md#spark) too.
+there were. Nothing shows for what's already downloaded. Spark's jobs [show their progress](profiles.md#spark) too.
 
 ## Plotly charts
 

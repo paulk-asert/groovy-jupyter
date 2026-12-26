@@ -33,8 +33,8 @@ profiles()   // what's available and what's loaded, as a table
 |---|---|
 | `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
-| `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (from 0.6.0; see [Flink](#flink)) |
-| `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (from 0.6.0; see [Wayang](#wayang)) |
+| `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (see [Flink](#flink)) |
+| `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (see [Wayang](#wayang)) |
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
 | `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL, with no TornadoVM install needed |
 | `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
@@ -53,12 +53,12 @@ profiles()   // what's available and what's loaded, as a table
 | `log4j-quiet` | As `slf4j-quiet`, and Log4j 2 API logging (Apache POI's) sent through it |
 | `choco` | [Choco](https://choco-solver.org/) constraint solving, with solutions, variables and models shown as tables (see [Choco](#choco)) |
 | `duckdb` | [DuckDB](https://duckdb.org/) as `duckdb`, a Groovy `Sql` on an in-memory database: `duckdb.rows 'select ...'` shows a table |
-| `datafusion` | [Apache DataFusion](https://datafusion.apache.org/) as `datafusion`: `datafusion.rows 'select ...'` shows a table (macOS and Linux; from 0.6.0, see [DataFusion](#datafusion)) |
+| `datafusion` | [Apache DataFusion](https://datafusion.apache.org/) as `datafusion`: `datafusion.rows 'select ...'` shows a table (macOS and Linux; see [DataFusion](#datafusion)) |
 | `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
 | `python` | Experimental: `%%python` cells, `python(...)` and `fromPython(...)`, run by your own Python inside the kernel (see [Python](#python)) |
 | `groovy-yaml`, `groovy-toml` | YAML and TOML with Groovy's slurpers and builders (bring Jackson) |
-| `xml` | Groovy's XML support as `xml`: `xml.parse(...)`, `xml.rows(...)` for a table, `xml.text(...)` and `xml.builder` (from 0.6.0; see [XML](#xml)) |
+| `xml` | Groovy's XML support as `xml`: `xml.parse(...)`, `xml.rows(...)` for a table, `xml.text(...)` and `xml.builder` (see [XML](#xml)) |
 | `groovy-templates` | Groovy's template engines, including `MarkupTemplateEngine` |
 | `groovy-dateutil`, `groovy-contracts`, `groovy-typecheckers`, `groovy-jmx` | Groovy's other modules, from `Date` extension methods to design by contract |
 | `groovy-fx` | Groovy's DSL for JavaFX, with the `javafx` profile (Groovy 7 and JDK 25+; see [JavaFX](#javafx)) |
@@ -107,17 +107,17 @@ check prerequisites, or add a jar that a later cell imports. Unlike in a noteboo
 `def` variables stay local: undeclared assignments (`spark = ...`), methods and imports carry into the
 session. The first `//` comment line is its description in `profiles()`.
 
-From 0.6.0, `provides 'spark'` in an early cell says which variables the profile is about to set, and which methods it adds. Loading stops there if the notebook already has
+`provides 'spark'` in an early cell says which variables the profile is about to set, and which methods it adds. Loading stops there if the notebook already has
 one, rather than replacing it. `provides('spark') { it instanceof Something }` accepts one that suits.
 
-From 0.6.0, a profile whose library works outside the cell's own thread, as Spark does, can hear when each cell starts, ends and is
+A profile whose library works outside the cell's own thread, as Spark does, can hear when each cell starts, ends and is
 interrupted: `GroovyEvaluator.current().addCellListener(...)` takes a
 [`CellListener`](../src/main/java/groovyx/jupyter/CellListener.java). The
 [`spark`](../src/main/resources/groovyx/jupyter/profiles/spark/4.3.0.groovy) profile is an example.
 
 ## Settings
 
-Some profiles have settings, for where or on what a library runs, or how much it says. From 0.6.0, set them with `profileSettings`,
+Some profiles have settings, for where or on what a library runs, or how much it says. Set them with `profileSettings`,
 usually before loading the profile:
 
 ```groovy
@@ -179,7 +179,7 @@ variable: `fl = flink` gives you a shorter one.
 Up to 0.5.0, `spark` and `spark-connect` had `sql '...'` for what is now `spark.rows '...'`, `asRows(df)` for `spark.rows(df)`, and `ship(SomeClass)` for
 `spark.ship(SomeClass)`. Spark's own `spark.sql '...'` still gives a DataFrame.
 
-The kernel's own helpers, such as `latex`, `progress` and `saveGif`, are bare names, but from 0.6.0 they give way to yours. Define a closure or a method
+The kernel's own helpers, such as `latex`, `progress` and `saveGif`, are bare names, but they give way to yours. Define a closure or a method
 called `latex`, and that's what your cells call. The kernel's is still there as `groovyx.jupyter.Notebook.latex`, and profiles keep using it. To have it back
 in later cells, set yours to `null`.
 
@@ -199,7 +199,7 @@ A JDBC driver that a notebook grabs works with the bundled `groovy.sql.Sql`, as
 `profile 'spark'` starts a Spark driver in the kernel, and `profile 'spark-connect'` connects to a server that has one. The
 [spark](../notebooks/spark.ipynb) and [spark-connect](../notebooks/spark-connect.ipynb) notebooks show both.
 
-Interrupting a cell stops its queries on a Spark Connect server. For the `spark` profile, from 0.6.0:
+Interrupting a cell stops its queries on a Spark Connect server. For the `spark` profile:
 
 * **Interrupting a cell stops its Spark jobs**, where before they ran on. Jobs that other cells started carry on. A task that's in the
   middle of a long calculation may take a while to notice.
