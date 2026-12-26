@@ -38,6 +38,7 @@ elsewhere may not download. Some notebooks need other things it lacks:
 * `whisky-python`: Python's pandas, seaborn and SciPy
 * `shapes3d`: a Mac, to draw 3D shapes
 * `neural-engine`: an Apple silicon Mac
+* `christmas-trees`: models and pictures from sites Binder doesn't reach, and more memory
 * `colab-kernel-bootstrap`: Colab
 
 ## Google Colab

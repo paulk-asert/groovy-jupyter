@@ -1,0 +1,191 @@
+[
+  {
+    "id": "ref1",
+    "group": "reference",
+    "title": "Christmas tree",
+    "file": "ref1.jpg",
+    "credit": "Rakoon",
+    "licence": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:20231209_123445_Christmas_tree.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/20231209%20123445%20Christmas%20tree.jpg?width=1024"
+  },
+  {
+    "id": "ref2",
+    "group": "reference",
+    "title": "Christmas tree, Caucasian fir",
+    "file": "ref2.jpg",
+    "credit": "old_s",
+    "licence": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Christmas_Tree_caucasian_fir_2017.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Christmas%20Tree%20caucasian%20fir%202017.jpg?width=1024"
+  },
+  {
+    "id": "ref3",
+    "group": "reference",
+    "title": "Christmas tree with presents",
+    "file": "ref3.jpg",
+    "credit": "Juliancolton",
+    "licence": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Christmas_tree_with_presents.JPG",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Christmas%20tree%20with%20presents.JPG?width=1024"
+  },
+  {
+    "id": "ref4",
+    "group": "reference",
+    "title": "Christmas tree",
+    "file": "ref4.jpg",
+    "credit": "David",
+    "licence": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:ChristmasTree.JPG",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/ChristmasTree.JPG?width=1024"
+  },
+  {
+    "id": "ref5",
+    "group": "reference",
+    "title": "Christmas tree in Deb Haaland's office",
+    "file": "ref5.jpg",
+    "credit": "Deb Haaland",
+    "licence": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Christmas_tree_from_New_Mexico_in_Deb_Haaland%27s_office.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Christmas%20tree%20from%20New%20Mexico%20in%20Deb%20Haaland%27s%20office.jpg?width=1024"
+  },
+  {
+    "id": "ngc2264",
+    "group": "science",
+    "title": "Christmas Tree Cluster, NGC 2264 (Chandra, 2023)",
+    "file": "ngc2264.jpg",
+    "credit": "X-ray: NASA/CXC/SAO; Optical: T.A. Rector (NRAO/AUI/NSF and NOIRLab/NSF/AURA) and B.A. Wolpa (NOIRLab/NSF/AURA); Infrared: NASA/NSF/IPAC/CalTech/Univ. of Massachusetts; Image Processing: NASA/CXC/SAO/L. Frattare & J.Major",
+    "licence": "No copyright asserted by NASA/SAO; credit requested",
+    "page": "https://chandra.harvard.edu/photo/2023/ngc2264/",
+    "url": "https://chandra.harvard.edu/photo/2023/ngc2264/ngc2264.jpg"
+  },
+  {
+    "id": "ngc2264eso",
+    "group": "science",
+    "title": "NGC 2264 as astronomers see it, north up (ESO)",
+    "file": "ngc2264eso.jpg",
+    "credit": "ESO",
+    "licence": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:NGC_2264_and_the_Christmas_Tree_cluster%2A_%28eso0848a%29.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/NGC%202264%20and%20the%20Christmas%20Tree%20cluster%2A%20%28eso0848a%29.jpg?width=1024"
+  },
+  {
+    "id": "worm",
+    "group": "science",
+    "title": "Christmas tree worms",
+    "file": "worm.jpg",
+    "credit": "G. P. Schmahl, NOAA FGBNMS; NOAA Photo Library",
+    "licence": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Sanc0491_-_Flickr_-_NOAA_Photo_Library.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Sanc0491%20-%20Flickr%20-%20NOAA%20Photo%20Library.jpg?width=1024"
+  },
+  {
+    "id": "lichtenberg",
+    "group": "science",
+    "title": "Lichtenberg figure in acrylic",
+    "file": "lichtenberg.jpg",
+    "credit": "Bert Hickman, capturedlightning.com",
+    "licence": "Attribution",
+    "page": "https://commons.wikimedia.org/wiki/File:Lichtenberg_figure_in_block_of_Plexiglas.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Lichtenberg%20figure%20in%20block%20of%20Plexiglas.jpg?width=1024"
+  },
+  {
+    "id": "lichtenberg3d",
+    "group": "science",
+    "title": "Lichtenberg figures in an acrylic cube",
+    "file": "lichtenberg3d.jpg",
+    "credit": "Bert Hickman, capturedlightning.com",
+    "licence": "Attribution",
+    "page": "https://commons.wikimedia.org/wiki/File:PlanePair2.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/PlanePair2.jpg?width=1024"
+  },
+  {
+    "id": "manganese",
+    "group": "science",
+    "title": "Manganese dendrites on limestone",
+    "file": "manganese.jpg",
+    "credit": "Mark A. Wilson, College of Wooster",
+    "licence": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Dendrites01.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Dendrites01.jpg?width=1024"
+  },
+  {
+    "id": "silver",
+    "group": "science",
+    "title": "Silver dendrite",
+    "file": "silver.jpg",
+    "credit": "US Bureau of Mines / USGS",
+    "licence": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Silver_dendrite_%28bom00019%29.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Silver%20dendrite%20%28bom00019%29.jpg?width=1024"
+  },
+  {
+    "id": "oilwell",
+    "group": "science",
+    "title": "An oil-well \"Christmas tree\"",
+    "file": "oilwell.jpg",
+    "credit": "Daderot",
+    "licence": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Christmas_tree_-_Houston_Museum_of_Natural_Science_-_DSC01350.JPG",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Christmas%20tree%20-%20Houston%20Museum%20of%20Natural%20Science%20-%20DSC01350.JPG?width=1024"
+  },
+  {
+    "id": "fibroblasts",
+    "group": "science",
+    "title": "Cells Actin like a Xmas Tree",
+    "file": "fibroblasts.png",
+    "credit": "Jamie Whitelaw; winner, Scottish Microscopy Society 2022 Christmas Cracker Image Competition",
+    "licence": "All rights reserved: not downloaded, add the file yourself",
+    "page": "https://scottishmicroscopygroup.org.uk/sms-home/competitions/2022-image-competition-christmas-cracker"
+  },
+  {
+    "id": "realtree",
+    "group": "control",
+    "title": "A real Christmas tree",
+    "file": "realtree.jpg",
+    "credit": "Fairy Duff",
+    "licence": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Christmas_Tree_1.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Christmas%20Tree%201.jpg?width=1024"
+  },
+  {
+    "id": "spruce",
+    "group": "control",
+    "title": "An undecorated spruce",
+    "file": "spruce.jpg",
+    "credit": "Imagii",
+    "licence": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Lonely_Spruce_%28130562283%29.jpeg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Lonely%20Spruce%20%28130562283%29.jpeg?width=1024"
+  },
+  {
+    "id": "cone",
+    "group": "control",
+    "title": "A traffic cone",
+    "file": "cone.jpg",
+    "credit": "Alfatih bin Mohd Amri",
+    "licence": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Kon_trafik.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Kon%20trafik.jpg?width=1024"
+  },
+  {
+    "id": "romanesco",
+    "group": "control",
+    "title": "Romanesco",
+    "file": "romanesco.jpg",
+    "credit": "Jon Sullivan",
+    "licence": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Fractal_Broccoli.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Fractal%20Broccoli.jpg?width=1024"
+  },
+  {
+    "id": "broccoli",
+    "group": "control",
+    "title": "Broccoli",
+    "file": "broccoli.jpg",
+    "credit": "Alabama Extension",
+    "licence": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Head_of_Broccoil.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Head%20of%20Broccoil.jpg?width=1024"
+  }
+]
