@@ -34,6 +34,7 @@ through [a proxy](installing.md#behind-a-proxy). Maven Central is one it allows,
 elsewhere may not download. Some notebooks need other things it lacks:
 
 * `ai`: an Ollama server
+* `jitllm`: its models, from a site Binder doesn't reach
 * `spark-connect`: a Spark Connect server
 * `whisky-python`: Python's pandas, seaborn and SciPy
 * `shapes3d`: a Mac, to draw 3D shapes

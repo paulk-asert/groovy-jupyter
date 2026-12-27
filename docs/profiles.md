@@ -353,7 +353,8 @@ The first three take options: `jitllm.ask 'Name a colour.', temperature: 1, maxT
 * **Interrupting a cell stops the model.**
 * **It needs JDK 22 or later**, and the `--add-modules=ALL-SYSTEM` that the kernel starts with by default.
 
-For models run by a server, such as Ollama's, see the [ai](../notebooks/ai.ipynb) notebook.
+The [jitllm](../notebooks/jitllm.ipynb) notebook tries three sizes of model on the same questions. For how a language model works, [clippy](../notebooks/clippy.ipynb)
+has a tiny one in plain Groovy. For models run by a server, such as Ollama's, see [ai](../notebooks/ai.ipynb).
 
 ## XML
 

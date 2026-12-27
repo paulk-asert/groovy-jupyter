@@ -92,6 +92,7 @@ which they say at the top.
 | [spark](spark.ipynb) | Apache Spark 4.3 in the kernel: SQL and user-defined functions | 17, 21 or 25 |
 | [spark-connect](spark-connect.ipynb) | A Spark Connect client, with a server in Docker | 17+ |
 | [flink-streaming](flink-streaming.ipynb) | Orders at a busy bar, with Apache Flink: a chart that grows as they arrive, what to do about late ones, and an alert | 17+ |
+| [jitllm](jitllm.ipynb) | How big does a language model need to be? Three sizes of one, run inside the kernel by jitLLM, caught out and put to work; downloads up to 7.5 GB of models, so not on Binder | 22+ |
 | [ai](ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [neural-engine](neural-engine.ipynb) | CPU, GPU or Neural Engine? A photo with ONNX Runtime and a Sherlock Holmes story with Gemma 4, on the chip in a Mac that most local AI doesn't use; needs an Apple silicon Mac, and macOS 27 for the story | 20+ |
 | [colab-kernel-bootstrap](colab-kernel-bootstrap.ipynb) | Installs the kernel on Google Colab, GPU included | |
