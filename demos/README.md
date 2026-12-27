@@ -46,6 +46,12 @@ Apache's repository. Move it to a release once there is one.
 `zeppelin.png` isn't recorded by the script: it's a screenshot of a note in Zeppelin 0.12.1, for
 [docs/zeppelin.md](../docs/zeppelin.md). Nor is `groovy-fx.png`: it's what the `groovy-fx` cell in [docs/profiles.md](../docs/profiles.md#javafx) shows.
 
+`rollercoaster.gif` is frames 28 to 118 of the [notebook's](../notebooks/rollercoaster.ipynb) `onboard.gif`, made smaller by ffmpeg:
+
+```
+ffmpeg -i notebooks/rollercoaster/onboard.gif -r 12.5 -filter_complex "select='between(n,28,118)',setpts=N/12.5/TB,scale=400:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=24[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" demos/rollercoaster.gif
+```
+
 The spark demo's kernel needs [Spark's JVM flags](../docs/jvm-flags.md).
 
 ## Demo scripts

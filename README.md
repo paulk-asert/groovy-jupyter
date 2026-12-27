@@ -76,6 +76,9 @@ And `profile 'widgets'`, in a cell of its own, lets you put controls on a closur
 ![Dragging a slider changes how many rows a table has](demos/slider.gif)
 
 Then have a look at the [example notebooks](notebooks/README.md). [whisky](notebooks/whisky.ipynb) is a good first one.
+[rollercoaster](notebooks/rollercoaster.ipynb) builds a roller coaster from thirty points, then takes you for a ride:
+
+![On board a wireframe roller coaster, down the first drop and round a loop, with the speed and the g-force showing](demos/rollercoaster.gif)
 
 Documentation
 -------------
