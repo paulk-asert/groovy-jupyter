@@ -547,7 +547,8 @@ plotFx(-10, 10, 'sin(x)': { Math.sin(it) }, 'cos(x)': { Math.cos(it) }).tap { ti
 
 Any other node, scene or window that's a cell's result shows too. `displayFx(node)` shows one part way through a cell, and returns an id for
 `updateFx(id, node)`, which replaces it. `fxImage(node)` gives the picture itself, such as for a frame of
-[`saveGif`](display.md#animated-gifs).
+[`saveGif`](display.md#animated-gifs). It's drawn at twice the node's size, for sharper screens: from 0.7.0, `fxImage(node, 1)` keeps to its
+size, for a smaller file.
 
 With a kernel [for Groovy 7](multiple-kernels.md#groovy-6-and-groovy-7), `profile 'groovy-fx'` adds Groovy's incubating `groovy-fx` module, a DSL for
 JavaFX. `fxNode` gives what it builds:

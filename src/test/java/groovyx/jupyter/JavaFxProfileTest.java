@@ -115,6 +115,10 @@ class JavaFxProfileTest {
         assertEquals("x", assertThrows(IllegalStateException.class,
                 () -> evaluator.eval("onFx { throw new IllegalStateException('x') }")).getMessage());
         assertThrows(IllegalArgumentException.class, () -> evaluator.eval("fxImage('text')"));
+        // the box fills the pane it's in by now
+        assertEquals("[120x100, 60x50, 30x25]", evaluator.eval("[fxImage(box), fxImage(box, 1), fxImage(box, 0.5)].collect { \"${it.width}x$it.height\" }").toString());
+        assertEquals("70x20", evaluator.eval("fxImage(new Scene(new javafx.scene.Group(), 70, 20), 1).with { \"${width}x$height\" }").toString());
+        assertThrows(IllegalArgumentException.class, () -> evaluator.eval("fxImage(box, 0)"));
         if (groovy7()) {
             shown("label = 'mine'\ndef wide() { 80 }\nfxNode { vbox(prefWidth: wide(), prefHeight: 60) { label('Hi') } }", 80, 60);
         }

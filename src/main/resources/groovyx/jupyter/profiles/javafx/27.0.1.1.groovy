@@ -79,9 +79,12 @@ def onFx(Closure work) {
 
 /**
  * A picture of a JavaFX node, scene, window or image, e.g. as a frame for saveGif. All but images
- * are drawn at twice their size, to stay crisp on HiDPI screens.
+ * are drawn at twice their size, to stay crisp on HiDPI screens, unless you give another scale.
  */
-BufferedImage fxImage(shown) {
+BufferedImage fxImage(shown, Number scale = 2) {
+    if (!(scale > 0)) {
+        throw new IllegalArgumentException("the scale should be more than 0, not $scale")
+    }
     onFx {
         def image = shown
         if (shown instanceof Stage) {
@@ -90,15 +93,15 @@ BufferedImage fxImage(shown) {
         if (shown instanceof Scene) {
             shown.snapshot(null) // lays it out
             // all of the scene, which its root might not fill, or might overflow
-            def area = new Rectangle2D(0, 0, shown.width * 2, shown.height * 2)
-            image = shown.root.snapshot(new SnapshotParameters(fill: shown.fill, transform: new Scale(2, 2), viewport: area), null)
+            def area = new Rectangle2D(0, 0, shown.width * scale, shown.height * scale)
+            image = shown.root.snapshot(new SnapshotParameters(fill: shown.fill, transform: new Scale(scale, scale), viewport: area), null)
         } else if (shown instanceof Node) {
             // styles and layout need a scene. A node without one borrows this, then is free to go in another
             def group = shown.scene || shown.parent ? null : new Group(shown)
             def scene = group ? new Scene(group) : shown.scene
             try {
                 scene?.root?.with { applyCss(); layout() }
-                image = shown.snapshot(new SnapshotParameters(transform: new Scale(2, 2)), null)
+                image = shown.snapshot(new SnapshotParameters(transform: new Scale(scale, scale)), null)
             } finally {
                 group?.children?.clear()
             }
