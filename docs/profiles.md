@@ -320,6 +320,8 @@ datafusion.rows 'select "Distillery", "Smoky" from whisky where "Smoky" > 3'
 * **It's for macOS and Linux**, as its Java library has no Windows version. It downloads about 230 MB, for all four machines it supports.
 * **It can share a session with `spark`, `flink` and `duckdb`**, but not with `wayang`.
 
+The [rides-datafusion](../notebooks/rides-datafusion.ipynb) notebook watches how little of a file DataFusion reads, and gives it a function written in Groovy.
+
 DuckDB does much the same, on Windows too, with a smaller download and Groovy SQL. DataFusion has the DataFrame API, and is what several other
 engines are built on.
 

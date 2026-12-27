@@ -73,6 +73,7 @@ which they say at the top.
 | [candles](candles.ipynb) | Did COVID-19 change scented candle reviews? Excel with Apache Fesod, and Vega-Lite charts | 17+ |
 | [candles-svg](candles-svg.ipynb) | The same with hand-rolled SVG charts | 17+ |
 | [candles-beakerx](candles-beakerx.ipynb) | The original BeakerX notebook, run unchanged with `profile 'beakerx'` | 17+ |
+| [rides-datafusion](rides-datafusion.ipynb) | The quickest way to read a file is not to: Apache DataFusion answers a question from 0.1 MB of a 147 MB file, and shows how; needs a Mac or Linux | 17+ |
 | [datasketches](datasketches.ipynb) | Counting without remembering: 3 million strings from the JDK in a few kilobytes with Apache DataSketches, how it works, and how far off it is | 25+ |
 | [fruit](fruit.ipynb) | Fruit salad with Eclipse Collections: multimaps, bags and partitions, and what colour a peach really is | 17+ |
 
