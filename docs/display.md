@@ -271,7 +271,7 @@ interact(n: 1..25, squared: true) { n, squared -> squared ? n * n : n }
 
 A range is a slider, a boolean a checkbox, a list a dropdown and a string a text box;
 `slider(5, 1..25)` is a slider that starts at 5. What the closure returns, prints or displays
-replaces what it showed before.
+replaces what it showed before. The [splines](../notebooks/splines.ipynb) notebook has some to try.
 
 ![Dragging a slider changes how many rows a table has](../demos/slider.gif)
 
