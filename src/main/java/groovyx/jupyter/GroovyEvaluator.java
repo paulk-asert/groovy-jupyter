@@ -54,6 +54,7 @@ import java.net.MalformedURLException;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -444,7 +445,7 @@ public class GroovyEvaluator {
         try {
             String source = Files.readString(file);
             inSession(() -> {
-                imports.prepare(null, Set.of());
+                imports.prepare(null, Set.of(), Set.of());
                 Class<?> parsed = loader.parseClass(source, "OutputTransforms.groovy");
                 Binding own = new Binding();
                 own.setVariable(OutputTransforms.VARIABLE, binding.getVariables().get(OutputTransforms.VARIABLE));
@@ -554,7 +555,7 @@ public class GroovyEvaluator {
             if (source == null) {
                 return profiles.loadPending();
             }
-            imports.prepare(profile, callable());
+            imports.prepare(profile, callable(), definedClasses());
             Class<?> parsed = loader.parseClass(source, scriptName + ".groovy");
             drivers.registerNew(); // compiling may have grabbed a JDBC driver this source uses
             List<SessionImports.Entry> declared = imports.declared(); // before running, which may load a profile
@@ -582,10 +583,21 @@ public class GroovyEvaluator {
         return names;
     }
 
+    /** The classes earlier cells defined, by name. */
+    Set<String> definedClasses() {
+        Set<String> names = new TreeSet<>();
+        for (Class<?> type : loader.getLoadedClasses()) {
+            if (!Script.class.isAssignableFrom(type) && type.getName().indexOf('.') < 0 && type.getName().indexOf('$') < 0) {
+                names.add(type.getName());
+            }
+        }
+        return names;
+    }
+
     /** Runs a profile's settings cell: with the session's imports, but in a scope of its own, which leaves nothing behind. */
     void evalApart(String source, String scriptName, String profile) {
         inSession(() -> {
-            imports.prepare(profile, Set.of());
+            imports.prepare(profile, Set.of(), definedClasses());
             return InvokerHelper.createScript(loader.parseClass(source, scriptName + ".groovy"), new Binding()).run();
         });
     }

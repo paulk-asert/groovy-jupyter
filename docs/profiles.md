@@ -168,6 +168,11 @@ has, so whichever profile imports `Row` first keeps it. A note suggests an alias
 earlier one of the same name, as a later assignment replaces a variable. `imports()` lists
 what later cells get and where each import came from.
 
+Groovy 6's `import module org.chocosolver.solver` brings all of a module's public packages at once, for later cells too. It works for the
+JDK's modules and for the many libraries that are modules, from the cell after the one with their `@Grab`. An import of one class wins over it,
+as do the classes your cells define. Watch for `import module java.desktop`, which makes `List` mean `java.awt.List` until you
+`import java.util.List`.
+
 ## Names
 
 A profile puts what it adds under one name, its library's: `duckdb.rows '...'`, `flink.sql '...'`, `spark.rows '...'`. So you can use several in one

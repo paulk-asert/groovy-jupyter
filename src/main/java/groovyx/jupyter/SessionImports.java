@@ -29,11 +29,17 @@ import org.codehaus.groovy.ast.stmt.ExpressionStatement;
 import org.codehaus.groovy.ast.stmt.Statement;
 import org.codehaus.groovy.classgen.GeneratorContext;
 import org.codehaus.groovy.control.CompilePhase;
+import org.codehaus.groovy.control.ModuleImportHelper;
 import org.codehaus.groovy.control.SourceUnit;
 import org.codehaus.groovy.control.customizers.CompilationCustomizer;
 import org.codehaus.groovy.control.customizers.ImportCustomizer;
 import org.codehaus.groovy.syntax.Types;
 
+import java.io.IOException;
+import java.io.Reader;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
+import java.lang.module.ModuleFinder;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -45,6 +51,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The imports a session remembers, re-applied to each later cell.
@@ -62,6 +70,10 @@ import java.util.TreeSet;
  *       to that profile's own later cells, but the session keeps its meaning, and a
  *       note suggests an alias. Which profiles get combined can't be known in
  *       advance, so the first to claim a name keeps it.</li>
+ *   <li>A module's imports ({@code import module java.desktop}) are remembered as the packages
+ *       the compiler found in it, so later cells needn't look for the module again.</li>
+ *   <li>The classes the session defines win over star and module imports, as a Java package's
+ *       own classes do: {@code import module java.desktop} doesn't take away a {@code Point}.</li>
  * </ul>
  * The kernel's own {@code import static groovyx.jupyter.Notebook.*} is always there, less any
  * helper whose name the user gave a closure or method, as an import would silently win over those;
@@ -83,8 +95,23 @@ final class SessionImports extends CompilationCustomizer {
         return names;
     }
 
-    /** One import; {@code key} is the name it binds, {@code alias} null unless it was given one. */
-    record Entry(String key, boolean isStatic, String target, String alias) {
+    // where the compiler has the packages of a module's import, it no longer has the module's name
+    private static final Pattern MODULE = Pattern.compile("(?m)(?:^|;)\\s*import\\s+module\\s+([\\w.]+)");
+
+    /**
+     * One import; {@code key} is the name it binds, {@code alias} null unless it was given one, and
+     * {@code packages} those of a module, each ending with a dot, or empty for any other import.
+     */
+    record Entry(String key, boolean isStatic, String target, String alias, List<String> packages) {
+
+        Entry(String key, boolean isStatic, String target, String alias) {
+            this(key, isStatic, target, alias, List.of());
+        }
+
+        /** Whether it brings whatever classes there are, rather than one it names. */
+        boolean isWide() {
+            return !isStatic && (target.endsWith(".*") || !packages.isEmpty());
+        }
 
         String source() {
             return "import " + (isStatic ? "static " : "") + target + (alias != null ? " as " + alias : "");
@@ -121,6 +148,7 @@ final class SessionImports extends CompilationCustomizer {
     private final Map<String, Map<String, Remembered>> yielded = new HashMap<>();
     private Map<String, Remembered> visible = Map.of(); // what the source being compiled may see
     private Set<String> callable = Set.of();            // the closures and methods the session has
+    private Set<String> classes = Set.of();             // the classes it defined
     private boolean forProfile;                         // whether it's a profile's
     private List<Entry> declared;                       // the imports it has itself
     private ImportCustomizer current;                   // what that leaves to add
@@ -130,7 +158,8 @@ final class SessionImports extends CompilationCustomizer {
     }
 
     /** The imports a source declares itself, in order, from its parsed form. */
-    private static List<Entry> declaredIn(ModuleNode module) {
+    private static List<Entry> declaredIn(SourceUnit source) {
+        ModuleNode module = source.getAST();
         List<ImportNode> nodes = new ArrayList<>(module.getImports());
         nodes.addAll(module.getStarImports());
         nodes.addAll(module.getStaticImports().values());
@@ -155,12 +184,47 @@ final class SessionImports extends CompilationCustomizer {
             entries.add(new Entry((node.isStatic() ? "static " : "") + (alias != null ? alias : name),
                     node.isStatic(), target, alias));
         }
+        if (!module.getModuleStarImports().isEmpty()) {
+            entries.addAll(modulesIn(source));
+        }
+        return entries;
+    }
+
+    private static List<Entry> modulesIn(SourceUnit source) {
+        Set<String> found = new HashSet<>();
+        source.getAST().getModuleStarImports().forEach(node -> found.add(node.getPackageName()));
+        StringWriter text = new StringWriter();
+        try (Reader reader = source.getSource().getReader()) {
+            reader.transferTo(text);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e); // can't happen: a cell's source is a string
+        }
+        List<Entry> entries = new ArrayList<>();
+        ModuleFinder finder = ModuleImportHelper.moduleFinder(source);
+        Matcher matcher = MODULE.matcher(text.toString());
+        while (matcher.find()) {
+            List<String> packages = new ArrayList<>();
+            try {
+                for (String name : ModuleImportHelper.resolveModulePackages(matcher.group(1), finder)) {
+                    if (found.contains(name + ".")) {
+                        packages.add(name + ".");
+                    }
+                }
+            } catch (IllegalArgumentException e) {
+                continue; // not an import after all, but in a string or a comment
+            }
+            if (!packages.isEmpty()) {
+                String name = "module " + matcher.group(1);
+                entries.add(new Entry(name, false, name, null, packages));
+            }
+        }
         return entries;
     }
 
     /** Sets up for compiling a cell or (with {@code profile}) a profile's cell. */
-    void prepare(String profile, Set<String> callable) {
+    void prepare(String profile, Set<String> callable, Set<String> classes) {
         this.callable = callable;
+        this.classes = classes;
         visible = new LinkedHashMap<>(remembered);
         if (profile != null) {
             visible.putAll(yielded.getOrDefault(profile, Map.of()));
@@ -184,7 +248,7 @@ final class SessionImports extends CompilationCustomizer {
                 continue; // keeps where it first came from
             }
             Remembered wanted = new Remembered(entry, origin);
-            if (profile != null && existing != null) {
+            if (profile != null && existing != null && entry.packages().isEmpty()) {
                 yielded.computeIfAbsent(profile, p -> new LinkedHashMap<>()).put(entry.key(), wanted);
                 System.err.println(yieldNote(profile, existing, entry));
                 continue;
@@ -254,6 +318,21 @@ final class SessionImports extends CompilationCustomizer {
         }
     }
 
+    /** Keeps the names of the session's own classes from being taken by a star or module import. */
+    private void addClasses(Set<String> own, ModuleNode module) {
+        if (declared.stream().noneMatch(Entry::isWide)
+                && visible.values().stream().noneMatch(one -> one.entry().isWide())) {
+            return;
+        }
+        Set<String> redefined = new HashSet<>();
+        module.getClasses().forEach(type -> redefined.add(type.getName()));
+        for (String name : classes) {
+            if (!redefined.contains(name) && !own.contains(name) && !visible.containsKey(name)) {
+                current.addImports(name);
+            }
+        }
+    }
+
     /** The methods a cell defines, and the variables it sets to closures, other than inside something. */
     private static Set<String> definedIn(ModuleNode module) {
         Set<String> names = new HashSet<>();
@@ -274,19 +353,26 @@ final class SessionImports extends CompilationCustomizer {
     @Override
     public void call(SourceUnit source, GeneratorContext context, ClassNode classNode) {
         if (current == null) { // called for each class, but only the first time are all the imports its own
-            declared = declaredIn(source.getAST());
+            ModuleNode module = source.getAST();
+            declared = declaredIn(source);
             Set<String> own = new HashSet<>();
             declared.forEach(entry -> own.add(entry.key()));
             current = new ImportCustomizer();
-            addHelpers(own, source.getAST());
+            addHelpers(own, module);
             if (forProfile) {
                 current.addStaticStars(FOR_PROFILES);
             }
             visible.forEach((key, one) -> {
-                if (!own.contains(key)) {
+                if (own.contains(key)) {
+                    return;
+                }
+                if (one.entry().packages().isEmpty()) {
                     one.entry().addTo(current);
+                } else {
+                    one.entry().packages().forEach(name -> module.addModuleStarImport(name, List.of()));
                 }
             });
+            addClasses(own, module);
         }
         current.call(source, context, classNode);
     }

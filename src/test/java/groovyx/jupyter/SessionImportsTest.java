@@ -69,6 +69,49 @@ class SessionImportsTest {
     }
 
     @Test
+    void aModulesImportCarriesToLaterCells() {
+        assertEquals("BufferedImage", evaluator.eval("import module java.desktop\nBufferedImage.simpleName"));
+        assertEquals("BufferedImage", evaluator.eval("BufferedImage.simpleName"));
+        assertEquals("[import module java.desktop]", String.valueOf(evaluator.eval("imports().collect { it.import }")));
+        // as the module has java.awt.List, but a name's own import wins, as in Java
+        assertEquals("java.awt.List", evaluator.eval("List.name"));
+        assertEquals("java.util.List", evaluator.eval("import java.util.List\nList.name"));
+        assertEquals("java.util.List java.awt.Color", String.valueOf(evaluator.eval("\"$List.name $Color.name\"")));
+    }
+
+    @Test
+    void moduleImportsAreToldApart() {
+        evaluator.eval("import module java.desktop\nimport module java.xml; import module java.sql\n"
+                + "text = '''\nimport module java.logging\nimport module no.such\n'''");
+        assertEquals("java.sql.DriverManager org.w3c.dom.Node java.awt.Font",
+                String.valueOf(evaluator.eval("\"$DriverManager.name ${org.w3c.dom.Node.name} $Font.name\"")));
+        assertTrue(String.valueOf(evaluator.eval("imports().collect { it.name }")).startsWith("[module java.desktop, "));
+        assertThrows(Exception.class, () -> evaluator.eval("import module no.such"));
+    }
+
+    @Test
+    void aProfilesModuleImportReachesCells() throws IOException {
+        profile("drawing", "import module java.desktop\n// %%\nimport module java.desktop\nstroke = new BasicStroke(2f)");
+        evaluator.eval("profile 'drawing'");
+        assertEquals(2f, evaluator.eval("(stroke as BasicStroke).lineWidth"));
+        assertEquals("", err.toString());
+    }
+
+    @Test
+    void theSessionsOwnClassesWinOverWideImports() {
+        evaluator.eval("class Point { String who = 'mine' }");
+        evaluator.eval("record Shape(int sides) {}");
+        evaluator.eval("import module java.desktop");
+        assertEquals("mine 3", String.valueOf(evaluator.eval("\"${new Point().who} ${new Shape(3).sides()}\"")));
+        evaluator.eval("import java.awt.*");
+        assertEquals("mine", evaluator.eval("new Point().who"));
+        assertEquals("mine again", evaluator.eval("class Point { String who = 'mine again' }\nnew Point().who"));
+        assertEquals("mine again", evaluator.eval("new Point().who"));
+        assertEquals("java.awt.Point", evaluator.eval("import java.awt.Point\nPoint.name"));
+        assertEquals("java.awt.Point", evaluator.eval("Point.name"));
+    }
+
+    @Test
     void codeCompiledEarlierKeepsItsClass() {
         evaluator.eval("import java.awt.List\nawtName = { -> List.name }");
         evaluator.eval("import java.util.List");
