@@ -563,7 +563,8 @@ fxNode {
 
 <img src="../demos/groovy-fx.png" width="300" alt="A pie chart headed Tasting notes, with slices for Smoky, Sweet and Fruity">
 
-The [butterflies](../notebooks/butterflies.ipynb) notebook builds a panel this way, and updates it as a neural network works.
+The [butterflies](../notebooks/butterflies.ipynb) notebook builds a panel this way, and updates it as a neural network works. The
+[rollercoaster](../notebooks/rollercoaster.ipynb) one draws on a `canvas`, for 3D that needs no GPU.
 
 * These are pictures: buttons can't be clicked, nor sliders dragged. For controls that work, use [widgets](display.md#widgets).
 * JavaFX runs without a display, so it works on a server. 3D shapes, such as [FXyz](https://github.com/FXyz/FXyz)'s, show only on a Mac, as

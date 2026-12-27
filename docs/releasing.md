@@ -92,7 +92,7 @@ step logs a warning and is skipped.
 
    Four more need care:
 
-   * `butterflies` uses the `groovy7` kernel, so install that too (see [Building](building.md#for-groovy-7)).
+   * `butterflies` and `rollercoaster` use the `groovy7` kernel, so install that too (see [Building](building.md#for-groovy-7)).
    * `shapes3d` draws its shapes only on a Mac.
    * `neural-engine` needs an Apple silicon Mac with macOS 27, and two LiteRT-LM servers running. For its third contender, also
      run a jitLLM server, and for its power figures `sh ane/watts.sh`, which asks for your password.

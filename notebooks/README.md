@@ -88,6 +88,7 @@ which they say at the top.
 | [matrices](matrices.ipynb) | Fibonacci's rabbits, kangaroos and shapes with Commons Math and EJML, their matrices shown as maths by an output transform | 17+ |
 | [loops](loops.ipynb) | Large scary maths symbols are just loops: Σ and Π next to the many ways Groovy can say them, and maths drawn from a closure | 17+ |
 | [splines](splines.ipynb) | Curves made from straight lines, with sliders to pull them about, and a box that leaps: highlights of Freya Holmér's video on splines | 17+ |
+| [rollercoaster](rollercoaster.ipynb) | A roller coaster from thirty points and a spline, to watch or ride, with the g-force; drawn with Groovy's DSL for JavaFX, so it needs a [Groovy 7 kernel](../docs/multiple-kernels.md#groovy-6-and-groovy-7), which Binder has | 25+ |
 | [shapes3d](shapes3d.ipynb) | A spring, knots and a splash in 3D with JavaFX and FXyz; needs a Mac to draw them | 25+ |
 
 ## Spark, Flink, Beam, language models and Colab

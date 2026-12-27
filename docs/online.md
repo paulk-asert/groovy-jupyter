@@ -25,7 +25,7 @@ Nothing to install on your own machine, for a try-out or a free GPU.
 
 The Binder badge on the [README](../README.md) builds an image with JDK 25 and the kernel from
 `main`, as set up in [binder/](../binder/), and opens the example notebooks. There's a
-[Groovy 7 kernel](multiple-kernels.md#switching-between-kernels) too, which `butterflies` uses. Both kernelspecs have
+[Groovy 7 kernel](multiple-kernels.md#switching-between-kernels) too, which `butterflies` and `rollercoaster` use. Both kernelspecs have
 the flags `spark.ipynb` needs. Binder gives each session about 2 GB of memory and no GPU, so
 jitNN runs on the CPU there.
 
