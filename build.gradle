@@ -252,7 +252,8 @@ tasks.named('rat') {
     // JSON, which has no comments
     exclude 'notebooks/*.ipynb'
     // others' data, and notes of where it came from and its licence
-    exclude 'notebooks/*/*.csv', 'notebooks/languageprocessing/rt-polarity.*', 'notebooks/life-expectancy/countries.json', 'notebooks/**/source.txt'
+    exclude 'notebooks/*/*.csv', 'notebooks/languageprocessing/rt-polarity.*', 'notebooks/life-expectancy/countries.json', 'notebooks/**/source.txt',
+            'notebooks/clippy/tokenizer.json', 'notebooks/clippy/check.txt'
 }
 
 def kernelInstallDir = {

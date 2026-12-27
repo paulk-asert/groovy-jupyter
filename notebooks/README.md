@@ -61,6 +61,7 @@ which they say at the top.
 | [christmas-trees](christmas-trees.ipynb) | Which bit of science is the most Christmas tree? Three judges: geometry, CLIP and ResNet-50, both imported from ONNX by jitNN; downloads 400 MB of models and its pictures, so not on Binder | 22+ |
 | [blobs](blobs.ipynb) | How many blobs? Counting and measuring with ImageJ, and how much the answer depends on the threshold | 17+ |
 | [languageprocessing](languageprocessing.ipynb) | Language detection, named entities and more with Apache OpenNLP | 21+ |
+| [clippy](clippy.ipynb) | It looks like you're writing a notebook. Would you like help? A 3 MB language model for microcontrollers, taken apart and run in plain Groovy, with no library | 21+ |
 
 ## Data and charts
 
