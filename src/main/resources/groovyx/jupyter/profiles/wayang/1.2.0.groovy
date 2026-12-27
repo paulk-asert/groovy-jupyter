@@ -38,6 +38,10 @@ if ('datafusion' in profiles().findAll { it.loaded }*.profile) {
     throw new IllegalStateException("wayang can't share a session with the datafusion profile: they need different versions of Apache Arrow and Jackson. " +
             'Restart the kernel to switch')
 }
+if ('iceberg' in profiles().findAll { it.loaded }*.profile) {
+    throw new IllegalStateException("wayang can't share a session with the iceberg profile: they need different versions of Apache Parquet and Jackson. " +
+            'Restart the kernel to switch')
+}
 provides 'wayang'
 profile 'slf4j-fallback:1.0.0'
 

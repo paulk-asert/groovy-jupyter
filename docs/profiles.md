@@ -31,7 +31,7 @@ profiles()   // what's available and what's loaded, as a table
 
 | Profile | What it sets up |
 |---|---|
-| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. From 0.7.0, `spark:4.1` is Spark 4.1, the latest that Iceberg has a build for |
+| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. From 0.7.0, `spark:4.1` is Spark 4.1, for [Iceberg](#iceberg) |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (see [Flink](#flink)) |
 | `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (see [Wayang](#wayang)) |
@@ -55,6 +55,7 @@ profiles()   // what's available and what's loaded, as a table
 | `choco` | [Choco](https://choco-solver.org/) constraint solving, with solutions, variables and models shown as tables (see [Choco](#choco)) |
 | `duckdb` | [DuckDB](https://duckdb.org/) as `duckdb`, a Groovy `Sql` on an in-memory database: `duckdb.rows 'select ...'` shows a table |
 | `datafusion` | [Apache DataFusion](https://datafusion.apache.org/) as `datafusion`: `datafusion.rows 'select ...'` shows a table (macOS and Linux; see [DataFusion](#datafusion)) |
+| `iceberg` | [Apache Iceberg](https://iceberg.apache.org/) as `iceberg`: tables in a folder that remember their past, made from lists of maps, with `iceberg.create`, `rows`, `update` and `history` (from 0.7.0, see [Iceberg](#iceberg)) |
 | `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
 | `python` | Experimental: `%%python` cells, `python(...)` and `fromPython(...)`, run by your own Python inside the kernel (see [Python](#python)) |
@@ -136,6 +137,7 @@ for, and when each can change. `profileSettings()` shows those of every profile 
 | `duckdb` | `url` | in memory | `duckdbUrl` | |
 | `flink` | `mode` | `streaming` | | |
 | `flink` | `parallelism` | the number of processors, up to 4 | | |
+| `iceberg` | `warehouse` | a temporary folder | | yes |
 | `jitllm` | `model` | Qwen3 0.6B, from Hugging Face | | |
 | `jitllm` | `context` | 2048 tokens | | |
 | `jitllm` | `device` | `cpu` | | |
@@ -267,8 +269,8 @@ context.estimatedMillis                             // how long Wayang expected 
 * **To force one engine**, leave the other out: `wayang.context(spark: true)`. The context is an ordinary `WayangContext`, and
   `new WayangContext().withPlugin(Java.basicPlugin())` works too.
 * **Checkboxes for the engines** take one line with the `widgets` profile: `interact(java: true, spark: true) { java, spark -> ... }`.
-* **It can't share a session with `spark` or `spark-connect`.** Wayang needs Spark 3.5, and those bring Spark 4.3. Whichever loads second says so.
-* **Nor with `datafusion`**, which needs a later Apache Arrow.
+* **It can't share a session with `spark` or `spark-connect`.** Wayang needs Spark 3.5, and those bring Spark 4. Whichever loads second says so.
+* **Nor with `datafusion` or `iceberg`**, which need later versions of the same libraries.
 * **Spark needs the same JVM flags** as the `spark` profile does. Without them, Wayang still runs on Java streams, and asking for Spark lists what's missing.
 * **Interrupting a cell stops its Spark jobs.**
 * **ML4all**, Wayang's machine learning library, is there too.
@@ -320,6 +322,52 @@ datafusion.rows 'select "Distillery", "Smoky" from whisky where "Smoky" > 3'
 
 DuckDB does much the same, on Windows too, with a smaller download and Groovy SQL. DataFusion has the DataFrame API, and is what several other
 engines are built on.
+
+## Iceberg
+
+A table in [Apache Iceberg](https://iceberg.apache.org/) remembers its past. Each change makes a new *snapshot*, and the old ones stay readable. From 0.7.0,
+`profile 'iceberg'` keeps such tables in a folder, with no server to run:
+
+```groovy
+profile 'iceberg'
+iceberg.create 'whisky', [[name: 'Ardbeg', smoky: 4], [name: 'Scapa', smoky: 1]]
+iceberg.update('whisky', [name: 'Scapa']) { it.smoky = 2 }
+iceberg.history 'whisky'
+```
+
+| Method | What it does |
+|---|---|
+| `iceberg.create name, rows` | makes a table from a list of maps or records. `columns: [name: 'string', smoky: 'int']` says what the columns are, `partitionBy: ['month(sold)']` splits its files, and `replace: true` takes the place of an earlier one |
+| `iceberg.append name, rows` | adds rows. With `addColumns: true`, they can have new columns |
+| `iceberg.rows name` | gives the rows, as a list of maps. `where: [smoky: 4]`, `columns: ['name']` and `limit: 10` give some of them |
+| `iceberg.update(name, which) { ... }` | gives the closure each row that matches, to change |
+| `iceberg.delete name, which` | removes the rows that match |
+| `iceberg.history name` | lists the snapshots |
+| `iceberg.rollback name, snapshot` | goes back to one, or forward again |
+
+* **To see the past**, give `rows` a snapshot or a time: `iceberg.rows 'whisky', snapshot: iceberg.history('whisky')[0].snapshot`, or `asOf: LocalDateTime.now().minusHours(1)`.
+* **To choose rows** by more than equal values, use Iceberg's `Expressions`: `where: Expressions.greaterThan('smoky', 3)`. A list means any of them: `where: [smoky: [3, 4]]`.
+  Rows have no order of their own. GINQ can sort, join and group what `rows` gives you.
+* **The folder is temporary**, and gone when the kernel stops. To keep it, and find it there next time: `profileSettings 'iceberg', warehouse: 'lake'`.
+  Tables know where their files are, so don't move it.
+* **Files don't change once written**, so to update one row, Iceberg writes its file again. That's why `history` can show several rows added and removed for it.
+* **Numbers such as `4.5` are decimals**, with as many places as the first rows have. For fewer surprises with prices, say so: `columns: [price: 'decimal(10,2)']`, or `'double'`.
+* **`iceberg.table('whisky')` is Iceberg's own `Table`**, for its schema, tags, branches and more. There's also `iceberg.tables()`, `iceberg.files(name)` and `iceberg.drop(name)`.
+
+For SQL, load it with Spark 4.1, which is the latest that Iceberg has a build for. Both then work on the same tables:
+
+```groovy
+profile 'spark:4.1', 'iceberg'
+iceberg.create 'whisky', [[name: 'Ardbeg', smoky: 4], [name: 'Scapa', smoky: 1]]
+spark.rows "update iceberg.default.whisky set smoky = 2 where name = 'Scapa'"
+spark.rows "select * from iceberg.default.whisky version as of ${iceberg.history('whisky')[0].snapshot}"
+```
+
+Spark has to come first, as it does there. Iceberg works beside Spark 4.3 too, but that Spark can't see the tables. It can't share a session with `wayang`.
+
+Others can use the folder too. Its catalog is an SQLite file, which PyIceberg opens with
+`load_catalog('iceberg', type='sql', uri='sqlite:////path/to/lake/catalog.db', warehouse='file:///path/to/lake')`. DuckDB can read a table:
+`duckdb.rows "select * from iceberg_scan(${iceberg.metadata('whisky')})"`.
 
 ## Language models
 
