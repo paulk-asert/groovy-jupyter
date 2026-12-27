@@ -436,7 +436,7 @@ class KernelProtocolTest {
         assertTrue(data.get("text/html").getAsString().contains("<td"), data.toString());
 
         data = interactive("interact(n: slider(2, 1..9)) { n -> println 'p'; \"$n!\" }").getAsJsonObject("data");
-        assertEquals("<interactive: n>\np\n2!", data.get("text/plain").getAsString());
+        assertEquals("<interactive: n>\np\n2!", data.get("text/plain").getAsString().replace("\r\n", "\n"));
 
         data = interactive("interact(n: slider(2, 1..9)) { n -> displayHtml('<script>draw()</script>') }").getAsJsonObject("data");
         assertFalse(data.has("text/html"), data.toString()); // GitHub would show nothing at all
