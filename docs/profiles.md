@@ -365,6 +365,8 @@ spark.rows "select * from iceberg.default.whisky version as of ${iceberg.history
 
 Spark has to come first, as it does there. Iceberg works beside Spark 4.3 too, but that Spark can't see the tables. It can't share a session with `wayang`.
 
+The [whisky-iceberg](../notebooks/whisky-iceberg.ipynb) notebook spoils a table with SQL, then puts it right.
+
 Others can use the folder too. Its catalog is an SQLite file, which PyIceberg opens with
 `load_catalog('iceberg', type='sql', uri='sqlite:////path/to/lake/catalog.db', warehouse='file:///path/to/lake')`. DuckDB can read a table:
 `duckdb.rows "select * from iceberg_scan(${iceberg.metadata('whisky')})"`.
