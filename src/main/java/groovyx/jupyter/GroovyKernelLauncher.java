@@ -52,6 +52,12 @@ public final class GroovyKernelLauncher {
         if (System.getProperty(poms) == null) {
             System.setProperty(poms, "error");
         }
+        // it says so for each try of a file it can do without, such as where a proxy blocks a site. If
+        // something it needs won't download, the cell fails and says why
+        String downloads = "org.slf4j.simpleLogger.log.org.eclipse.aether.transport";
+        if (System.getProperty(downloads) == null) {
+            System.setProperty(downloads, "error");
+        }
 
         String connectionFile = Files.readString(Path.of(args[0]));
         KernelConnectionProperties connProps = KernelConnectionProperties.parse(connectionFile);
