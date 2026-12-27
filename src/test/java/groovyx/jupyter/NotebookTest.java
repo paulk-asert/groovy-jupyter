@@ -38,6 +38,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -260,6 +261,26 @@ class NotebookTest {
                 .resolveMagics().eval();
         assertEquals(file, saved);
         assertEquals(List.of(2, 2, 300), Gif.read(file).delays()); // browsers slow down anything quicker than 2
+    }
+
+    @Test
+    void saveGifKeepsManyFramesInOrderEvenIfDrawnOnOneImage(@TempDir Path dir) throws Exception {
+        BufferedImage canvas = image(40, 30, BufferedImage.TYPE_INT_RGB);
+        Iterable<BufferedImage> frames = () -> IntStream.range(0, 100).mapToObj(i -> {
+            for (int x = 0; x < 40; x++) {
+                for (int y = 0; y < 30; y++) {
+                    canvas.setRGB(x, y, x < 20 ? i * 2 : (i % 7) * 0x200000 + x * 0x500);
+                }
+            }
+            return canvas;
+        }).iterator();
+        Gif gif = Gif.read(Notebook.saveGif(dir.resolve("many.gif"), frames, 50));
+        assertTrue(gif.forever());
+        assertEquals(100, gif.frames().size());
+        for (int i = 0; i < 100; i++) {
+            assertEquals(0xFF000000 | i * 2, gif.frames().get(i).getRGB(5, 5));
+            assertEquals(0xFF000000 | (i % 7) * 0x200000 + 30 * 0x500, gif.frames().get(i).getRGB(30, 5));
+        }
     }
 
     @Test
