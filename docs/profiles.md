@@ -31,7 +31,7 @@ profiles()   // what's available and what's loaded, as a table
 
 | Profile | What it sets up |
 |---|---|
-| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table |
+| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. From 0.7.0, `spark:4.1` is Spark 4.1, the latest that Iceberg has a build for |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (see [Flink](#flink)) |
 | `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (see [Wayang](#wayang)) |

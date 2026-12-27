@@ -203,6 +203,12 @@ class ProfilesTest {
     }
 
     @Test
+    void sparkHasTheVersionIcebergNeedsToo() throws IOException {
+        assertEquals("4.1.4", evaluator.getProfiles().resolve("spark:4.1").version());
+        assertEquals("4.3.0", evaluator.getProfiles().resolve("spark").version());
+    }
+
+    @Test
     void startupProfilesLoadBeforeTheFirstCell() throws IOException {
         write("greet", GREET);
         GroovyEvaluator started;
