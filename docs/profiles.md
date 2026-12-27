@@ -35,6 +35,7 @@ profiles()   // what's available and what's loaded, as a table
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (see [Flink](#flink)) |
 | `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (see [Wayang](#wayang)) |
+| `jitllm` | [jitLLM](https://github.com/beehive-lab/jitllm) as `jitllm`: language models inside the kernel, on the CPU or a GPU, with nothing else to install. `jitllm.stream '...'` writes an answer (JDK 22+; from 0.7.0, see [Language models](#language-models)) |
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
 | `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL, with no TornadoVM install needed |
 | `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
@@ -135,6 +136,10 @@ for, and when each can change. `profileSettings()` shows those of every profile 
 | `duckdb` | `url` | in memory | `duckdbUrl` | |
 | `flink` | `mode` | `streaming` | | |
 | `flink` | `parallelism` | the number of processors, up to 4 | | |
+| `jitllm` | `model` | Qwen3 0.6B, from Hugging Face | | |
+| `jitllm` | `context` | 2048 tokens | | |
+| `jitllm` | `device` | `cpu` | | |
+| `jitllm` | `memory` | half of a Mac's memory, else `4GB` | | |
 | `jitnn` | `backend` | `cpu`, or `tornado` once `jitnn-gpu` has loaded | | |
 | `jitnn-gpu` | `driver` | `metal` on macOS, `cuda` with an NVIDIA GPU, else `opencl` | `tornadoDriver` | `GROOVY_JUPYTER_TORNADO_DRIVER` |
 | `python` | `command` | the active virtual environment's, else `python3` on the PATH | `pythonCommand` | `GROOVY_JUPYTER_PYTHON` |
@@ -145,7 +150,7 @@ for, and when each can change. `profileSettings()` shows those of every profile 
   `profileSettings` says so.
 * **The environment variables** go in a kernelspec's `env`, to set every notebook that uses the kernel. `profileSettings` comes before a variable, and a
   variable before the environment.
-* **Two can change at any time**: `jitnn`'s `backend` and `spark`'s `progress`. For instance, `profileSettings 'jitnn', backend: 'cpu'` moves
+* **Some can change at any time**: `jitnn`'s `backend`, `spark`'s `progress`, and `jitllm`'s `model` and `context`. For instance, `profileSettings 'jitnn', backend: 'cpu'` moves
   jitNN off the GPU, to compare the two, and `backend: 'tornado'` moves it back.
 * **A profile takes its other settings as it loads.** To change one after that, restart the kernel.
 * **To use a GPU, load `jitnn-gpu` before running anything with jitNN.** TornadoVM looks for a driver only once.
@@ -315,6 +320,40 @@ datafusion.rows 'select "Distillery", "Smoky" from whisky where "Smoky" > 3'
 
 DuckDB does much the same, on Windows too, with a smaller download and Groovy SQL. DataFusion has the DataFrame API, and is what several other
 engines are built on.
+
+## Language models
+
+From 0.7.0, `profile 'jitllm'` runs a language model inside the kernel with [jitLLM](https://github.com/beehive-lab/jitllm), which is written in Java. There's
+no server and no account, and nothing you ask leaves your machine:
+
+```groovy
+profile 'jitllm'
+jitllm.stream 'Explain a closure to a Java programmer, in two sentences.'
+```
+
+| Method | What it does |
+|---|---|
+| `jitllm.stream '...'` | writes the answer as the model thinks of it |
+| `jitllm.ask '...'` | gives you the answer as a String, to use in code |
+| `jitllm.chat '...'` | as `stream`, but remembers what was said before. `jitllm.newChat()` starts again |
+| `jitllm.classify(texts, labels)` | picks the label that suits each text best, as a table with how probable the model finds it |
+
+The first three take options: `jitllm.ask 'Name a colour.', temperature: 1, maxTokens: 20`. There's also `topK`, `topP`, `seed`, `system` for how to behave, and
+`think: true` for models that can reason first. `jitllm.model` is jitLLM's own model, for everything else.
+
+* **The first question downloads the model**, 640 MB, to `~/.cache/jitllm/models`, and checks its checksum.
+* **The usual model is small**: Qwen3 0.6B. It's quick on a CPU, and writes well enough to try things out, but it gets facts wrong, and is poor at `classify`. For
+  another, give a file, an https address, or a name from Hugging Face, for a model that jitLLM [supports](https://github.com/beehive-lab/jitllm#models):
+  `profileSettings 'jitllm', model: 'unsloth/Qwen3-8B-GGUF/Qwen3-8B-Q4_K_M.gguf'`. Files that end in `Q8_0` are usually fastest on a CPU.
+* **For a GPU**, choose its driver before loading the profile: `profileSettings 'jitllm', device: 'metal'` on a Mac, `cuda` for NVIDIA (which needs the CUDA
+  Toolkit), or `opencl` for others. A GPU's first answer takes a while, as jitLLM compiles its code for it. Big models need one, but with graphics built into the
+  processor, the CPU may be as fast.
+* **If the GPU runs out of memory**, raise `memory`, as in `profileSettings 'jitllm', device: 'cuda', memory: '12GB'`.
+* **With `jitnn-gpu`**, both can use the GPU in one session. Load `jitllm` first, as it knows how much memory it needs.
+* **Interrupting a cell stops the model.**
+* **It needs JDK 22 or later**, and the `--add-modules=ALL-SYSTEM` that the kernel starts with by default.
+
+For models run by a server, such as Ollama's, see the [ai](../notebooks/ai.ipynb) notebook.
 
 ## XML
 
