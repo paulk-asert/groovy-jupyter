@@ -86,6 +86,7 @@ which they say at the top.
 | [diet](diet.ipynb) | The cheapest healthy plate: linear programming with Hipparchus, and how the plate changes as a limit moves | 21+ |
 | [kalman](kalman.ipynb) | Kalman filters for old-fashioned games, with moles: dodging a catapulted turnip and tracking a kart, using Hipparchus | 21+ |
 | [matrices](matrices.ipynb) | Fibonacci's rabbits, kangaroos and shapes with Commons Math and EJML, their matrices shown as maths by an output transform | 17+ |
+| [loops](loops.ipynb) | Large scary maths symbols are just loops: Σ and Π next to the many ways Groovy can say them, and maths drawn from a closure | 17+ |
 | [shapes3d](shapes3d.ipynb) | A spring, knots and a splash in 3D with JavaFX and FXyz; needs a Mac to draw them | 25+ |
 
 ## Spark, Flink, Beam, language models and Colab

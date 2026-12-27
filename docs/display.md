@@ -104,7 +104,7 @@ displayVegaLite([mark: 'point', data: [values: rows],
   `updatePng(id, bytes)` (or `updatePng(id, bytes, width, height)`) replaces it, e.g. to
   animate the frames of a simulation.
 * `latex(/\frac{1}{2}/)` typesets maths. It returns what to show rather than showing it, so end a cell with
-  it, or pass it to `display`.
+  it, or pass it to `display`. The [loops](../notebooks/loops.ipynb) notebook has examples, with colours.
 * Also: `displayHtml`, `displayMarkdown`.
 
 ## Output transforms
