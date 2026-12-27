@@ -104,5 +104,5 @@ which they say at the top.
 | [neural-engine](neural-engine.ipynb) | CPU, GPU or Neural Engine? A photo with ONNX Runtime and a Sherlock Holmes story with Gemma 4, on the chip in a Mac that most local AI doesn't use; needs an Apple silicon Mac, and macOS 27 for the story | 20+ |
 | [colab-kernel-bootstrap](colab-kernel-bootstrap.ipynb) | Installs the kernel on Google Colab, GPU included | |
 
-On GitHub, Vega-Lite charts show as pictures saved with the notebook, so there's nothing to point at, and ECharts charts don't
-show at all. Run the notebooks to see those, on Binder for example.
+On GitHub, Vega-Lite charts show as pictures saved with the notebook, so there's nothing to point at, and in place of sliders is what
+they first showed. ECharts charts don't show at all. Run the notebooks to see those, on Binder for example.

@@ -80,7 +80,7 @@ The bridge translates Jupyter mime bundles into Zeppelin's display system:
 | `displayPlotly`, from the `plotly` profile | HTML | yes, when online |
 | `displayVegaLite` | TEXT | no: shows `<Vega-Lite chart>` |
 | `displayMarkdown`, `latex` | TEXT | no: shows the source |
-| `interact`, from the `widgets` profile | TEXT | no: shows `<interactive: n>` |
+| `interact`, from the `widgets` profile | as for what it first shows | only that, without its controls (from 0.7.0) |
 | `update...` calls, `progress` | none | no: what was first shown stays, so a progress bar stays at 0 |
 
 [Output transforms](display.md#output-transforms) work too, if they return something

@@ -277,7 +277,8 @@ replaces what it showed before. The [splines](../notebooks/splines.ipynb) notebo
 
 The controls are ipywidgets' own, so the frontend needs its extension: `pip install
 jupyterlab_widgets` for JupyterLab and Notebook. They work only while the kernel runs, and a
-control changed while a cell runs takes effect once the cell finishes.
+control changed while a cell runs takes effect once the cell finishes. Where there are no widgets, such as a
+notebook on GitHub, what the closure first made shows instead, if it's a picture, a table or text (from 0.7.0).
 
 ## Libraries that display themselves
 

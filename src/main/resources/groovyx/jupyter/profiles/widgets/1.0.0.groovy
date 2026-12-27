@@ -112,15 +112,41 @@ private List widgetControl(String name, value) {
     }
 }
 
+/**
+ * What a page without widgets, such as GitHub, can show of {@code outputs}: the first picture or table, or
+ * else the text. Frontends with widgets prefer those.
+ */
+private void addFirstLook(DisplayData data, List<Map> outputs, String title) {
+    for (output in outputs) {
+        // not a chart drawn by a script, which would be a gap on such a page
+        def pictures = output.data.findAll { mime, content ->
+            mime.startsWith('image/') || (mime.startsWith('text/') && mime != 'text/plain' && !content.toString().contains('<script'))
+        }
+        if (pictures) {
+            pictures.each { mime, content ->
+                data.putData(mime, content)
+                def details = output.metadata?.get(mime)
+                if (details) data.putMetaData(mime, details)
+            }
+            return
+        }
+    }
+    def text = outputs.collect { it.text ?: it.data?.get('text/plain') ?: '' }.join('')
+    data.putData('text/plain', text ? "$title\n$text".toString() : title)
+}
+
 def interact(Map controls, Closure body) {
     def kernel = BaseKernel.notebookKernel()
     def layout = JupyterWidget.open('Layout', [:], 'base').reference
     def made = controls.collect { name, value -> widgetControl(name.toString(), value) }
     def run = { -> kernel.capture { body.call(*made.collect { it[1].call() }) } }
-    def output = JupyterWidget.open('Output', [outputs: run(), msg_id: '', layout: layout], 'output', '1.0.0')
+    def first = run()
+    def output = JupyterWidget.open('Output', [outputs: first, msg_id: '', layout: layout], 'output', '1.0.0')
     made.each { widget, read -> widget.changed = { -> output.update(outputs: run()) } }
     def box = JupyterWidget.open('VBox', [children: made.collect { it[0].reference } + output.reference, layout: layout])
-    def data = new DisplayData("<interactive: ${controls.keySet().join(', ')}>".toString())
+    def title = "<interactive: ${controls.keySet().join(', ')}>".toString()
+    def data = new DisplayData(title)
+    addFirstLook(data, first, title)
     data.putData('application/vnd.jupyter.widget-view+json', [version_major: 2, version_minor: 0, model_id: box.channel.id])
     kernel.display(data)
     null

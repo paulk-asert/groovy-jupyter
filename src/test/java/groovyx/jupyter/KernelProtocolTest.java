@@ -419,4 +419,35 @@ class KernelProtocolTest {
         assertTrue(outputs.contains("\"text\":\"p\""), outputs);
         assertFalse(outputs.contains("error"), outputs);
     }
+
+    @Test
+    void interactLeavesSomethingToSeeWithoutWidgets() {
+        assertEquals("ok", status(reply(execute("profile 'widgets'", false, false))));
+        String svg = "\"<svg xmlns='http://www.w3.org/2000/svg' width='${n * 10}' height='20'><rect width='9' height='9'/></svg>\"";
+        JsonObject shown = interactive("interact(n: slider(2, 1..9)) { n -> println 'p'; displaySvg(" + svg + ") }");
+        JsonObject data = shown.getAsJsonObject("data");
+        assertTrue(data.has("application/vnd.jupyter.widget-view+json"), data.toString());
+        assertTrue(data.get("image/svg+xml").getAsString().contains("width='20'"), data.toString());
+        assertTrue(data.has("image/png"), data.toString());
+        assertEquals("<interactive: n>", data.get("text/plain").getAsString());
+        assertEquals(20, shown.getAsJsonObject("metadata").getAsJsonObject("image/png").get("width").getAsInt());
+
+        data = interactive("interact(n: slider(2, 1..9)) { n -> [[a: n], [a: 3]] }").getAsJsonObject("data");
+        assertTrue(data.get("text/html").getAsString().contains("<td"), data.toString());
+
+        data = interactive("interact(n: slider(2, 1..9)) { n -> println 'p'; \"$n!\" }").getAsJsonObject("data");
+        assertEquals("<interactive: n>\np\n2!", data.get("text/plain").getAsString());
+
+        data = interactive("interact(n: slider(2, 1..9)) { n -> displayHtml('<script>draw()</script>') }").getAsJsonObject("data");
+        assertFalse(data.has("text/html"), data.toString()); // GitHub would show nothing at all
+
+        data = interactive("interact(n: slider(2, 1..9)) { n -> throw new IllegalStateException() }").getAsJsonObject("data");
+        assertEquals("<interactive: n>", data.get("text/plain").getAsString());
+    }
+
+    private JsonObject interactive(String code) {
+        String id = execute(code, false, false);
+        assertEquals("ok", status(reply(id)));
+        return published(id).stream().filter(m -> m.type().equals("display_data")).findFirst().orElseThrow().content();
+    }
 }
