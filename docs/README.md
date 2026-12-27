@@ -71,6 +71,30 @@ m = MatrixUtils.createRealMatrix([[1, 1], [1, 0]] as double[][])
 m**6   // Array2DRowRealMatrix{{13.0,8.0},{8.0,5.0}}
 ```
 
+### Query files, tables and streams
+
+Profiles bring [SQL engines](profiles.md) into the kernel: DuckDB, Apache DataFusion, Spark and Flink. An [Apache Iceberg](profiles.md#iceberg) table
+(from 0.7.0) remembers its past, so you can undo a mistake:
+
+```groovy
+profile 'iceberg'
+iceberg.create 'whisky', [[name: 'Ardbeg', smoky: 4], [name: 'Scapa', smoky: 1]]
+iceberg.update('whisky', [name: 'Scapa']) { it.smoky = 5 }
+iceberg.rollback 'whisky', iceberg.history('whisky')[0].snapshot
+```
+
+### Train a model, or ask one
+
+There are profiles for [machine learning](profiles.md) with Smile, Tribuo, DeepLearning4j, DJL and jitNN. `profile 'jitllm'` (from 0.7.0) runs a
+[language model](profiles.md#language-models) inside the kernel, with no server or account:
+
+```groovy
+profile 'jitllm'
+jitllm.stream 'Explain a closure to a Java programmer, in two sentences.'
+```
+
+The [clippy](../notebooks/clippy.ipynb) notebook takes a tiny one apart, to show how it works.
+
 ### Show results your way
 
 An [output transform](display.md#output-transforms) chooses how a type shows. This one has the matrix above shown as maths:
@@ -90,6 +114,8 @@ m**6
 
 ![Dragging a slider changes how many rows a table has](../demos/slider.gif)
 
+The [splines](../notebooks/splines.ipynb) notebook uses them to explain curves.
+
 ### Turn a chart around
 
 `profile 'plotly'` draws [Plotly charts](display.md#plotly-charts), 3D ones included:
@@ -103,6 +129,10 @@ m**6
 tiny neural network turning noise into a butterfly that never existed:
 
 <img src="../notebooks/butterflies/forming.gif" width="340" alt="A panel in which noise becomes a blur and then, in ten steps, a sharp brown and yellow butterfly, with a strip of small pictures below keeping each step">
+
+The [rollercoaster](../notebooks/rollercoaster.ipynb) notebook builds a ride from thirty points, and [`saveGif`](display.md#animated-gifs) films it:
+
+![On board a wireframe roller coaster, down the first drop and round a loop, with the speed and the g-force showing](../demos/rollercoaster.gif)
 
 ### Get the basics right
 
