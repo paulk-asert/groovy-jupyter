@@ -71,6 +71,9 @@ m = MatrixUtils.createRealMatrix([[1, 1], [1, 0]] as double[][])
 m**6   // Array2DRowRealMatrix{{13.0,8.0},{8.0,5.0}}
 ```
 
+Languages are libraries too. In the [babel](../notebooks/babel.ipynb) notebook, JavaScript, Ruby, Kotlin, Python 2.7, Lua, BoxLang and Clojure
+share one session with Groovy, through Java's own `javax.script` (JSR 223).
+
 ### Query files, tables and streams
 
 Profiles bring [SQL engines](profiles.md) into the kernel: DuckDB, Apache DataFusion, Spark and Flink. An [Apache Iceberg](profiles.md#iceberg) table

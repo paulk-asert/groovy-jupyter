@@ -91,7 +91,7 @@ which they say at the top.
 | [rollercoaster](rollercoaster.ipynb) | A roller coaster from thirty points and a spline, to watch or ride, with the g-force; drawn with Groovy's DSL for JavaFX, so it needs a [Groovy 7 kernel](../docs/multiple-kernels.md#groovy-6-and-groovy-7), which Binder has | 25+ |
 | [shapes3d](shapes3d.ipynb) | A spring, knots and a splash in 3D with JavaFX and FXyz; needs a Mac to draw them | 25+ |
 
-## Spark, Flink, Beam, language models and Colab
+## Spark, Flink, Beam, other languages, language models and Colab
 
 | Notebook | What it shows | JDK |
 |---|---|---|
@@ -99,6 +99,7 @@ which they say at the top.
 | [spark-connect](spark-connect.ipynb) | A Spark Connect client, with a server in Docker | 17+ |
 | [flink-streaming](flink-streaming.ipynb) | Orders at a busy bar, with Apache Flink: a chart that grows as they arrive, what to do about late ones, and an alert | 17+ |
 | [quiz-beam](quiz-beam.ipynb) | Who won the quiz? Scores held up in a tunnel, and when to give an answer or take it back, with Apache Beam | 17+ |
+| [babel](babel.ipynb) | One JVM, eight languages: JavaScript, Ruby, Kotlin, Python 2.7, Lua, BoxLang and Clojure build a tower with Groovy, handing each other their objects through `javax.script` (JSR 223) | 21+ |
 | [jitllm](jitllm.ipynb) | How big does a language model need to be? Three sizes of one, run inside the kernel by jitLLM, caught out and put to work; downloads up to 7.5 GB of models, so not on Binder | 22+ |
 | [ai](ai.ipynb) | Local AI models with Ollama4j and LangChain4j; needs [Ollama](https://ollama.com/) running | 17+ |
 | [neural-engine](neural-engine.ipynb) | CPU, GPU or Neural Engine? A photo with ONNX Runtime and a Sherlock Holmes story with Gemma 4, on the chip in a Mac that most local AI doesn't use; needs an Apple silicon Mac, and macOS 27 for the story | 20+ |
