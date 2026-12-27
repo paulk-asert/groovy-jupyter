@@ -31,11 +31,11 @@ profiles()   // what's available and what's loaded, as a table
 
 | Profile | What it sets up |
 |---|---|
-| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. From 0.7.0, `spark:4.1` is Spark 4.1, for [Iceberg](#iceberg) |
+| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. `spark:4.1` is Spark 4.1, for [Iceberg](#iceberg) |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (see [Flink](#flink)) |
 | `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (see [Wayang](#wayang)) |
-| `jitllm` | [jitLLM](https://github.com/beehive-lab/jitllm) as `jitllm`: language models inside the kernel, on the CPU or a GPU, with nothing else to install. `jitllm.stream '...'` writes an answer (JDK 22+; from 0.7.0, see [Language models](#language-models)) |
+| `jitllm` | [jitLLM](https://github.com/beehive-lab/jitllm) as `jitllm`: language models inside the kernel, on the CPU or a GPU, with nothing else to install. `jitllm.stream '...'` writes an answer (JDK 22+, see [Language models](#language-models)) |
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
 | `jitnn-gpu` | jitNN on a GPU through TornadoVM: Metal on macOS, CUDA with an NVIDIA GPU, else OpenCL, with no TornadoVM install needed |
 | `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
@@ -55,7 +55,7 @@ profiles()   // what's available and what's loaded, as a table
 | `choco` | [Choco](https://choco-solver.org/) constraint solving, with solutions, variables and models shown as tables (see [Choco](#choco)) |
 | `duckdb` | [DuckDB](https://duckdb.org/) as `duckdb`, a Groovy `Sql` on an in-memory database: `duckdb.rows 'select ...'` shows a table |
 | `datafusion` | [Apache DataFusion](https://datafusion.apache.org/) as `datafusion`: `datafusion.rows 'select ...'` shows a table (macOS and Linux; see [DataFusion](#datafusion)) |
-| `iceberg` | [Apache Iceberg](https://iceberg.apache.org/) as `iceberg`: tables in a folder that remember their past, made from lists of maps, with `iceberg.create`, `rows`, `update` and `history` (from 0.7.0, see [Iceberg](#iceberg)) |
+| `iceberg` | [Apache Iceberg](https://iceberg.apache.org/) as `iceberg`: tables in a folder that remember their past, made from lists of maps, with `iceberg.create`, `rows`, `update` and `history` (see [Iceberg](#iceberg)) |
 | `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
 | `python` | Experimental: `%%python` cells, `python(...)` and `fromPython(...)`, run by your own Python inside the kernel (see [Python](#python)) |
@@ -332,7 +332,7 @@ engines are built on.
 
 ## Iceberg
 
-A table in [Apache Iceberg](https://iceberg.apache.org/) remembers its past. Each change makes a new *snapshot*, and the old ones stay readable. From 0.7.0,
+A table in [Apache Iceberg](https://iceberg.apache.org/) remembers its past. Each change makes a new *snapshot*, and the old ones stay readable.
 `profile 'iceberg'` keeps such tables in a folder, with no server to run:
 
 ```groovy
@@ -380,7 +380,7 @@ Others can use the folder too. Its catalog is an SQLite file, which PyIceberg op
 
 ## Language models
 
-From 0.7.0, `profile 'jitllm'` runs a language model inside the kernel with [jitLLM](https://github.com/beehive-lab/jitllm), which is written in Java. There's
+`profile 'jitllm'` runs a language model inside the kernel with [jitLLM](https://github.com/beehive-lab/jitllm), which is written in Java. There's
 no server and no account, and nothing you ask leaves your machine:
 
 ```groovy
@@ -552,7 +552,7 @@ plotFx(-10, 10, 'sin(x)': { Math.sin(it) }, 'cos(x)': { Math.cos(it) }).tap { ti
 
 Any other node, scene or window that's a cell's result shows too. `displayFx(node)` shows one part way through a cell, and returns an id for
 `updateFx(id, node)`, which replaces it. `fxImage(node)` gives the picture itself, such as for a frame of
-[`saveGif`](display.md#animated-gifs). It's drawn at twice the node's size, for sharper screens: from 0.7.0, `fxImage(node, 1)` keeps to its
+[`saveGif`](display.md#animated-gifs). It's drawn at twice the node's size, for sharper screens: `fxImage(node, 1)` keeps to its
 size, for a smaller file.
 
 With a kernel [for Groovy 7](multiple-kernels.md#groovy-6-and-groovy-7), `profile 'groovy-fx'` adds Groovy's incubating `groovy-fx` module, a DSL for

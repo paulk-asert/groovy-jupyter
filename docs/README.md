@@ -23,8 +23,8 @@ groovy-jupyter is an [Apache Groovy](https://groovy.apache.org/) kernel for [Jup
 cells, run them in any order, and keep the results, notes and charts beside the code, in one page you can share. If you know Java,
 you already know enough Groovy to start.
 
-These pages describe the kernel in development, and say "from 0.7.0" of what isn't released yet. Here are the
-[docs for 0.6.0](https://github.com/paulk-asert/groovy-jupyter/tree/v0.6.0/docs), the latest release.
+These pages describe the kernel in development, and say "from 0.8.0" of what isn't released yet. Here are the
+[docs for 0.7.0](https://github.com/paulk-asert/groovy-jupyter/tree/v0.7.0/docs), the latest release.
 
 ## Start here
 
@@ -77,7 +77,7 @@ Clojure share one session with Groovy, through Java's own `javax.script` (JSR 22
 ### Query files, tables and streams
 
 Profiles bring [SQL engines](profiles.md) into the kernel: DuckDB, Apache DataFusion, Spark and Flink. An [Apache Iceberg](profiles.md#iceberg) table
-(from 0.7.0) remembers its past, so you can undo a mistake:
+remembers its past, so you can undo a mistake:
 
 ```groovy
 profile 'iceberg'
@@ -88,7 +88,7 @@ iceberg.rollback 'whisky', iceberg.history('whisky')[0].snapshot
 
 ### Train a model, or ask one
 
-There are profiles for [machine learning](profiles.md) with Smile, Tribuo, DeepLearning4j, DJL and jitNN. `profile 'jitllm'` (from 0.7.0) runs a
+There are profiles for [machine learning](profiles.md) with Smile, Tribuo, DeepLearning4j, DJL and jitNN. `profile 'jitllm'` runs a
 [language model](profiles.md#language-models) inside the kernel, with no server or account:
 
 ```groovy
