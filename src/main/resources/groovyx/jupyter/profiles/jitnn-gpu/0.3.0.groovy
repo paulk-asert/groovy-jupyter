@@ -68,13 +68,20 @@ import uk.ac.manchester.tornado.api.runtime.TornadoRuntimeProvider
 def cameFirst = jitnnCameFirst
 binding.removeVariable('jitnnCameFirst')
 def device = null
+def failure = null
 try {
     device = TornadoRuntimeProvider.tornadoRuntime.defaultDevice?.physicalDevice
 } catch (Throwable t) {
-    System.err.println "TornadoVM's $tornadoDriver driver failed: $t"
+    failure = "TornadoVM's $tornadoDriver driver failed: $t"
 }
 if (device == null) {
     JitnnRuntime.setBackend(ModuleLayer.boot().findModule('jdk.incubator.vector').present ? Backend.CPU : Backend.REFERENCE)
+    // Linux lists its GPUs in /dev, so there we can tell a machine without one, such as Binder's, from one with a driver to fix
+    def gpus = new File('/dev').list()?.any { it ==~ /nvidia\d+|kfd|dxg/ } || new File('/dev/dri').list()?.any { it.startsWith('renderD') }
+    if (System.getProperty('os.name') == 'Linux' && !gpus) {
+        throw new IllegalStateException("No GPU found, so jitNN uses the ${JitnnRuntime.backend()}")
+    }
+    if (failure) System.err.println failure
     def other = tornadoDriver == 'cuda' ? 'opencl (cuda needs the CUDA Toolkit)' : tornadoDriver == 'opencl' ? 'cuda' : 'opencl'
     // for an operation it has no CPU code for, such as transpose, jitNN asks TornadoVM for a device, and it only looks for drivers once
     def restart = cameFirst ? 'The jitnn profile was loaded first, and if jitNN has been used since, it may be too late to add a driver: ' +
