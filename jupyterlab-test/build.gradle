@@ -28,7 +28,7 @@ repositories { mavenCentral() }
 
 dependencies {
     testImplementation platform('org.apache.groovy:groovy-bom:4.0.34')
-    testImplementation platform('org.spockframework:spock-bom:2.4-groovy-4.0')
+    testImplementation platform('org.spockframework:spock-bom:2.5-groovy-4.0')
     testImplementation platform('org.seleniumhq.selenium:selenium-bom:4.55.0')
     testImplementation 'org.apache.groovy:groovy-json'
     testImplementation 'org.apache.groovy.geb:geb-spock:8.0.1'

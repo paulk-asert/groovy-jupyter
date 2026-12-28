@@ -69,7 +69,8 @@ step logs a warning and is skipped.
    use, and of Gradle. Read the comments in `build.gradle` before taking one: the resolver's version has to
    match Groovy's, for instance. `./gradlew profileUpdates` lists later releases of what the profiles grab, and
    `./gradlew notebookUpdates` of what the notebooks do, and those held back, with the reason (kept in
-   [profile-updates.gradle](../gradle/profile-updates.gradle)). They only report. A profile's file is
+   [profile-updates.gradle](../gradle/profile-updates.gradle)). They only report, and leave out `jupyterlab-test` and
+   `spark-connect-test`: check the versions in their `build.gradle` and `requirements.txt` by hand. A profile's file is
    named after its main component's version: give a new version a new file if the old one has been
    released, and rename it if not.
 2. **Notebooks.** Install the kernel from `main` with the flags the Spark notebooks list
