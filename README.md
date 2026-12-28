@@ -36,6 +36,8 @@ Any library on Maven Central is a line away. If you know Java, you already know 
   support (JSR 223)
 * **Notebooks that carry on:** variables, methods, classes and imports pass from cell to cell, and from other notebooks
 * **Clear errors:** the line of the cell that failed, and Groovy's power assertions
+* **A look inside** (from 0.8.0): [your variables](docs/display.md#variables) listed beside the notebook, [breakpoints](docs/display.md#breakpoints) as
+  an experiment, and [how hard the machine is working](docs/profiles.md#monitoring)
 
 Try it
 ------

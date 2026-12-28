@@ -35,7 +35,7 @@ These pages describe the kernel in development, and say "from 0.8.0" of what isn
 
 ## Use it
 
-* [Display](display.md): tables, charts, pictures, animations, progress and widgets
+* [Display](display.md): tables, charts, pictures, animations, progress and widgets, and your variables and breakpoints
 * [Profiles](profiles.md): one line sets a session up for Spark, Flink, data frames, machine learning and more
 * [Coming from BeakerX](beakerx-migration.md): running BeakerX notebooks, or porting them
 * [Apache Zeppelin](zeppelin.md): using the kernel through Zeppelin's Jupyter bridge
@@ -145,6 +145,15 @@ The [rollercoaster](../notebooks/rollercoaster.ipynb) notebook builds a ride fro
 * A failed `assert` shows Groovy's power assertion, and other errors show the line of the cell that failed.
 * Groovy's JSON, XML, SQL, CSV, GINQ, date-time and NIO modules come with the kernel, and [profiles](profiles.md#groovys-modules)
   bring the rest.
+
+### See what's going on
+
+From 0.8.0, JupyterLab lists [your variables](display.md#variables) beside the notebook. As an experiment, it also has
+[breakpoints](display.md#breakpoints), to pause a cell and go on a step at a time, or to stop where an error came from:
+
+![A cell paused at a division by zero, showing that people is 0](../demos/errors.png)
+
+`profile 'monitor'` charts [how much of the CPU, memory and GPU](profiles.md#monitoring) some code takes.
 
 ### Complete and explain code
 
