@@ -45,7 +45,8 @@ Apache's repository. Move it to a release once there is one.
 
 `zeppelin.png` isn't recorded by the script: it's a screenshot of a note in Zeppelin 0.12.1, for
 [docs/zeppelin.md](../docs/zeppelin.md). Nor is `groovy-fx.png`: it's what the `groovy-fx` cell in [docs/profiles.md](../docs/profiles.md#javafx) shows. `variables.png` is a screenshot of
-JupyterLab 4 for [docs/display.md](../docs/display.md#variables).
+JupyterLab 4 for [docs/display.md](../docs/display.md#variables), and `monitor.png` one of a cell for
+[docs/profiles.md](../docs/profiles.md#monitoring).
 
 `rollercoaster.gif` is frames 28 to 118 of the [notebook's](../notebooks/rollercoaster.ipynb) `onboard.gif`, made smaller by ffmpeg:
 

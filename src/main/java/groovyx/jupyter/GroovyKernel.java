@@ -250,7 +250,7 @@ public class GroovyKernel extends BaseKernel {
     }
 
     /** Whether what's displayed now is being captured, rather than shown. */
-    boolean isCapturing() {
+    public boolean isCapturing() {
         return capturing != null;
     }
 

@@ -378,6 +378,40 @@ class KernelProtocolTest {
     }
 
     @Test
+    void theMonitorRedrawsOneDisplayAsCodeRuns() {
+        String id = execute("profile 'monitor'\nprofileSettings('monitor', every: 0.1)\nHIDDEN", false, true);
+        assertEquals("ok", status(reply(id)));
+        published(id);
+        id = execute("monitor.during { sleep 1500; 42 }", false, true);
+        assertEquals("ok", status(reply(id)));
+        List<Msg> shown = published(id);
+        List<Msg> drawn = shown.stream().filter(m -> m.type().endsWith("display_data")).toList();
+        assertTrue(drawn.size() > 3, types(shown).toString());
+        assertEquals("display_data", drawn.get(0).type());
+        assertTrue(drawn.stream().skip(1).allMatch(m -> m.type().equals("update_display_data")), types(shown).toString());
+        assertEquals(1, drawn.stream().map(m -> m.content().getAsJsonObject("transient")).distinct().count());
+        JsonObject last = drawn.get(drawn.size() - 1).content().getAsJsonObject("data");
+        assertTrue(last.get("text/html").getAsString().contains("<polyline"), last.toString());
+        assertTrue(last.get("text/plain").getAsString().contains("\nRan for 1."), last.toString());
+        assertEquals("42", shown.stream().filter(m -> m.type().equals("execute_result")).findFirst().orElseThrow()
+                .content().getAsJsonObject("data").get("text/plain").getAsString());
+
+        // the panel is drawn by its own cell, then again as later ones run
+        id = execute("monitor.show()", false, true);
+        reply(id);
+        assertTrue(types(published(id)).contains("display_data"));
+        id = execute("sleep 1000", false, true);
+        reply(id);
+        assertTrue(types(published(id)).contains("update_display_data"));
+        id = execute("monitor.stop()", false, true);
+        reply(id);
+        published(id);
+        id = execute("sleep 600", false, true);
+        reply(id);
+        assertFalse(types(published(id)).contains("update_display_data"));
+    }
+
+    @Test
     void plotlyChartsKeepStringTitlesAndOfferNoUpload() {
         assertEquals("ok", status(reply(execute("profile 'plotly'", false, false))));
         String id = execute("def n = 1; displayPlotly([x: [1], y: [2], customdata: [[title: 'mine']], marker: [colorbar: [title: 'Bar']]], "

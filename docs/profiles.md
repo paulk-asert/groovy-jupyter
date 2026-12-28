@@ -59,6 +59,7 @@ profiles()   // what's available and what's loaded, as a table
 | `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
 | `python` | Experimental: `%%python` cells, `python(...)` and `fromPython(...)`, run by your own Python inside the kernel (see [Python](#python)) |
+| `monitor` | How busy the machine and the kernel are, as `monitor`: CPU, memory and GPU, as a table, a live panel, or charts for some code (see [Monitoring](#monitoring)) |
 | `groovy-yaml`, `groovy-toml` | YAML and TOML with Groovy's slurpers and builders (bring Jackson) |
 | `xml` | Groovy's XML support as `xml`: `xml.parse(...)`, `xml.rows(...)` for a table, `xml.text(...)` and `xml.builder` (see [XML](#xml)) |
 | `groovy-templates` | Groovy's template engines, including `MarkupTemplateEngine` |
@@ -144,6 +145,7 @@ for, and when each can change. `profileSettings()` shows those of every profile 
 | `jitllm` | `memory` | half of a Mac's memory, else `4GB` | | |
 | `jitnn` | `backend` | `cpu`, or `tornado` once `jitnn-gpu` has loaded | | |
 | `jitnn-gpu` | `driver` | `metal` on macOS, `cuda` with an NVIDIA GPU, else `opencl` | `tornadoDriver` | `GROOVY_JUPYTER_TORNADO_DRIVER` |
+| `monitor` | `every` | a reading each second | | |
 | `python` | `command` | the active virtual environment's, else `python3` on the PATH | `pythonCommand` | `GROOVY_JUPYTER_PYTHON` |
 | `spark` | `progress` | `true` | `sparkProgress` | |
 | `spark-connect` | `remote` | `sc://localhost:15002` | `sparkRemote` | `SPARK_REMOTE` |
@@ -152,7 +154,7 @@ for, and when each can change. `profileSettings()` shows those of every profile 
   `profileSettings` says so.
 * **The environment variables** go in a kernelspec's `env`, to set every notebook that uses the kernel. `profileSettings` comes before a variable, and a
   variable before the environment.
-* **Some can change at any time**: `jitnn`'s `backend`, `spark`'s `progress`, and `jitllm`'s `model` and `context`. For instance, `profileSettings 'jitnn', backend: 'cpu'` moves
+* **Some can change at any time**: `jitnn`'s `backend`, `monitor`'s `every`, `spark`'s `progress`, and `jitllm`'s `model` and `context`. For instance, `profileSettings 'jitnn', backend: 'cpu'` moves
   jitNN off the GPU, to compare the two, and `backend: 'tornado'` moves it back.
 * **A profile takes its other settings as it loads.** To change one after that, restart the kernel.
 * **To use a GPU, load `jitnn-gpu` before running anything with jitNN.** TornadoVM looks for a driver only once.
@@ -657,6 +659,35 @@ logLevel('org.apache.parquet', 'debug')  // one library
 logLevel('debug')                        // everything
 logLevel('warn')                         // all back to quiet
 ```
+
+## Monitoring
+
+*From 0.8.0.* `profile 'monitor'` shows how much of the CPU, memory and GPU is in use. It downloads nothing. To see what some code takes, put it
+in `monitor.during`, which gives the code's result as well:
+
+![Charts of CPU, memory and GPU use while a cell counts primes, then fills some memory](../demos/monitor.png)
+
+* `monitor.during { ... }` updates as the code runs, and leaves charts of the whole run.
+* `monitor.show()` is a panel that follows every cell from then on, until `monitor.stop()`. In JupyterLab, right-click it and choose
+  "Create New View for Cell Output" to keep it beside the notebook. It pauses between cells.
+* `monitor.now()` is a table of what's in use at the moment.
+* `monitor.readings` is what's been read so far, as a list of maps, to chart or save yourself.
+
+Each chart goes from nothing to all there is, so a high line means nearly full. "This kernel" for the CPU is a share of the whole machine: one busy
+thread on 12 cores is 8%. "Memory, this kernel" is all of the kernel's memory, where the heap is only Java's objects.
+
+There's a reading each second. For others, `profileSettings 'monitor', every: 0.2`. Cells that take under half a second aren't read, unless they use
+`monitor.during`.
+
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| CPU, memory, heap | yes | yes | yes, without "Memory, this kernel" |
+| Apple's GPU | yes | | |
+| NVIDIA's GPU | | with `nvidia-smi` | with `nvidia-smi` |
+
+* **The GPU's figures are for the whole machine**, so they include whatever else is using it, such as your browser.
+* **Other GPUs have no figures.**
+* **Nor does a Mac's Neural Engine.** macOS gives only the power it uses, and only to an administrator: `sudo powermetrics --samplers ane_power`.
 
 ## Profile kernels
 

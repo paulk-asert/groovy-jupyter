@@ -146,7 +146,7 @@ class ProfileSettingsTest {
     @Test
     void allTheSettingsThereAre() {
         assertEquals("no loaded profile has settings; these have some to set before loading them: "
-                + "db, djl, dl4j, duckdb, flink, iceberg, jitllm, jitnn, jitnn-gpu, python, spark, spark-connect", evaluator.eval("profile 'plain'; profileSettings()"));
+                + "db, djl, dl4j, duckdb, flink, iceberg, jitllm, jitnn, jitnn-gpu, monitor, python, spark, spark-connect", evaluator.eval("profile 'plain'; profileSettings()"));
         evaluator.eval("profile 'db'; profileSettings 'duckdb', url: 'jdbc:duckdb:md:?motherduck_token=secret'");
         assertEquals("[db.server=test, db.quiet=false, db.password=null, duckdb.url=jdbc:duckdb:md:]", values("profileSettings()"));
         assertEquals("the plain profile has no settings", evaluator.eval("profileSettings 'plain'"));
