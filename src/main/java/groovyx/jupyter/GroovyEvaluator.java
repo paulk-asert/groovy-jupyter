@@ -43,10 +43,13 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.ConcurrentModificationException;
 import java.util.Enumeration;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.lang.reflect.Modifier;
@@ -113,6 +116,7 @@ public class GroovyEvaluator {
     private final Profiles profiles = new Profiles(this);
     private final NotebookRunner notebookRunner = new NotebookRunner(this);
     private Function<String, List<String>> cellRewriter; // set by rewriteCells
+    private final Map<String, Object> profileHelpers = new ConcurrentHashMap<>(); // closures that profiles added, by name
 
     /** The evaluator running the current thread's cell, for cell-facing helpers such as {@code profile}. */
     private static final ThreadLocal<GroovyEvaluator> CURRENT = new ThreadLocal<>();
@@ -559,11 +563,19 @@ public class GroovyEvaluator {
             Class<?> parsed = loader.parseClass(source, scriptName + ".groovy");
             drivers.registerNew(); // compiling may have grabbed a JDBC driver this source uses
             List<SessionImports.Entry> declared = imports.declared(); // before running, which may load a profile
+            Set<String> before = profile == null ? Set.of() : callable();
             Object result = null;
             if (Script.class.isAssignableFrom(parsed)) {
                 Script script = (Script) InvokerHelper.createScript(parsed, binding);
                 result = script.run();
                 registerCellMethods(script, parsed);
+            }
+            if (profile != null) {
+                for (String name : callable()) {
+                    if (!before.contains(name)) {
+                        profileHelpers.put(name, binding.getVariables().get(name));
+                    }
+                }
             }
             // only remember imports from cells that compiled (and, for scripts, ran)
             imports.remember(declared, profile);
@@ -581,6 +593,38 @@ public class GroovyEvaluator {
             }
         }
         return names;
+    }
+
+    /**
+     * The session's variables, less what only looks like one: methods from cells, and what the kernel and its profiles add for
+     * cells to call or set. For any thread, though a cell may be changing them.
+     */
+    Map<String, Object> ownVariables() {
+        Map<String, Object> own = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> variable : snapshot()) {
+            String name = String.valueOf(variable.getKey());
+            Object value = variable.getValue();
+            if (!(value instanceof MethodClosure) && !name.equals(OutputTransforms.VARIABLE)
+                    && (value == null || profileHelpers.get(name) != value)) {
+                own.put(name, value);
+            }
+        }
+        return own;
+    }
+
+    private List<Map.Entry<?, ?>> snapshot() {
+        while (true) {
+            try {
+                List<Map.Entry<?, ?>> all = new ArrayList<>();
+                for (Object entry : binding.getVariables().entrySet()) {
+                    Map.Entry<?, ?> variable = (Map.Entry<?, ?>) entry;
+                    all.add(new AbstractMap.SimpleEntry<>(variable.getKey(), variable.getValue()));
+                }
+                return all;
+            } catch (ConcurrentModificationException e) {
+                Thread.onSpinWait(); // a cell has just added one
+            }
+        }
     }
 
     /** The classes earlier cells defined, by name. */

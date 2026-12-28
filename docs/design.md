@@ -61,7 +61,7 @@ the original plan are in the [assessment](assessment.md).
 * **Stays in step with the frontend.** When a cell fails, the cells queued after it by Run All are
   skipped, and when Jupyter dies without stopping its kernels, the kernel notices and exits.
   `jjava-jupyter` has no support for these yet, so the kernel fills them in (`KernelConnection`,
-  `ExecuteEnvironment`, `ParentWatch`), to be deleted once it does.
+  `ExecuteEnvironment`, `ParentWatch`, `DebugMessages`), to be deleted once it does.
 * **Python cells are an experiment,** in the optional `python` profile. It relies on classes inside almond's
   Python support that aren't a public API, so its versions are pinned, and it may go if they stop working.
 
@@ -77,6 +77,7 @@ the original plan are in the [assessment](assessment.md).
 * With Groovy 7, completion after a call offers a compiled class's getters but not the properties they
   stand for (`LocalDate.now().getY` completes, `LocalDate.now().ye` doesn't), and a class's name is
   offered only once the session has imported or defined it.
+* JupyterLab's [Variables panel](display.md#variables) works, but the rest of its debugger doesn't: there are no breakpoints.
 * Tooltips describe the name the cursor is in or just after, or the call whose `(` it follows,
   but not a call from among its arguments.
 * There are no `%magics`, as `@Grab` covers dependencies, except those that profiles add: BeakerX's `%%classpath` and

@@ -120,4 +120,32 @@ class JupyterLabSpec extends GebReportingSpec {
         then:
         waitFor { notebook.output(2).text() == '42' }
     }
+
+    def 'the Variables panel lists the variables, and keeps up with the cells'() {
+        given:
+        def notebook = open('variables', "rate = 0.25\npeople = [[name: 'Ada', born: 1815]]\ndef twice(n) { n * 2 }", 'rate = twice(rate)')
+
+        when:
+        notebook.debuggerButton.click()
+        if (!notebook.variables.displayed) notebook.debuggerTab.click()
+        notebook.run(0)
+
+        then: 'without the method'
+        waitFor { notebook.listed.keySet() == ['people', 'rate'] as Set }
+        notebook.listed.rate == '0.25'
+        notebook.listed.people.contains('Ada')
+
+        when:
+        notebook.run(1)
+
+        then:
+        waitFor { notebook.listed.rate == '0.50' }
+
+        when: 'there are no breakpoints yet'
+        notebook.clickBeside(0, 1)
+        sleep 500
+
+        then:
+        !notebook.dotted
+    }
 }

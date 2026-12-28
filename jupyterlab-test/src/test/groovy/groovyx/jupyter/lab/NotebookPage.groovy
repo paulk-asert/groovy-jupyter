@@ -35,6 +35,9 @@ class NotebookPage extends Page {
         completions(wait: true) { $('.jp-Completer:not(.lm-mod-hidden) .jp-Completer-match') }
         sliderHandle(wait: true) { $('.noUi-handle') }
         sliderValue { $('.widget-readout') }
+        debuggerButton(wait: true) { $('.jp-DebuggerBugButton:not([aria-disabled="true"])') }
+        debuggerTab(wait: true) { $('.jp-SideBar.jp-mod-right .lm-TabBar-tab[data-id="jp-debugger-sidebar"]') }
+        variables(required: false) { $('.jp-DebuggerVariables .jp-TreeView > .jp-TreeItem') }
     }
 
     String getKernelStatus() { kernelIcon.attr('data-status')?.capitalize() }
@@ -57,6 +60,19 @@ class NotebookPage extends Page {
 
     /** What a cell shows in red: an error, or anything it wrote to stderr. */
     String red(int index) { cells[index].find('[data-mime-type="application/vnd.jupyter.stderr"]')*.text().join('\n') }
+
+    /** The Variables panel's names and values, for those at the top. */
+    Map<String, String> getListed() {
+        variables.collectEntries { [it.children('.jp-DebuggerVariables-name').text(), it.children('.jp-DebuggerVariables-detail').text()] }
+    }
+
+    /** Whether there's a breakpoint's dot to be seen. Each cell has one that's hidden, to keep its place. */
+    boolean isDotted() { $('.cm-breakpoint-icon').any { it.displayed } }
+
+    /** Clicks beside a line of a cell, counting from 1, where JupyterLab puts breakpoints. */
+    void clickBeside(int index, int line) {
+        cells[index].find('.cm-lineNumbers .cm-gutterElement').find { it.displayed && it.text() == "$line" }.click()
+    }
 
     String source(int index) { cells[index].find('.cm-content').text() }
 

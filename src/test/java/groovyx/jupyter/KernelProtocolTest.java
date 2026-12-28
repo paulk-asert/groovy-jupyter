@@ -18,6 +18,7 @@
  */
 package groovyx.jupyter;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.dflib.jjava.jupyter.kernel.KernelConnectionProperties;
@@ -50,6 +51,7 @@ class KernelProtocolTest {
     private final ZMQ.Context context = ZMQ.context(1);
     private ZMQ.Socket shell;
     private ZMQ.Socket iopub;
+    private ZMQ.Socket control;
     private KernelConnection connection;
     private GroovyKernel kernel;
     private int sent;
@@ -96,6 +98,9 @@ class KernelProtocolTest {
         }
         shell = context.socket(SocketType.DEALER);
         shell.connect("tcp://127.0.0.1:" + ports[0]);
+        control = context.socket(SocketType.DEALER);
+        control.connect("tcp://127.0.0.1:" + ports[3]);
+        control.setReceiveTimeOut(20_000);
         iopub = context.socket(SocketType.SUB);
         iopub.subscribe("");
         iopub.connect("tcp://127.0.0.1:" + ports[1]);
@@ -119,6 +124,7 @@ class KernelProtocolTest {
     void disconnect() throws InterruptedException {
         kernel.onShutdown(false);
         shell.close();
+        control.close();
         iopub.close();
         // jjava closes each socket while that socket's own thread may still be using it, which JeroMQ doesn't
         // allow: now and then close() then waits forever. Closing isn't what's tested here, so don't wait with it
@@ -132,14 +138,18 @@ class KernelProtocolTest {
     }
 
     private String send(String type, String content) {
+        return send(shell, type, content);
+    }
+
+    private String send(ZMQ.Socket channel, String type, String content) {
         String id = "m" + ++sent;
-        shell.sendMore("<IDS|MSG>");
-        shell.sendMore("");
-        shell.sendMore("{\"msg_id\":\"" + id + "\",\"username\":\"u\",\"session\":\"s\",\"date\":\"2026-01-01T00:00:00.000000Z\","
+        channel.sendMore("<IDS|MSG>");
+        channel.sendMore("");
+        channel.sendMore("{\"msg_id\":\"" + id + "\",\"username\":\"u\",\"session\":\"s\",\"date\":\"2026-01-01T00:00:00.000000Z\","
                 + "\"msg_type\":\"" + type + "\",\"version\":\"5.3\"}");
-        shell.sendMore("{}");
-        shell.sendMore("{}");
-        shell.send(content.getBytes(StandardCharsets.UTF_8));
+        channel.sendMore("{}");
+        channel.sendMore("{}");
+        channel.send(content.getBytes(StandardCharsets.UTF_8));
         return id;
     }
 
@@ -449,5 +459,47 @@ class KernelProtocolTest {
         String id = execute(code, false, false);
         assertEquals("ok", status(reply(id)));
         return published(id).stream().filter(m -> m.type().equals("display_data")).findFirst().orElseThrow().content();
+    }
+
+    private JsonObject debug(String command, String arguments) {
+        String id = send(control, "debug_request", "{\"type\":\"request\",\"seq\":" + (sent + 1) + ",\"command\":\"" + command
+                + "\",\"arguments\":" + arguments + "}");
+        Msg reply = receive(control);
+        assertEquals("debug_reply", reply.type());
+        assertEquals(id, reply.parent());
+        assertEquals(command, reply.content().get("command").getAsString());
+        assertTrue(reply.content().get("success").getAsBoolean(), () -> reply.content().toString());
+        return reply.content().getAsJsonObject("body");
+    }
+
+    /** What JupyterLab asks for its Variables panel: on opening a notebook, turning the debugger on, and after a cell. */
+    @Test
+    void listsVariablesForTheDebugger() {
+        assertFalse(debug("debugInfo", "{}").get("isStarted").getAsBoolean());
+        debug("initialize", "{}");
+        debug("attach", "{}");
+        assertTrue(debug("debugInfo", "{}").get("isStarted").getAsBoolean());
+        reply(execute("answer = 42", false, true));
+        assertEquals("[{\"name\":\"answer\",\"value\":\"42\"}]", debug("inspectVariables", "{}").getAsJsonArray("variables").asList().stream()
+                .map(JsonElement::getAsJsonObject)
+                .map(v -> "{\"name\":" + v.get("name") + ",\"value\":" + v.get("value") + "}").toList().toString());
+        debug("disconnect", "{}");
+        assertFalse(debug("debugInfo", "{}").get("isStarted").getAsBoolean());
+    }
+
+    @Test
+    void listsVariablesWhileACellRuns() {
+        reply(execute("ready = true", false, true));
+        String running = execute("while (true) { sleep 5 }", false, true);
+        while (true) {
+            Msg message = receive(iopub);
+            if (message.type().equals("execute_input") && running.equals(message.parent())) {
+                break;
+            }
+        }
+        assertEquals(1, debug("inspectVariables", "{}").getAsJsonArray("variables").size());
+        send(control, "interrupt_request", "{}");
+        assertEquals("interrupt_reply", receive(control).type());
+        assertEquals("error", reply(running).content().get("status").getAsString());
     }
 }

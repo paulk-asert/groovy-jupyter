@@ -296,7 +296,8 @@ tasks.register('portableKernelJson') {
                 display_name  : "Groovy ${groovyVersion}".toString(),
                 language      : 'groovy',
                 interrupt_mode: 'message',
-                env           : [:]
+                env           : [:],
+                metadata      : [debugger: true] // for JupyterLab's Variables panel
         ]
         def dir = portableSpecDir.get().asFile
         dir.mkdirs()
@@ -375,7 +376,8 @@ tasks.register('installKernelSpec', Sync) {
                 display_name  : "Groovy ${groovyVersion}".toString(),
                 language      : 'groovy',
                 interrupt_mode: 'message',
-                env           : [:]
+                env           : [:],
+                metadata      : [debugger: true] // for JupyterLab's Variables panel
         ]
         new File(dir, 'kernel.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(spec))
         println "Installed Groovy kernelspec into ${dir}"

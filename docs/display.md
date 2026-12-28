@@ -229,6 +229,22 @@ Each frame is a `BufferedImage`, the bytes of a PNG, or an SVG string, and they 
 anything see-through is drawn on white. The [constraints](../notebooks/constraints.ipynb), [diet](../notebooks/diet.ipynb) and
 [life-expectancy](../notebooks/life-expectancy.ipynb) notebooks each make one.
 
+## Variables
+
+*From 0.8.0.* JupyterLab can list your variables beside the notebook, and update the list after each cell. Click the bug button at the
+top right of the notebook, then the bug at the right-hand edge of the window if the panel isn't open.
+
+![The Variables panel beside a notebook, with a list of maps opened](../demos/variables.png)
+
+* Click a list, map, array or object to see what's in it, up to 100 items.
+* The magnifier beside a variable opens it in a tab, as a cell would show it: a list of maps is a table, for instance. It's only for the
+  variables in the list itself, not for what's inside them.
+* Methods aren't listed, nor what [profiles](profiles.md) add for you to call.
+
+The panel is part of JupyterLab's debugger, but the kernel has no breakpoints yet, so clicking beside a line does nothing. The button
+is there because the kernel's `kernel.json` has `"metadata": {"debugger": true}`. Take that out if you'd rather not have it. A kernel
+installed before 0.8.0 needs installing again to get it. VS Code offers this for Python only.
+
 ## Progress
 
 `progress` goes through a number of steps, or the items of a collection, with a bar that shows how

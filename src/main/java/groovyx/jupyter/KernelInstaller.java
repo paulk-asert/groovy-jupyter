@@ -173,6 +173,7 @@ final class KernelInstaller {
             spec.put("language", "groovy");
             spec.put("interrupt_mode", "message");
             spec.put("env", Map.of());
+            spec.put("metadata", Map.of("debugger", true)); // for JupyterLab's Variables panel
             Files.writeString(staged.resolve("kernel.json"),
                     new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(spec) + "\n");
             for (String logo : LOGOS) {
