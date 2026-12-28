@@ -18,8 +18,8 @@
  */
 // How busy the machine and the kernel are, as monitor: monitor.now(), monitor.show() for a live panel, monitor.during { ... } for some code
 //
-// It downloads nothing. CPU and memory come from JMX, which is part of the JDK. The GPU's use comes from macOS's ioreg or
-// NVIDIA's nvidia-smi, and there are no figures for other GPUs, nor for a Mac's Neural Engine, whose power only root can read.
+// It downloads nothing. CPU and memory come from JMX, which is part of the JDK. The GPU's use comes from macOS's ioreg, from Windows'
+// performance counters for any make, or from NVIDIA's nvidia-smi. There are no figures for a Mac's Neural Engine, whose power only root can read.
 
 // %% settings
 setting 'every', 'how often to take a reading while a cell runs, in seconds', initial: 1, live: true
@@ -30,6 +30,129 @@ provides 'monitor'
 // %%
 import groovyx.jupyter.GroovyDisplays
 
+/** Windows' own counters, as Task Manager shows, from a PowerShell that runs as long as the kernel does: starting one takes a second. */
+class WindowsCounters {
+    // Without a double quote, which wouldn't survive the command line. The counter for a busy GPU moves in lumps, so a reading takes
+    // no more than its time's worth, and leaves the rest for the next. Adapters come from a list without an NPU, less Microsoft's software one
+    private static final String SCRIPT = '''
+$ErrorActionPreference = 'Stop'
+[Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
+$gpus = @{}
+foreach ($k in Get-ChildItem HKLM:\\SOFTWARE\\Microsoft\\DirectX -ErrorAction SilentlyContinue) {
+    $g = Get-ItemProperty $k.PSPath
+    if ($g.AdapterLuid -and -not ($g.VendorId -eq 0x1414 -and $g.DeviceId -eq 0x8C)) {
+        $l = [long]$g.AdapterLuid
+        $gpus['luid_0x{0:X8}_0x{1:X8}' -f ($l -shr 32), ($l -band 0xFFFFFFFFL)] = $g
+    }
+}
+$eng = New-Object Diagnostics.PerformanceCounterCategory 'GPU Engine'
+$mem = New-Object Diagnostics.PerformanceCounterCategory 'GPU Adapter Memory'
+$old = $null; $was = 0L; $owed = @{}; $started = $false
+while ($true) {
+    $line = @()
+    try {
+        $new = @{}; $now = 0L
+        foreach ($i in $eng.ReadCategory()['Utilization Percentage'].Values) {
+            $v = $i.RawValue
+            if ($v -eq 0) { continue }
+            $n = $i.InstanceName; $p = $n.Split('_'); $a = 'luid_' + $p[3] + '_' + $p[4]
+            if (-not $gpus.ContainsKey($a)) { continue }
+            $new[$n] = $v; $now = $i.Sample.TimeStamp100nSec
+            if ($null -ne $old) {
+                $d = $v - [long]$old[$n]
+                if ($d -gt 0) {
+                    $owed['all ' + $a + $p[8]] += $d
+                    if ($p[1] -eq $kernelPid) { $owed['own ' + $a + $p[8]] += $d }
+                }
+            }
+        }
+        if (-not $now) { $now = [DateTime]::UtcNow.ToFileTimeUtc() }
+        $use = @{ all = 0.0; own = 0.0 }
+        if ($was) {
+            $t = [Math]::Max(1L, $now - $was)
+            foreach ($e in @($owed.Keys)) {
+                $take = [Math]::Min($t, $owed[$e]); $owed[$e] -= $take; $w = $e.Substring(0, 3)
+                $use[$w] = [Math]::Max($use[$w], 100.0 * $take / $t)
+            }
+        }
+        $old = $new; $was = $now
+        if ($started) {
+            $r = $mem.ReadCategory(); $used = 0L; $size = 0L; $names = @()
+            foreach ($i in $r['Shared Usage'].Values) {
+                $g = $gpus[($i.InstanceName -replace '_phys_[0-9]+$', '')]
+                if (-not $g) { continue }
+                $names += $g.Description
+                if ($g.DedicatedVideoMemory -ge 1GB) { $used += $r['Dedicated Usage'][$i.InstanceName].RawValue; $size += $g.DedicatedVideoMemory }
+                else { $used += $i.RawValue; $size += $g.SharedSystemMemory }
+            }
+            if ($names) { $line = $use.all.ToString('0.0'), $use.own.ToString('0.0'), $used, $size, ($names -join ' and ') }
+        }
+    } catch { }
+    if ($started) {
+        $set = try { [Diagnostics.Process]::GetProcessById($kernelPid).WorkingSet64 } catch { '' }
+        [Console]::Out.WriteLine((@($set) + $line) -join [char]9)
+    }
+    $started = $true
+    if ($null -eq [Console]::In.ReadLine()) { break }
+}
+'''
+    private final java.util.concurrent.BlockingQueue<String> answers = new java.util.concurrent.LinkedBlockingQueue<>()
+    private final long pid
+    private Process process
+    private boolean answered
+    private boolean failed
+
+    WindowsCounters(long pid) {
+        this.pid = pid
+        try {
+            process = new ProcessBuilder('powershell.exe', '-NoProfile', '-NonInteractive', '-Command', "\$kernelPid = $pid\n".toString() + SCRIPT)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start() // which stops when the kernel does, as its input ends
+            Thread.startDaemon('monitor-windows') {
+                try {
+                    process.inputStream.eachLine('UTF-8') { answers << it }
+                } catch (IOException ignored) {
+                }
+                answers << '' // it has ended
+            }
+        } catch (IOException ignored) {
+            failed = true
+        }
+    }
+
+    /** So that the next reading's GPU use is since now, if PowerShell is ready. */
+    void restart() {
+        if (answered) read()
+    }
+
+    /** What the last line says, or null if there's no telling. */
+    Map<String, Object> read() {
+        if (failed) return null
+        String line = null
+        try {
+            process.outputStream.write(10)
+            process.outputStream.flush()
+            line = answers.poll(answered ? 5 : 20, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (IOException ignored) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt() // and with an answer still to come, the next would be out of step
+        }
+        if (!line) {
+            failed = true
+            process.destroyForcibly()
+            return null
+        }
+        answered = true
+        parse(line)
+    }
+
+    static Map<String, Object> parse(String line) {
+        def parts = line.split('\t')*.trim()
+        [kernelMemory: parts[0] ? parts[0].toLong() : null] + (parts.size() < 6 ? [:] :
+                [gpu: parts[1].toDouble(), kernelGpu: parts[2].toDouble(), memory: MonitorSource.gb(parts[3].toLong()),
+                 total: MonitorSource.gb(parts[4].toLong()) ?: null, name: parts[5]])
+    }
+}
+
 /** What the machine and this kernel are doing: percentages are of the whole machine, and memory is in GB (1024 MB). */
 class MonitorSource {
     private static final double GB = 1024d ** 3
@@ -38,10 +161,14 @@ class MonitorSource {
     private final long pid = ProcessHandle.current().pid()
     private final String system = System.getProperty('os.name').toLowerCase(Locale.ROOT)
     private final Set<String> missing = []
+    private final WindowsCounters windows = system.startsWith('windows') ? new WindowsCounters(pid) : null
     private long cpuTime
     private long asked
     volatile String gpuName
     volatile Double gpuTotal
+
+    /** The least time for a figure for the CPU. On Windows the JDK looks twice a second at most, and says 0 until it has. */
+    int getSettleMillis() { windows ? 600 : 100 }
 
     int getCores() { os.availableProcessors }
 
@@ -51,6 +178,7 @@ class MonitorSource {
 
     /** CPU use is since the last reading, or this. */
     synchronized void restart() {
+        windows?.restart()
         os.cpuLoad
         cpuTime = os.processCpuTime
         asked = System.nanoTime()
@@ -63,11 +191,12 @@ class MonitorSource {
         double kernel = 100d * (time - cpuTime) / Math.max(1L, now - asked) / cores
         cpuTime = time
         asked = now
+        def counters = windows?.read()
         Map<String, Object> reading = [time     : java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS),
                                        cpu      : load >= 0 ? percent(load * 100) : null, // NaN or negative when it isn't known
                                        kernelCpu: time >= 0 ? percent(kernel) : null,
-                                       memory   : gb(memoryUsed()), kernelMemory: gb(kernelMemory()), heap: gb(heap.heapMemoryUsage.used)]
-        reading + gpu()
+                                       memory   : gb(memoryUsed()), kernelMemory: gb(counters ? counters.kernelMemory : kernelMemory()), heap: gb(heap.heapMemoryUsage.used)]
+        reading + gpu(counters)
     }
 
     /** Milliseconds the program has been stopped for garbage collection. The rest is done as it runs. */
@@ -118,13 +247,13 @@ class MonitorSource {
         (pages('Anonymous pages') - pages('Pages purgeable') + pages('Pages wired down') + pages('Pages occupied by compressor')) * size[0][1].toLong()
     }
 
-    /** The whole machine's use of it, as neither says how much is this kernel's. */
-    private Map<String, Object> gpu() {
-        def found = system.startsWith('mac') ? macGpu(run('ioreg', '-r', '-d', '1', '-w', '0', '-c', 'IOAccelerator')) :
+    /** The whole machine's use of it, and this kernel's where the system says. */
+    private Map<String, Object> gpu(Map<String, Object> counters) {
+        def found = counters?.name ? counters : system.startsWith('mac') ? macGpu(run('ioreg', '-r', '-d', '1', '-w', '0', '-c', 'IOAccelerator')) :
                 nvidiaGpu(run('nvidia-smi', '--query-gpu=utilization.gpu,memory.used,memory.total,name', '--format=csv,noheader,nounits'))
         if (found?.name) gpuName = found.name
         if (found?.total) gpuTotal = found.total
-        [gpu: found?.gpu, gpuMemory: found?.memory]
+        [gpu: found?.gpu] + (windows ? [kernelGpu: found?.kernelGpu] : [:]) + [gpuMemory: found?.memory]
     }
 
     static Map<String, Object> macGpu(String ioreg) {
@@ -169,7 +298,7 @@ class MonitorSource {
 
     private static Double percent(double value) { Math.min(100d, Math.max(0d, value)).round(1) }
 
-    private static Double gb(Long bytes) { bytes == null ? null : (bytes / GB).toDouble().round(2) }
+    static Double gb(Long bytes) { bytes == null ? null : (bytes / GB).toDouble().round(2) }
 }
 
 /** One table of figures and their charts, redrawn in place. */
@@ -217,6 +346,7 @@ class MonitorPanel {
          [name: 'Memory, this kernel', key: 'kernelMemory', max: machine, show: gb],
          [name: "Kernel's heap", key: 'heap', max: source.heapMax, show: of(source.heapMax)],
          [name: 'GPU, whole machine', key: 'gpu', max: 100d, show: percent],
+         [name: 'GPU, this kernel', key: 'kernelGpu', max: 100d, show: percent],
          [name: 'GPU memory', key: 'gpuMemory', max: source.gpuTotal ?: machine, show: source.gpuTotal ? of(source.gpuTotal) : gb]
         ].collect { row -> row + [values: readings.collect { it[row.key] }] }
                 .findAll { row -> row.values.any { it != null } }
@@ -290,7 +420,7 @@ class MonitorSupport implements groovyx.jupyter.CellListener {
         if (ticks) begin()
     }
 
-    /** A table of what's being used. It takes a quarter of a second, to see how busy the CPU is. */
+    /** A table of what's being used. It takes a quarter of a second or more, to see how busy the CPU is. */
     List<Map<String, Object>> now() {
         def reading = look(250)
         def percent = { it == null ? null : "${Math.round(it)}%".toString() }
@@ -301,6 +431,7 @@ class MonitorSupport implements groovyx.jupyter.CellListener {
          ['Memory, this kernel', gb(reading.kernelMemory), gb(source.memoryTotal)],
          ["Kernel's heap", gb(reading.heap), gb(source.heapMax)],
          ['GPU, whole machine', percent(reading.gpu), source.gpuName ?: ''],
+         ['GPU, this kernel', percent(reading.kernelGpu), source.gpuName ?: ''],
          ['GPU memory', gb(reading.gpuMemory), source.gpuTotal ? gb(source.gpuTotal) : "the machine's memory"]
         ].findAll { it[1] != null }.collect { [what: it[0], used: it[1], of: it[2].toString()] }
     }
@@ -378,7 +509,7 @@ class MonitorSupport implements groovyx.jupyter.CellListener {
 
     private Map<String, Object> look(int millis) {
         source.restart()
-        Thread.sleep(millis)
+        Thread.sleep(Math.max(millis, source.settleMillis))
         source.read()
     }
 

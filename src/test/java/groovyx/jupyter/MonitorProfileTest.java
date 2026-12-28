@@ -68,9 +68,7 @@ class MonitorProfileTest {
         assertEquals("true", show("monitor.readings.every { it.heap > 0 && it.memory > 0 && it.kernelCpu >= 0 && it.kernelCpu <= 100 }"));
         // one busy thread is one core's worth
         assertEquals("true", show("monitor.readings*.kernelCpu.max() >= 40 / Runtime.runtime.availableProcessors()"));
-        if (!System.getProperty("os.name").startsWith("Windows")) {
-            assertEquals("true", show("monitor.readings.every { it.kernelMemory > 0.05 && it.kernelMemory < it.memory }"));
-        }
+        assertEquals("true", show("monitor.readings.every { it.kernelMemory > 0.05 && it.kernelMemory < it.memory }"));
         assertEquals("boom", assertThrows(IllegalStateException.class,
                 () -> evaluator.eval("monitor.during { throw new IllegalStateException('boom') }")).getMessage());
         assertEquals("true", show("n = monitor.readings.size(); sleep 700; monitor.readings.size() == n")); // nothing is watching
@@ -126,6 +124,12 @@ class MonitorProfileTest {
                 Pages occupied by compressor:                   5.
                 '''.stripIndent())"""));
         assertEquals("null", show("source.macMemory(null) as String"));
+
+        evaluator.eval("windows = Class.forName('WindowsCounters', true, monitor.class.classLoader)");
+        assertEquals("[kernelMemory:119709696, gpu:72.9, kernelGpu:0.0, memory:1.0, total:47.0, name:Intel(R) Arc(TM) B390 GPU]",
+                show("windows.parse('119709696\\t72.9\\t0.0\\t1073741824\\t50465865728\\tIntel(R) Arc(TM) B390 GPU').toString()"));
+        assertEquals("[kernelMemory:5]", show("windows.parse('5').toString()")); // no GPU
+        assertEquals("false", show("windows.getDeclaredField('SCRIPT').with { it.accessible = true; it.get(null) }.contains('\"')"));
     }
 
     @Test
