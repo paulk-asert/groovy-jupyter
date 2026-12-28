@@ -104,6 +104,7 @@ while ($true) {
     private boolean answered
     private boolean failed
     private int unread // more than one if a reading was interrupted
+    private final long began = System.nanoTime()
 
     WindowsCounters(long pid) {
         this.pid = pid
@@ -124,21 +125,24 @@ while ($true) {
 
     /** So that the next reading's GPU use is since now, if PowerShell is ready, and without what's still owed from before if it's for new code. */
     void restart(boolean fresh) {
-        if (answered) ask(fresh ? 'fresh' : 'read')
+        if (answered) ask(fresh ? 'fresh' : 'read', false)
     }
 
-    /** What the last line says, or null if there's no telling. */
-    Map<String, Object> read() { ask('read') }
+    /** What the last line says, or null if there's no telling. PowerShell can take seconds to start, which only a patient reader waits for. */
+    Map<String, Object> read(boolean patient) { ask('read', patient) }
 
-    private Map<String, Object> ask(String what) {
+    private Map<String, Object> ask(String what, boolean patient) {
         if (failed) return null
         String line = null
         try {
-            process.outputStream.write((what + '\n').getBytes('UTF-8'))
-            process.outputStream.flush()
-            unread++
+            if (answered || !unread) {
+                process.outputStream.write((what + '\n').getBytes('UTF-8'))
+                process.outputStream.flush()
+                unread++
+            }
             while (unread) {
-                line = answers.poll(answered ? 5 : 20, java.util.concurrent.TimeUnit.SECONDS)
+                line = answers.poll(answered ? 5000 : patient ? 20_000 : 50, java.util.concurrent.TimeUnit.MILLISECONDS)
+                if (line == null && !answered && !patient && System.nanoTime() - began < 20_000_000_000L) return null // still starting
                 if (!line) break
                 unread--
             }
@@ -196,14 +200,14 @@ class MonitorSource {
         asked = System.nanoTime()
     }
 
-    synchronized Map<String, Object> read() {
+    synchronized Map<String, Object> read(boolean patient = false) {
         long time = os.processCpuTime
         long now = System.nanoTime()
         double load = os.cpuLoad
         double kernel = 100d * (time - cpuTime) / Math.max(1L, now - asked) / cores
         cpuTime = time
         asked = now
-        def counters = windows?.read()
+        def counters = windows?.read(patient)
         Map<String, Object> reading = [time     : java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS),
                                        cpu      : load >= 0 ? percent(load * 100) : null, // NaN or negative when it isn't known
                                        kernelCpu: time >= 0 ? percent(kernel) : null,
@@ -522,7 +526,7 @@ class MonitorSupport implements groovyx.jupyter.CellListener {
     private Map<String, Object> look(int millis) {
         source.restart()
         Thread.sleep(Math.max(millis, source.settleMillis))
-        source.read()
+        source.read(true)
     }
 
     private void begin() {

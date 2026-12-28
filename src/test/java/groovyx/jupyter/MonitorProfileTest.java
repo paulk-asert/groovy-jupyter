@@ -62,7 +62,7 @@ class MonitorProfileTest {
 
     @Test
     void duringGivesTheResultAndKeepsReadings() {
-        evaluator.eval("profileSettings 'monitor', every: 0.1");
+        evaluator.eval("profileSettings 'monitor', every: 0.1; monitor.now()"); // which waits for PowerShell to start, on Windows
         assertEquals("7", show("monitor.during { def end = System.nanoTime() + 1_000_000_000L; while (System.nanoTime() < end) { }; 7 }"));
         assertEquals("true", show("monitor.readings.size() >= 2"));
         assertEquals("true", show("monitor.readings.every { it.heap > 0 && it.memory > 0 && it.kernelCpu >= 0 && it.kernelCpu <= 100 }"));
