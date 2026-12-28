@@ -88,6 +88,7 @@ which they say at the top.
 | [constraints](constraints.ipynb) | Watching a constraint solver think: Choco solves SEND + MORE = MONEY, and records each step for an animation and a search tree | 17+ |
 | [puzzles](puzzles.ipynb) | Eight queens, sudoku, knights and knaves, the shortest ruler and unsellable nuggets, all solved by Choco | 17+ |
 | [diet](diet.ipynb) | The cheapest healthy plate: linear programming with Hipparchus, and how the plate changes as a limit moves | 21+ |
+| [whisky-run](whisky-run.ipynb) | Six vans, 62 distilleries, one day: Timefold plans the rounds as you watch, and again when a van breaks down, then OptaPlanner has a go | 21+ |
 | [kalman](kalman.ipynb) | Kalman filters for old-fashioned games, with moles: dodging a catapulted turnip and tracking a kart, using Hipparchus | 21+ |
 | [matrices](matrices.ipynb) | Fibonacci's rabbits, kangaroos and shapes with Commons Math and EJML, their matrices shown as maths by an output transform | 17+ |
 | [loops](loops.ipynb) | Large scary maths symbols are just loops: Σ and Π next to the many ways Groovy can say them, and maths drawn from a closure | 17+ |
