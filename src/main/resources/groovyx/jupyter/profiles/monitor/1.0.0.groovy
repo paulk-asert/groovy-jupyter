@@ -47,7 +47,7 @@ foreach ($k in Get-ChildItem HKLM:\\SOFTWARE\\Microsoft\\DirectX -ErrorAction Si
 }
 $eng = New-Object Diagnostics.PerformanceCounterCategory 'GPU Engine'
 $mem = New-Object Diagnostics.PerformanceCounterCategory 'GPU Adapter Memory'
-$old = $null; $was = 0L; $owed = @{}; $started = $false
+$old = $null; $was = 0L; $owed = @{}; $started = $false; $ask = ''
 while ($true) {
     $line = @()
     try {
@@ -67,6 +67,7 @@ while ($true) {
             }
         }
         if (-not $now) { $now = [DateTime]::UtcNow.ToFileTimeUtc() }
+        if ($ask -eq 'fresh') { $owed.Clear() }
         $use = @{ all = 0.0; own = 0.0 }
         if ($was) {
             $t = [Math]::Max(1L, $now - $was)
@@ -93,7 +94,8 @@ while ($true) {
         [Console]::Out.WriteLine((@($set) + $line) -join [char]9)
     }
     $started = $true
-    if ($null -eq [Console]::In.ReadLine()) { break }
+    $ask = [Console]::In.ReadLine()
+    if ($null -eq $ask) { break }
 }
 '''
     private final java.util.concurrent.BlockingQueue<String> answers = new java.util.concurrent.LinkedBlockingQueue<>()
@@ -101,6 +103,7 @@ while ($true) {
     private Process process
     private boolean answered
     private boolean failed
+    private int unread // more than one if a reading was interrupted
 
     WindowsCounters(long pid) {
         this.pid = pid
@@ -119,22 +122,31 @@ while ($true) {
         }
     }
 
-    /** So that the next reading's GPU use is since now, if PowerShell is ready. */
-    void restart() {
-        if (answered) read()
+    /** So that the next reading's GPU use is since now, if PowerShell is ready, and without what's still owed from before if it's for new code. */
+    void restart(boolean fresh) {
+        if (answered) ask(fresh ? 'fresh' : 'read')
     }
 
     /** What the last line says, or null if there's no telling. */
-    Map<String, Object> read() {
+    Map<String, Object> read() { ask('read') }
+
+    private Map<String, Object> ask(String what) {
         if (failed) return null
         String line = null
         try {
-            process.outputStream.write(10)
+            process.outputStream.write((what + '\n').getBytes('UTF-8'))
             process.outputStream.flush()
-            line = answers.poll(answered ? 5 : 20, java.util.concurrent.TimeUnit.SECONDS)
+            unread++
+            while (unread) {
+                line = answers.poll(answered ? 5 : 20, java.util.concurrent.TimeUnit.SECONDS)
+                if (!line) break
+                unread--
+            }
         } catch (IOException ignored) {
+            line = null
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt() // and with an answer still to come, the next would be out of step
+            Thread.currentThread().interrupt()
+            return null // its answer is skipped next time
         }
         if (!line) {
             failed = true
@@ -177,8 +189,8 @@ class MonitorSource {
     double getMemoryTotal() { os.totalMemorySize / GB }
 
     /** CPU use is since the last reading, or this. */
-    synchronized void restart() {
-        windows?.restart()
+    synchronized void restart(boolean fresh = false) {
+        windows?.restart(fresh)
         os.cpuLoad
         cpuTime = os.processCpuTime
         asked = System.nanoTime()
@@ -515,9 +527,9 @@ class MonitorSupport implements groovyx.jupyter.CellListener {
 
     private void begin() {
         end()
-        source.restart()
+        source.restart(true)
         long millis = Math.round(every * 1000)
-        ticks = timer.scheduleWithFixedDelay({ tick() } as Runnable, Math.min(FIRST_MS, millis), millis, java.util.concurrent.TimeUnit.MILLISECONDS)
+        ticks = timer.scheduleWithFixedDelay({ tick() } as Runnable, Math.min(Math.max(FIRST_MS, source.settleMillis), millis), millis, java.util.concurrent.TimeUnit.MILLISECONDS)
     }
 
     private void end() {

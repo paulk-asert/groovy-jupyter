@@ -687,7 +687,7 @@ There's a reading each second. For others, `profileSettings 'monitor', every: 0.
 | GPU | Apple's | NVIDIA's, with `nvidia-smi` | any make, as Task Manager shows |
 
 * **The GPU's figures are for the whole machine**, so they include whatever else is using it, such as your browser. Windows has a line for this kernel's
-  share too, but may be a second or two behind.
+  share too. Its counters can be two seconds behind, so go by the charts, not one `monitor.now()`.
 * **A Mac's Neural Engine has no figures.** macOS gives only the power it uses, and only to an administrator: `sudo powermetrics --samplers ane_power`.
 
 ## Profile kernels
