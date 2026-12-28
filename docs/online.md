@@ -40,6 +40,7 @@ elsewhere may not download. Some notebooks need other things it lacks:
 * `shapes3d`: a Mac, to draw 3D shapes
 * `neural-engine`: an Apple silicon Mac
 * `christmas-trees`: models and pictures from sites Binder doesn't reach, and more memory
+* `anchored-maps`: more computing than Binder puts up with, as it ends the session during the first map
 * `colab-kernel-bootstrap`: Colab
 
 ## Google Colab
