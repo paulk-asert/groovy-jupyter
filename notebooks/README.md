@@ -69,7 +69,7 @@ which they say at the top.
 
 | Notebook | What it shows | JDK |
 |---|---|---|
-| [tornadoes](tornadoes.ipynb) | 65 years of US tornadoes with Tablesaw and GINQ, mapped on a GPU | 22+, or 17+ without the map |
+| [tornadoes](tornadoes.ipynb) | 65 years of US tornadoes with Tablesaw and GINQ, mapped on a GPU, which races the CPU | 22+, or 17+ without the map |
 | [life-expectancy](life-expectancy.ipynb) | World Bank data from CSV, Excel and JSON with DFLib, charted with ECharts and Matrix, moving bubbles included | 21+ |
 | [candles](candles.ipynb) | Did COVID-19 change scented candle reviews? Excel with Apache Fesod, and Vega-Lite charts | 17+ |
 | [candles-svg](candles-svg.ipynb) | The same with hand-rolled SVG charts | 17+ |
