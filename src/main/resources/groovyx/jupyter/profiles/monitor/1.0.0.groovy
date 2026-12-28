@@ -480,16 +480,16 @@ class MonitorSupport implements groovyx.jupyter.CellListener {
     /** Runs some code and gives its result, showing what's used as it goes, and leaving charts of it all. */
     def during(Closure<?> code) {
         def mine = new MonitorPanel(source, 0)
-        long start = System.nanoTime()
-        long paused = MonitorSource.paused
         def kernel = org.dflib.jjava.jupyter.kernel.BaseKernel.notebookKernel()
         // what a widget shows is replaced whole once it's ready, so there it's drawn once, at the end
         boolean live = !(kernel instanceof groovyx.jupyter.GroovyKernel && kernel.isCapturing())
         synchronized (this) {
-            if (live) began[mine] = start
             watching << mine
             begin()
+            if (live) began[mine] = System.nanoTime()
         }
+        long paused = MonitorSource.paused
+        long start = System.nanoTime() // not before, as getting ready can take a while the first time
         try {
             code.call()
         } finally {

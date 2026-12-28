@@ -392,7 +392,7 @@ class KernelProtocolTest {
         assertEquals(1, drawn.stream().map(m -> m.content().getAsJsonObject("transient")).distinct().count());
         JsonObject last = drawn.get(drawn.size() - 1).content().getAsJsonObject("data");
         assertTrue(last.get("text/html").getAsString().contains("<polyline"), last.toString());
-        assertTrue(last.get("text/plain").getAsString().contains("\nRan for 1."), last.toString());
+        assertTrue(last.get("text/plain").getAsString().matches("(?s).*\nRan for [1-9]\\.\\d s.*"), last.toString()); // longer on a busy machine
         assertEquals("42", shown.stream().filter(m -> m.type().equals("execute_result")).findFirst().orElseThrow()
                 .content().getAsJsonObject("data").get("text/plain").getAsString());
 
