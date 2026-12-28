@@ -296,7 +296,7 @@ public class Notebook extends BaseNotebookStatics {
     }
 
     static DisplayData svgBundle(String svg) {
-        DisplayData data = bundle("image/svg+xml", svg);
+        DisplayData data = bundle("image/svg+xml", SvgRaster.withoutApostrophes(svg));
         putPngCopy(data, svg);
         return data;
     }

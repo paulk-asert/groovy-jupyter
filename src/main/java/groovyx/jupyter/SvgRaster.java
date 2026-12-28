@@ -35,6 +35,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Rasterizes SVG to PNG so {@code displaySvg} output also carries an
@@ -78,6 +80,28 @@ final class SvgRaster {
     }
 
     private SvgRaster() {
+    }
+
+    /** A comment, CDATA, a declaration, a tag, or the text between them. */
+    private static final Pattern PART = Pattern.compile("<!--.*?-->|<!\\[CDATA\\[.*?]]>|<[!?][^>]*>"
+            + "|(<(?:[^<>\"']++|\"[^\"]*\"|'[^']*')*+>)|([^<]++)", Pattern.DOTALL);
+    private static final Pattern QUOTED = Pattern.compile("\"[^\"]*\"|'[^']*'");
+
+    /**
+     * The same SVG with no plain apostrophes, if it has both kinds of quote: GitHub then shows it with a backslash
+     * before each apostrophe, which spoils its text, or an attribute that's in them.
+     */
+    static String withoutApostrophes(String svg) {
+        if (svg.indexOf('\'') < 0 || svg.indexOf('"') < 0) {
+            return svg;
+        }
+        return PART.matcher(svg).replaceAll(part -> Matcher.quoteReplacement(
+                part.group(2) != null ? part.group().replace("'", "&#39;")
+                        : part.group(1) == null ? part.group()
+                        : QUOTED.matcher(part.group()).replaceAll(value -> {
+                            String inside = value.group().substring(1, value.group().length() - 1);
+                            return Matcher.quoteReplacement('"' + inside.replace("\"", "&quot;").replace("'", "&#39;") + '"');
+                        })));
     }
 
     /** The PNG rendering of {@code svg}, or empty if it can't be parsed or rendered (the SVG is still shown). */

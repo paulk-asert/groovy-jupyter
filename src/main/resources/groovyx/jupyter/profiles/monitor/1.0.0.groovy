@@ -399,8 +399,7 @@ class MonitorPanel {
 
     synchronized String svg(String note) {
         def places = [6, 166, 380, 489]
-        def escape = { GroovyDisplays.escape(it.toString()).replace("'", '&#39;') } // GitHub would put a backslash before it
-        def text = { x, y, words, more = '' -> "<text x=\"$x\" y=\"$y\"$more>${escape(words)}</text>" }
+        def text = { x, y, words, more = '' -> "<text x=\"$x\" y=\"$y\"$more>${GroovyDisplays.escape(words.toString())}</text>" }
         def lines = rows()
         int height = lines ? 60 + lines.size() * ROW : 26
         def body = lines.withIndex().collect { row, i ->

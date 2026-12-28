@@ -253,6 +253,20 @@ class NotebookTest {
 
     /** Its frames are done side by side, but jsvg can't meet several new fonts at once. */
     @Test
+    void anSvgWithBothKindsOfQuoteLosesItsApostrophes() {
+        String same = "<svg width='4'><text>it's</text></svg>";
+        assertEquals(same, SvgRaster.withoutApostrophes(same)); // GitHub shows these as they are
+        assertEquals("<svg a=\"it&#39;s\" b=\"say &quot;$1&quot; > \\\"><!-- it's --><text>it&#39;s</text><style><![CDATA[a'b]]></style></svg>",
+                SvgRaster.withoutApostrophes("<svg a=\"it's\" b='say \"$1\" > \\'><!-- it's --><text>it's</text><style><![CDATA[a'b]]></style></svg>"));
+        String big = "<svg w=\"1\">" + "<path d='M0 0' s=\"x\"/>it's".repeat(200_000) + "</svg>";
+        assertFalse(SvgRaster.withoutApostrophes(big).contains("'"));
+        String wide = "<svg " + "a='1' b=\"2\" ".repeat(100_000) + "/>";
+        assertFalse(SvgRaster.withoutApostrophes(wide).contains("'"));
+        String broken = "<svg a=\"1\"><text>it's <b";
+        assertEquals("<svg a=\"1\"><text>it&#39;s <b", SvgRaster.withoutApostrophes(broken));
+    }
+
+    @Test
     void saveGifTakesManySvgsWithText(@TempDir Path dir) throws Exception {
         List<String> frames = IntStream.range(0, 200).mapToObj(i -> "<svg xmlns='http://www.w3.org/2000/svg' width='30' height='20'>"
                 + "<text x='1' y='15' font-size='" + (8 + i / 10.0) + "'>" + i + "</text></svg>").toList();

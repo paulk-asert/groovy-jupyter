@@ -65,9 +65,11 @@ final class SvgFallbackRenderer extends Renderer {
         if (shown != value && !(shown instanceof DisplayData) && data != null && data.hasDataForType(PNG)) {
             data.putText(String.valueOf(value)); // says more than an image's own toString()
         }
-        if (data != null && !data.hasDataForType(PNG)
-                && data.getData(MIMEType.IMAGE_SVG) instanceof CharSequence svg) {
-            Notebook.putPngCopy(data, svg.toString());
+        if (data != null && data.getData(MIMEType.IMAGE_SVG) instanceof CharSequence svg) {
+            data.putData(MIMEType.IMAGE_SVG, SvgRaster.withoutApostrophes(svg.toString()));
+            if (!data.hasDataForType(PNG)) {
+                Notebook.putPngCopy(data, svg.toString());
+            }
         }
         return data;
     }
