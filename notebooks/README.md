@@ -39,7 +39,7 @@ which they say at the top.
 |---|---|---|
 | [whisky](whisky.ipynb) | Clustering Scotch whiskies by flavour with Smile, and GINQ | 25+ |
 | [whisky-matrix](whisky-matrix.ipynb) | The same with Matrix's tables and charts | 25+ |
-| [whisky-jitnn](whisky-jitnn.ipynb) | k-means, PCA, t-SNE and an autoencoder with jitNN | 22+ |
+| [whisky-jitnn](whisky-jitnn.ipynb) | k-means, PCA, t-SNE and an autoencoder with jitNN, then a map with anchors, and what its groups taste like | 22+ |
 | [whisky-flink](whisky-flink.ipynb) | k-means written with Apache Flink, SQL included, and an animation of it at work | 17+ |
 | [whisky-wayang](whisky-wayang.ipynb) | k-means with Apache Wayang, which runs it on Java streams or Apache Spark, and two checkboxes to choose | 17+ |
 | [whisky-iceberg](whisky-iceberg.ipynb) | An Apache Iceberg table that remembers its past: a bad SQL update, seen and undone, with Spark 4.1 beside it | 17+ |
