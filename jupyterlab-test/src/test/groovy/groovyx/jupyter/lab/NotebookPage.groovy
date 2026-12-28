@@ -35,6 +35,9 @@ class NotebookPage extends Page {
         completions(wait: true) { $('.jp-Completer:not(.lm-mod-hidden) .jp-Completer-match') }
         sliderHandle(wait: true) { $('.noUi-handle') }
         sliderValue { $('.widget-readout') }
+        canvas(wait: true) { $('.jp-Notebook canvas') }
+        clearButton(wait: true) { $('.jp-Notebook button', text: 'Clear') }
+        hiddenBox(required: false) { $('.widget-text input') }
         debuggerButton(wait: true) { $('.jp-DebuggerBugButton:not([aria-disabled="true"])') }
         debuggerTab(wait: true) { $('.jp-SideBar.jp-mod-right .lm-TabBar-tab[data-id="jp-debugger-sidebar"]') }
         callStack(required: false) { $('.jp-DebuggerCallstack') }

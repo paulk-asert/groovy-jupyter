@@ -472,6 +472,48 @@ class KernelProtocolTest {
     }
 
     @Test
+    void aPadGivesItsStrokes() {
+        String id = execute("profile 'widgets'\ninteract('<b>': pad(size: 80, strokes: [[[1, 2], [3, 4]]])) { strokes -> strokes.sum { it.size() } }", false, false);
+        assertEquals("ok", status(reply(id)));
+        String box = null;
+        String output = null;
+        String canvas = null;
+        for (Msg message : published(id)) {
+            if (message.type().equals("comm_open")) {
+                JsonObject state = message.content().getAsJsonObject("data").getAsJsonObject("state");
+                switch (state.get("_model_name").getAsString()) {
+                    case "TextModel" -> {
+                        box = message.content().get("comm_id").getAsString();
+                        assertEquals("[[[1,2],[3,4]]]", state.get("value").getAsString());
+                    }
+                    case "OutputModel" -> {
+                        String outputs = state.get("outputs").toString();
+                        if (outputs.contains("drawing pad")) {
+                            canvas = state.getAsJsonArray("outputs").get(0).getAsJsonObject().getAsJsonObject("data").get("text/html").getAsString();
+                        } else {
+                            output = message.content().get("comm_id").getAsString();
+                            assertTrue(outputs.contains("\"text/plain\":\"2\""), outputs);
+                        }
+                    }
+                    default -> {
+                        // layouts and the boxes around it all
+                    }
+                }
+            }
+        }
+        assertTrue(canvas.contains("<canvas width=\"80\" height=\"80\""), canvas);
+        assertTrue(canvas.contains(">&lt;b></div>"), canvas);
+        for (String[] each : new String[][]{{"[[[5,5]],[[6,6],[7,7]]]", "3"}, {"[]", "null"}}) {
+            String drawn = send("comm_msg", "{\"comm_id\":\"" + box + "\",\"data\":{\"method\":\"update\",\"state\":{\"value\":\"" + each[0] + "\"}}}");
+            Msg update = published(drawn).stream().filter(m -> m.type().equals("comm_msg")).findFirst().orElseThrow();
+            assertEquals(output, update.content().get("comm_id").getAsString());
+            String outputs = update.content().getAsJsonObject("data").getAsJsonObject("state").get("outputs").toString();
+            assertFalse(outputs.contains("error"), outputs);
+            assertTrue(each[1].equals("null") || outputs.contains("\"text/plain\":\"" + each[1] + "\""), outputs);
+        }
+    }
+
+    @Test
     void interactLeavesSomethingToSeeWithoutWidgets() {
         assertEquals("ok", status(reply(execute("profile 'widgets'", false, false))));
         String svg = "\"<svg xmlns='http://www.w3.org/2000/svg' width='${n * 10}' height='20'><rect width='9' height='9'/></svg>\"";

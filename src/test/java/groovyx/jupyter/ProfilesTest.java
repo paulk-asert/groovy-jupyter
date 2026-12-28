@@ -156,7 +156,7 @@ class ProfilesTest {
     void sparkFlinkAndTheRestCheckTheirNamesBeforeDownloading() {
         evaluator.getProfiles().searchPath().clear();
         for (String[] each : new String[][]{{"spark", "spark"}, {"spark-connect", "spark"}, {"flink", "flink"}, {"wayang", "wayang"}, {"duckdb", "duckdb"}, {"datafusion", "datafusion"}, {"iceberg", "iceberg"}, {"sedona", "sedona"}, {"jitllm", "jitllm"}, {"imagej", "ij"},
-                {"widgets", "slider"}, {"widgets", "interact"}, {"python", "python"}, {"plotly", "displayPlotly"}, {"jfreechart", "chartPicture"},
+                {"widgets", "slider"}, {"widgets", "pad"}, {"widgets", "interact"}, {"python", "python"}, {"plotly", "displayPlotly"}, {"jfreechart", "chartPicture"},
                 {"slf4j-fallback", "logLevel"}, {"xml", "xml"}, {"monitor", "monitor"}}) {
             evaluator.eval(each[1] + " = 'mine'");
             String message = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile '" + each[0] + "'")).getMessage();

@@ -331,7 +331,19 @@ interact(n: 1..25, squared: true) { n, squared -> squared ? n * n : n }
 
 A range is a slider, a boolean a checkbox, a list a dropdown and a string a text box;
 `slider(5, 1..25)` is a slider that starts at 5. What the closure returns, prints or displays
-replaces what it showed before. The [splines](../notebooks/splines.ipynb) notebook has some to try.
+replaces what it showed before.
+
+`pad()` (from 0.9.0) is somewhere to draw, with the mouse, a pen or a finger. The closure gets the strokes, each a list of the
+`[x, y]` points the pen went through, and runs again each time it's lifted:
+
+```groovy
+interact(drawing: pad(size: 250, pen: 20)) { strokes -> "${strokes.size()} strokes" }
+```
+
+It can start with a drawing: `pad(strokes: [[[10, 10], [90, 90]]])`.
+
+The [splines](../notebooks/splines.ipynb) notebook has some sliders to try, and
+[handwriting](../notebooks/handwriting.ipynb) has a pad.
 
 ![Dragging a slider changes how many rows a table has](../demos/slider.gif)
 

@@ -57,7 +57,7 @@ profiles()   // what's available and what's loaded, as a table
 | `datafusion` | [Apache DataFusion](https://datafusion.apache.org/) as `datafusion`: `datafusion.rows 'select ...'` shows a table (macOS and Linux; see [DataFusion](#datafusion)) |
 | `iceberg` | [Apache Iceberg](https://iceberg.apache.org/) as `iceberg`: tables in a folder that remember their past, made from lists of maps, with `iceberg.create`, `rows`, `update` and `history` (see [Iceberg](#iceberg)) |
 | `sedona` | [Apache Sedona](https://sedona.apache.org/) as `sedona`: Spark SQL for places, and `sedona.map` to draw them (see [Sedona](#sedona)) |
-| `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
+| `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes, and a pad to draw on: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
 | `python` | Experimental: `%%python` cells, `python(...)` and `fromPython(...)`, run by your own Python inside the kernel (see [Python](#python)) |
 | `monitor` | How busy the machine and the kernel are, as `monitor`: CPU, memory and GPU, as a table, a live panel, or charts for some code (see [Monitoring](#monitoring)) |

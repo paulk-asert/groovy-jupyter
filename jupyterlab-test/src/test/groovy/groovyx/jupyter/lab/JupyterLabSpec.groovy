@@ -71,6 +71,38 @@ class JupyterLabSpec extends GebReportingSpec {
         waitFor { rows() == notebook.sliderValue.text() as int }
     }
 
+    def 'drawing on a pad runs its code with the strokes'() {
+        given:
+        def notebook = open('pad', "profile 'widgets'", '''\
+            interact(drawing: pad(size: 200, strokes: [[[0, 0], [9, 9]]])) { strokes ->
+                strokes.collect { "from ${it[0]} to ${it[-1]}" }.join(', ') ?: 'nothing'
+            }'''.stripIndent())
+        2.times { notebook.run(it) }
+        def result = { notebook.cells[1].find('pre')*.text().join(' ') }
+
+        expect:
+        waitFor { result().contains('from [0, 0] to [9, 9]') }
+        !notebook.hiddenBox.displayed
+
+        when:
+        notebook.clearButton.click()
+
+        then:
+        waitFor { result().contains('nothing') }
+
+        when: 'from the middle'
+        interact { dragAndDropBy(notebook.canvas, 60, 0) }
+
+        then:
+        waitFor { result() ==~ /(?s).*from \[(99|100|101), (99|100|101)\] to \[1(59|60|61), (99|100|101)\].*/ }
+
+        when: 'a second stroke'
+        interact { dragAndDropBy(notebook.canvas, 0, 40) }
+
+        then:
+        waitFor { result().count('from') == 2 }
+    }
+
     def 'Tab completes a name from an earlier cell'() {
         given:
         def notebook = open('completion', "greeting = 'hello'; greetings = [greeting] * 3", 'greet')
