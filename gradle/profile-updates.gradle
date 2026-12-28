@@ -69,12 +69,16 @@ def checks = [
 checks.each { task, check -> tasks.register(task) {
     description = check[0]
     group = 'help'
+    // for a module worked out at run time, one of its group's that's always there
+    def usual = ['org.tribuo': 'tribuo-core', 'org.apache.sedona': 'sedona-spark-shaded-4.1_2.13', 'sh.almond': 'ammonite-scalapy_2.13',
+                 'me.shadaj': 'scalapy-core_2.13', 'io.github.beehive-lab': 'tornado-api']
     // later releases that don't suit, by the user and dependency they're for
     def held = [
             (/dl4j org\.(bytedeco|slf4j):.*/)        : "the versions DL4J's own release uses",
             (/candles-beakerx .*/)                   : 'the notebook is as it was written for BeakerX',
             (/(tribuo|neural-engine) com\.microsoft\.onnxruntime:.*/): 'from 1.29 it sends usage events to Microsoft by default',
             (/wayang (?!org\.apache\.wayang:).*/)     : 'what this Wayang works with',
+            (/(iceberg|wayang) com\.fasterxml\.jackson\.core:.*/): 'a Spark loaded later refuses 2.22',
             (/spark net\.java\.dev\.jna:.*/)         : "the python profile's, to share it",
             (/datafusion org\.apache\.arrow:.*/)      : 'what this DataFusion works with',
             (/iceberg (?!org\.apache\.iceberg:|org\.xerial:sqlite-jdbc).*/): 'what this Iceberg works with, and Spark beside it',
@@ -86,9 +90,8 @@ checks.each { task, check -> tasks.register(task) {
         def users = new TreeMap<List<String>, Set<String>>({ a, b -> a.join(' ') <=> b.join(' ') } as Comparator)
         def scan = { String code, String user ->
             def found = code.findAll(/@Grab\(['"]([\w.-]+):([\w.-]+):([\w.-]+)/) { it.tail() } +
-                    // for a module worked out at run time, one of its group's that's always there
                     code.findAll(/group: '([\w.-]+)', module: (?:'([\w.-]+)'|[^,]+), version: '([\w.-]+)'/) {
-                        [it[1], it[2] ?: ['org.tribuo': 'tribuo-core', 'org.apache.sedona': 'sedona-spark-shaded-4.1_2.13'][it[1]] ?: 'tornado-api', it[3]]
+                        [it[1], it[2] ?: usual[it[1]] ?: 'UNKNOWN', it[3]]
                     } +
                     // the wayang profile's solo('group', 'version', 'module', ...), of which one module will do
                     code.findAll(/solo\('([\w.-]+)', '([\w.-]+)', '([\w.-]+)'/) { [it[1], it[3], it[2]] } +
