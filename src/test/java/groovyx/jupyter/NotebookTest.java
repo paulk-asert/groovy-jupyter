@@ -251,6 +251,14 @@ class NotebookTest {
         assertEquals(30, gif.frames().get(2).getWidth());
     }
 
+    /** Its frames are done side by side, but jsvg can't meet several new fonts at once. */
+    @Test
+    void saveGifTakesManySvgsWithText(@TempDir Path dir) throws Exception {
+        List<String> frames = IntStream.range(0, 200).mapToObj(i -> "<svg xmlns='http://www.w3.org/2000/svg' width='30' height='20'>"
+                + "<text x='1' y='15' font-size='" + (8 + i / 10.0) + "'>" + i + "</text></svg>").toList();
+        assertEquals(200, Gif.read(Notebook.saveGif(dir.resolve("text.gif"), frames, 50)).frames().size());
+    }
+
     @Test
     void saveGifFromACellWithATimeForEachFrame(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("cell.gif");

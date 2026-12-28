@@ -93,8 +93,11 @@ final class SvgRaster {
         });
     }
 
-    /** {@code svg} drawn at {@code scale} times its size, or empty if it can't be parsed or rendered. */
-    static Optional<BufferedImage> image(String svg, int scale) {
+    /**
+     * {@code svg} drawn at {@code scale} times its size, or empty if it can't be parsed or rendered. One at a time, as
+     * jsvg remembers the fonts it's used in a map that isn't safe for several threads, and {@code saveGif} has many.
+     */
+    static synchronized Optional<BufferedImage> image(String svg, int scale) {
         try {
             SVGDocument doc = new SVGLoader().load(
                     new ByteArrayInputStream(svg.getBytes(StandardCharsets.UTF_8)), null, CONTEXT);
