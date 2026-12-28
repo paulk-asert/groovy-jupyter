@@ -1,0 +1,5 @@
+digits.csv.gz: optdigits.tes from "Optical Recognition of Handwritten Digits" (gzipped here)
+E. Alpaydin and C. Kaynak, 1998, UCI Machine Learning Repository, https://doi.org/10.24432/C50P49
+Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Each line is an 8 by 8 picture, row by row, with 0 for white and 16 for black, and then which digit it is.
