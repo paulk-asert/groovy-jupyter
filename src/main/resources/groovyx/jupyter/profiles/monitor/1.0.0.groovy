@@ -209,7 +209,7 @@ class MonitorSource {
         asked = now
         def counters = windows?.read(patient)
         Map<String, Object> reading = [time     : java.time.LocalTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS),
-                                       cpu      : load >= 0 ? percent(load * 100) : null, // NaN or negative when it isn't known
+                                       cpu      : cpu(load),
                                        kernelCpu: time >= 0 ? percent(kernel) : null,
                                        memory   : gb(memoryUsed()), kernelMemory: gb(counters ? counters.kernelMemory : kernelMemory()), heap: gb(heap.heapMemoryUsage.used)]
         reading + gpu(counters)
@@ -312,6 +312,12 @@ class MonitorSource {
         text
     }
 
+    /**
+     * Null for NaN or a negative, when it isn't known, and for nothing at all, which can't be so while this runs: it's what
+     * the JDK says when it's asked again before the system has counted any more, as a Mac may not have for half a second.
+     */
+    static Double cpu(double load) { load > 0 ? percent(load * 100) : null }
+
     private static Double percent(double value) { Math.min(100d, Math.max(0d, value)).round(1) }
 
     static Double gb(Long bytes) { bytes == null ? null : (bytes / GB).toDouble().round(2) }
@@ -322,6 +328,7 @@ class MonitorPanel {
     static final int POINTS = 120
     private static final int WIDTH = 200
     private static final int HEIGHT = 24
+    private static final int ROW = 32
     private final String id = UUID.randomUUID().toString()
     private final MonitorSource source
     private final int keep // the latest so many readings, or 0 for all of them
@@ -338,10 +345,16 @@ class MonitorPanel {
         if (keep && readings.size() > keep) readings.remove(0)
     }
 
-    synchronized void draw(String note) {
+    /** A table in the page's own colours, or a picture to keep, as GitHub and untrusted notebooks leave charts out of a table. */
+    synchronized void draw(String note, boolean picture = false) {
         def kernel = org.dflib.jjava.jupyter.kernel.BaseKernel.notebookKernel()
         def data = new org.dflib.jjava.jupyter.kernel.display.DisplayData(text(note))
-        data.putHTML(html(note))
+        if (picture) {
+            data.putSVG(svg(note))
+            data = kernel.renderer.render(data) // which adds a PNG
+        } else {
+            data.putHTML(html(note))
+        }
         data.setDisplayId(id)
         if (shown) {
             kernel.getIO().display.updateDisplay(data)
@@ -375,15 +388,33 @@ class MonitorPanel {
 
     synchronized String html(String note) {
         def body = rows().collect { row ->
-            '<tr>' + [GroovyDisplays.escape(row.name), chart(row.name, row.values, row.max), row.now, row.most]
+            def chart = "<svg width=\"$WIDTH\" height=\"$HEIGHT\" role=\"img\" aria-label=\"${GroovyDisplays.escape(row.name)} over time\" style=\"display:block\">" +
+                    chart(row.values, row.max) + '</svg>'
+            '<tr>' + [GroovyDisplays.escape(row.name), chart, row.now, row.most]
                     .collect { "<td style=\"text-align:left;white-space:nowrap\">$it</td>" }.join() + '</tr>'
         }.join()
         def head = ['', 'Over time', 'Latest', 'Most'].collect { "<th style=\"text-align:left\">$it</th>" }.join()
         (body ? "<table><thead><tr>$head</tr></thead><tbody>$body</tbody></table>" : '') + "<small>${GroovyDisplays.escape(note)}</small>"
     }
 
+    synchronized String svg(String note) {
+        def places = [6, 166, 380, 489]
+        def text = { x, y, words, more = '' -> "<text x=\"$x\" y=\"$y\"$more>${GroovyDisplays.escape(words.toString())}</text>" }
+        def lines = rows()
+        int height = lines ? 60 + lines.size() * ROW : 26
+        def body = lines.withIndex().collect { row, i ->
+            int top = 32 + i * ROW
+            (i % 2 ? "<rect x=\"0\" y=\"$top\" width=\"600\" height=\"$ROW\" fill=\"#f5f5f5\"/>" : '') +
+                    text(places[0], top + 21, row.name) + text(places[2], top + 21, row.now) + text(places[3], top + 21, row.most) +
+                    "<g transform=\"translate(${places[1]} ${top + 4})\">${chart(row.values, row.max)}</g>"
+        }.join()
+        def head = lines ? [1: 'Over time', 2: 'Latest', 3: 'Most'].collect { i, name -> text(places[i], 21, name, ' font-weight="bold"') }.join() : ''
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"600\" height=\"$height\" viewBox=\"0 0 600 $height\" font-family=\"Helvetica, Arial, sans-serif\" font-size=\"13\" fill=\"#222\">" +
+                "<rect width=\"600\" height=\"$height\" fill=\"white\"/>" + head + body + text(places[0], height - 9, note, ' font-size="12"') + '</svg>'
+    }
+
     /** From nothing to all there is, so that a high line means nearly full. */
-    private static String chart(String name, List<Double> values, double max) {
+    private static String chart(List<Double> values, double max) {
         // the most in each part, so that a short burst in a long run still shows
         def points = values.size() <= POINTS ? values : (0..<POINTS).collect { i ->
             values.subList((i * values.size()).intdiv(POINTS) as int, ((i + 1) * values.size()).intdiv(POINTS) as int).findAll { it != null }.max()
@@ -402,9 +433,8 @@ class MonitorPanel {
         def marks = places.size() == 1 ? '' :
                 "<polygon points=\"${places[0][0]},$floor $line ${places[-1][0]},$floor\" fill=\"$blue\" fill-opacity=\"0.15\"/>" +
                         "<polyline points=\"$line\" fill=\"none\" stroke=\"$blue\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>"
-        "<svg width=\"$WIDTH\" height=\"$HEIGHT\" role=\"img\" aria-label=\"${GroovyDisplays.escape(name)} over time\" style=\"display:block\">" +
-                "<line x1=\"0\" y1=\"$floor\" x2=\"$WIDTH\" y2=\"$floor\" stroke=\"currentColor\" stroke-opacity=\"0.25\"/>" + marks +
-                "<circle cx=\"${places[-1][0]}\" cy=\"${places[-1][1]}\" r=\"3\" fill=\"$blue\"/></svg>"
+        "<line x1=\"0\" y1=\"$floor\" x2=\"$WIDTH\" y2=\"$floor\" stroke=\"#808080\" stroke-opacity=\"0.5\"/>" + marks +
+                "<circle cx=\"${places[-1][0]}\" cy=\"${places[-1][1]}\" r=\"3\" fill=\"$blue\"/>"
     }
 }
 
@@ -504,7 +534,7 @@ class MonitorSupport implements groovyx.jupyter.CellListener {
                 began.remove(mine)
                 if (!watching) end()
             }
-            mine.draw(String.format(Locale.ROOT, 'Ran for %.1f s, %.1f s of it stopped for garbage collection', seconds, stopped))
+            mine.draw(String.format(Locale.ROOT, 'Ran for %.1f s, %.1f s of it stopped for garbage collection', seconds, stopped), true)
             if (interrupted) Thread.currentThread().interrupt()
         }
     }

@@ -108,6 +108,7 @@ class MonitorProfileTest {
                     "PerformanceStatistics" = {"In use system memory (driver)"=0,"Device Utilization %"=46,"In use system memory"=3221225472}
                 ''').toString()"""));
         assertEquals("null", show("source.macGpu('') as String"));
+        assertEquals("[25.0, null, null, null]", show("[0.25d, 0d, -1d, Double.NaN].collect { source.cpu(it) }.toString()"));
         assertEquals("[gpu:35.0, memory:2.0, total:8.0, name:NVIDIA GeForce RTX 4070]",
                 show("source.nvidiaGpu('35, 2048, 8192, NVIDIA GeForce RTX 4070\\n').toString()"));
         assertEquals("[gpu:90.0, memory:3.0, total:48.0, name:A and 1 more]",
@@ -143,5 +144,8 @@ class MonitorProfileTest {
         assertTrue(html.contains("&lt;note&gt;"), html);
         assertFalse(html.contains("GPU"), html);
         assertTrue(html.split("<polyline points=\"")[1].split("\"")[0].split(" ").length <= 120, html);
+        String svg = show("panel.svg('<note>')");
+        assertTrue(svg.contains(",3.0 ") && svg.contains(">100%</text>") && svg.contains("&lt;note&gt;"), svg);
+        assertEquals("true", show("new groovy.xml.XmlSlurper().parseText(panel.svg(\"it's <&> that\")).name() == 'svg'"));
     }
 }
