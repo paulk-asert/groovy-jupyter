@@ -88,7 +88,7 @@ checks.each { task, check -> tasks.register(task) {
             def found = code.findAll(/@Grab\(['"]([\w.-]+):([\w.-]+):([\w.-]+)/) { it.tail() } +
                     // for a module worked out at run time, one of its group's that's always there
                     code.findAll(/group: '([\w.-]+)', module: (?:'([\w.-]+)'|[^,]+), version: '([\w.-]+)'/) {
-                        [it[1], it[2] ?: it[1] == 'org.tribuo' ? 'tribuo-core' : 'tornado-api', it[3]]
+                        [it[1], it[2] ?: ['org.tribuo': 'tribuo-core', 'org.apache.sedona': 'sedona-spark-shaded-4.1_2.13'][it[1]] ?: 'tornado-api', it[3]]
                     } +
                     // the wayang profile's solo('group', 'version', 'module', ...), of which one module will do
                     code.findAll(/solo\('([\w.-]+)', '([\w.-]+)', '([\w.-]+)'/) { [it[1], it[3], it[2]] } +

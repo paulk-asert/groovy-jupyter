@@ -31,7 +31,7 @@ profiles()   // what's available and what's loaded, as a table
 
 | Profile | What it sets up |
 |---|---|
-| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. `spark:4.1` is for [Iceberg](#iceberg), and `spark:3.5` for [Wayang](#wayang) |
+| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. `spark:4.1` is for [Iceberg](#iceberg) and [Sedona](#sedona), and `spark:3.5` for [Wayang](#wayang) |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (see [Flink](#flink)) |
 | `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (see [Wayang](#wayang)) |
@@ -56,6 +56,7 @@ profiles()   // what's available and what's loaded, as a table
 | `duckdb` | [DuckDB](https://duckdb.org/) as `duckdb`, a Groovy `Sql` on an in-memory database: `duckdb.rows 'select ...'` shows a table |
 | `datafusion` | [Apache DataFusion](https://datafusion.apache.org/) as `datafusion`: `datafusion.rows 'select ...'` shows a table (macOS and Linux; see [DataFusion](#datafusion)) |
 | `iceberg` | [Apache Iceberg](https://iceberg.apache.org/) as `iceberg`: tables in a folder that remember their past, made from lists of maps, with `iceberg.create`, `rows`, `update` and `history` (see [Iceberg](#iceberg)) |
+| `sedona` | [Apache Sedona](https://sedona.apache.org/) as `sedona`: Spark SQL for places, and `sedona.map` to draw them (see [Sedona](#sedona)) |
 | `widgets` | ipywidgets' sliders, checkboxes, dropdowns and text boxes: `interact(n: 1..25) { n -> ... }` (see [Display](display.md#widgets)) |
 | `plotly` | Plotly charts, 3D ones included: `displayPlotly(traces, layout, config)` (see [Display](display.md#plotly-charts)) |
 | `python` | Experimental: `%%python` cells, `python(...)` and `fromPython(...)`, run by your own Python inside the kernel (see [Python](#python)) |
@@ -382,6 +383,43 @@ The [whisky-iceberg](../notebooks/whisky-iceberg.ipynb) notebook spoils a table 
 Others can use the folder too. Its catalog is an SQLite file, which PyIceberg opens with
 `load_catalog('iceberg', type='sql', uri='sqlite:////path/to/lake/catalog.db', warehouse='file:///path/to/lake')`. DuckDB can read a table:
 `duckdb.rows "select * from iceberg_scan(${iceberg.metadata('whisky')})"`.
+
+## Sedona
+
+[Apache Sedona](https://sedona.apache.org/) adds places to Spark's SQL: points, lines and areas, with functions for distances, overlaps and joins by where things are.
+It needs Spark 4.1 or 3.5, as it has no build for a later Spark yet:
+
+```groovy
+profile 'spark:4.1', 'sedona'
+sedona.table 'towns', [[name: 'Oban', lon: -5.47, lat: 56.41], [name: 'Wick', lon: -3.09, lat: 58.44]]
+spark.rows "select name, ST_DistanceSphere(geometry, ST_Point(-3.19, 55.95)) / 1000 as km from towns"
+sedona.map 'towns', label: 'name'
+```
+
+| | |
+|---|---|
+| `sedona.table name, rows` | makes a table for SQL from a list of maps or records, with a `geometry` column from their `lon` and `lat`. For other names: `lon: 'x', lat: 'y'` |
+| `sedona.read name, file` | makes one from a GeoJSON, Shapefile, GeoPackage or GeoParquet file |
+| `sedona.map layer` | draws a table, by name, or a query, a DataFrame or rows. `.add(layer)` puts another on top |
+
+Both `table` and `read` give the DataFrame too. A map's options:
+
+| Option | What it does |
+|---|---|
+| `colour` (or `color`) | colors a layer's shapes by a column, with a key: shades for numbers, or up to eight colors for names. Or one CSS color for them all |
+| `size` | the radius of a layer's points in pixels, or a column, to make their areas match it |
+| `label` | a column to name the shapes by, where there's room |
+| `width`, `title` | for the whole map, given to `sedona.map` |
+| `bounds` | `[west, south, east, north]`, to look closer |
+
+* **It works beside `iceberg`, and `wayang` with `spark:3.5`.** On its own, `profile 'sedona'` loads the Spark it needs.
+* **For distances in meters**, use `ST_DistanceSphere` between points. For other shapes, put them on a flat map first: `ST_Transform(geometry, 'EPSG:4326', 'EPSG:32630')`.
+* **Sedona looks up some coordinate systems online.** It knows longitude and latitude, web maps' `EPSG:3857` and UTM's grids (`EPSG:326` or `327`, then the zone) by itself. Without a
+  connection, it takes others written out, as `+proj=...`.
+* **Rasters need GeoTools**, which isn't included, as its license is the LGPL.
+* It downloads about 80 MB, on top of Spark. Maps are drawn with up to 20,000 shapes a layer.
+
+The [whisky-map](../notebooks/whisky-map.ipynb) notebook asks whether whisky from beside the sea tastes of it.
 
 ## Language models
 

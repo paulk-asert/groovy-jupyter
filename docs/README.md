@@ -76,7 +76,7 @@ Clojure share one session with Groovy, through Java's own `javax.script` (JSR 22
 
 ### Query files, tables and streams
 
-Profiles bring [SQL engines](profiles.md) into the kernel: DuckDB, Apache DataFusion, Spark and Flink. An [Apache Iceberg](profiles.md#iceberg) table
+Profiles bring [SQL engines](profiles.md) into the kernel: DuckDB, Apache DataFusion, Spark (with [Apache Sedona](profiles.md#sedona) for maps) and Flink. An [Apache Iceberg](profiles.md#iceberg) table
 remembers its past, so you can undo a mistake:
 
 ```groovy
