@@ -36,7 +36,7 @@ These pages describe the kernel in development, and say "from 0.8.0" of what isn
 ## Use it
 
 * [Display](display.md): tables, charts, pictures, animations, progress and widgets, and your variables and breakpoints
-* [Profiles](profiles.md): one line sets a session up for Spark, Flink, data frames, machine learning and more
+* [Profiles](profiles.md): one line sets a session up for Spark, Flink, maps, data frames, machine learning and more
 * [Coming from BeakerX](beakerx-migration.md): running BeakerX notebooks, or porting them
 * [Apache Zeppelin](zeppelin.md): using the kernel through Zeppelin's Jupyter bridge
 * [JVM flags](jvm-flags.md): the ones the kernel starts with, and adding your own
@@ -76,7 +76,7 @@ Clojure share one session with Groovy, through Java's own `javax.script` (JSR 22
 
 ### Query files, tables and streams
 
-Profiles bring [SQL engines](profiles.md) into the kernel: DuckDB, Apache DataFusion, Spark (with [Apache Sedona](profiles.md#sedona) for maps) and Flink. An [Apache Iceberg](profiles.md#iceberg) table
+Profiles bring [SQL engines](profiles.md) into the kernel: DuckDB, Apache DataFusion, Spark and Flink. An [Apache Iceberg](profiles.md#iceberg) table
 remembers its past, so you can undo a mistake:
 
 ```groovy
@@ -85,6 +85,14 @@ iceberg.create 'whisky', [[name: 'Ardbeg', smoky: 4], [name: 'Scapa', smoky: 1]]
 iceberg.update('whisky', [name: 'Scapa']) { it.smoky = 5 }
 iceberg.rollback 'whisky', iceberg.history('whisky')[0].snapshot
 ```
+
+### Put things on a map
+
+From 0.8.0, `profile 'spark:4.1', 'sedona'` adds places to Spark's SQL with [Apache Sedona](profiles.md#sedona): how far apart they are, what's inside
+what, and which is nearest. `sedona.map` draws the answers. The [whisky-map](../notebooks/whisky-map.ipynb) notebook finds out whether
+whisky tastes of where it's made:
+
+<img src="../demos/map.png" width="340" alt="A map of Scotland divided up by the nearest distillery, with darker areas where its whisky is smokier: the darkest are on Islay">
 
 ### Train a model, or ask one
 
