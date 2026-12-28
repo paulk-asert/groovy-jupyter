@@ -713,6 +713,9 @@ in `monitor.during`, which gives the code's result as well:
 * `monitor.now()` is a table of what's in use at the moment.
 * `monitor.readings` is what's been read so far, as a list of maps, to chart or save yourself.
 
+Three notebooks use it: [tornadoes](../notebooks/tornadoes.ipynb) compares the CPU with the GPU, [spark](../notebooks/spark.ipynb) keeps every core busy, and
+[jitllm](../notebooks/jitllm.ipynb) runs three sizes of language model.
+
 Each chart goes from nothing to all there is, so a high line means nearly full. "This kernel" for the CPU is a share of the whole machine: one busy
 thread on 12 cores is 8%. "Memory, this kernel" is all of the kernel's memory, where the heap is only Java's objects.
 
