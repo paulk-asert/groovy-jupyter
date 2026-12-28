@@ -1,1 +1,4 @@
-source: https://www.niss.org/sites/default/files/ScotchWhisky01.txt
+whisky.csv: https://www.niss.org/sites/default/files/ScotchWhisky01.txt
+distilleries.csv: where each distillery in whisky.csv is, by the item for it in Wikidata (https://www.wikidata.org), CC0
+britain.geojson: England, Scotland and Wales, simplified, from Natural Earth's 1:10m map units (https://www.naturalearthdata.com),
+  public domain. Rockall, about 370 km out in the Atlantic, is left out.

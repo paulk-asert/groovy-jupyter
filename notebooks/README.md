@@ -43,6 +43,7 @@ which they say at the top.
 | [whisky-flink](whisky-flink.ipynb) | k-means written with Apache Flink, SQL included, and an animation of it at work | 17+ |
 | [whisky-wayang](whisky-wayang.ipynb) | k-means with Apache Wayang, which runs it on Java streams or Apache Spark, and two checkboxes to choose | 17+ |
 | [whisky-iceberg](whisky-iceberg.ipynb) | An Apache Iceberg table that remembers its past: a bad SQL update, seen and undone, with Spark 4.1 beside it | 17+ |
+| [whisky-map](whisky-map.ipynb) | Does whisky taste of where it's made? Maps, distances from the sea and a tour of Islay with Apache Sedona, on Spark 4.1 | 17+ |
 | [whisky-jfreechart](whisky-jfreechart.ipynb) | If you like this whisky, try... Flavours as spider charts with JFreeChart, and groups with Hipparchus | 21+ |
 | [whisky-python](whisky-python.ipynb) | Experimental: Groovy and Python in one notebook, with a seaborn heatmap; needs Python with pandas, seaborn and SciPy, so not on Binder | 17+ |
 | [iris](iris.ipynb) | Classifying iris flowers with k-nearest neighbours, using Smile | 25+ |
