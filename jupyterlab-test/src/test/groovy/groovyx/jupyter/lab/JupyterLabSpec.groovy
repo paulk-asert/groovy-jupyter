@@ -132,8 +132,8 @@ class JupyterLabSpec extends GebReportingSpec {
 
         then: 'without the method'
         waitFor { notebook.listed.keySet() == ['people', 'rate'] as Set }
-        notebook.listed.rate == '0.25'
-        notebook.listed.people.contains('Ada')
+        waitFor { notebook.listed.rate == '0.25' }
+        waitFor { notebook.listed.people.contains('Ada') }
 
         when:
         notebook.run(1)
@@ -190,7 +190,7 @@ class JupyterLabSpec extends GebReportingSpec {
 
         then:
         waitFor { notebook.output(0).text() == '[11, 21]' }
-        !notebook.frames
+        waitFor { !notebook.frames }
 
         when: 'another cell calls it'
         notebook.start(1)
