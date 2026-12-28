@@ -395,7 +395,7 @@ class KernelProtocolTest {
         assertTrue(drawn.stream().skip(1).allMatch(m -> m.type().equals("update_display_data")), types(shown).toString());
         assertEquals(1, drawn.stream().map(m -> m.content().getAsJsonObject("transient")).distinct().count());
         assertTrue(drawn.get(1).content().getAsJsonObject("data").get("text/html").getAsString().contains("<polyline"), drawn.toString());
-        JsonObject last = drawn.get(drawn.size() - 1).content().getAsJsonObject("data"); // GitHub only shows a chart that's a picture
+        JsonObject last = drawn.get(drawn.size() - 1).content().getAsJsonObject("data"); // an untrusted notebook only shows a chart that's a picture
         assertTrue(last.get("image/svg+xml").getAsString().contains("<polyline"), last.toString());
         assertTrue(last.has("image/png") && !last.has("text/html"), last.toString());
         assertTrue(last.get("text/plain").getAsString().matches("(?s).*\nRan for [1-9]\\.\\d s.*"), last.toString()); // longer on a busy machine

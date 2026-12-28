@@ -345,7 +345,7 @@ class MonitorPanel {
         if (keep && readings.size() > keep) readings.remove(0)
     }
 
-    /** A table in the page's own colours, or a picture to keep, as GitHub and untrusted notebooks leave charts out of a table. */
+    /** A table in the page's own colours, or a picture to keep, as JupyterLab leaves charts out of a table in an untrusted notebook. */
     synchronized void draw(String note, boolean picture = false) {
         def kernel = org.dflib.jjava.jupyter.kernel.BaseKernel.notebookKernel()
         def data = new org.dflib.jjava.jupyter.kernel.display.DisplayData(text(note))
@@ -399,7 +399,8 @@ class MonitorPanel {
 
     synchronized String svg(String note) {
         def places = [6, 166, 380, 489]
-        def text = { x, y, words, more = '' -> "<text x=\"$x\" y=\"$y\"$more>${GroovyDisplays.escape(words.toString())}</text>" }
+        def escape = { GroovyDisplays.escape(it.toString()).replace("'", '&#39;') } // GitHub would put a backslash before it
+        def text = { x, y, words, more = '' -> "<text x=\"$x\" y=\"$y\"$more>${escape(words)}</text>" }
         def lines = rows()
         int height = lines ? 60 + lines.size() * ROW : 26
         def body = lines.withIndex().collect { row, i ->

@@ -147,5 +147,6 @@ class MonitorProfileTest {
         String svg = show("panel.svg('<note>')");
         assertTrue(svg.contains(",3.0 ") && svg.contains(">100%</text>") && svg.contains("&lt;note&gt;"), svg);
         assertEquals("true", show("new groovy.xml.XmlSlurper().parseText(panel.svg(\"it's <&> that\")).name() == 'svg'"));
+        assertEquals("false", show("panel.svg(\"it's\").contains(\"'\")"));
     }
 }

@@ -707,7 +707,7 @@ in `monitor.during`, which gives the code's result as well:
 
 ![Charts of CPU, memory and GPU use while a cell counts primes, then fills some memory](../demos/monitor.png)
 
-* `monitor.during { ... }` updates as the code runs, and leaves a picture of the whole run, which shows on GitHub too.
+* `monitor.during { ... }` updates as the code runs, and leaves a picture of the whole run, which still shows when the notebook is opened elsewhere, such as on GitHub.
 * `monitor.show()` is a panel that follows every cell from then on, until `monitor.stop()`. In JupyterLab, right-click it and choose
   "Create New View for Cell Output" to keep it beside the notebook. It pauses between cells.
 * `monitor.now()` is a table of what's in use at the moment.
