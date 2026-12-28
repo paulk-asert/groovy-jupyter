@@ -265,11 +265,22 @@ class MonitorSource {
 
     /** The whole machine's use of it, and this kernel's where the system says. */
     private Map<String, Object> gpu(Map<String, Object> counters) {
-        def found = counters?.name ? counters : system.startsWith('mac') ? macGpu(run('ioreg', '-r', '-d', '1', '-w', '0', '-c', 'IOAccelerator')) :
+        def found = counters?.name ? counters : system.startsWith('mac') ? settledMacGpu { run('ioreg', '-r', '-d', '1', '-w', '0', '-c', 'IOAccelerator') } :
                 nvidiaGpu(run('nvidia-smi', '--query-gpu=utilization.gpu,memory.used,memory.total,name', '--format=csv,noheader,nounits'))
         if (found?.name) gpuName = found.name
         if (found?.total) gpuTotal = found.total
         [gpu: found?.gpu] + (windows ? [kernelGpu: found?.kernelGpu] : [:]) + [gpuMemory: found?.memory]
+    }
+
+    /**
+     * macOS gives the use since anyone last asked, which is 0 if some other program did so a moment ago. So 0 is only believed if it's
+     * the answer again a little later.
+     */
+    static Map<String, Object> settledMacGpu(Closure<String> ask) {
+        def found = macGpu(ask())
+        if (found?.gpu != 0d) return found
+        Thread.sleep(120)
+        macGpu(ask()) ?: found
     }
 
     static Map<String, Object> macGpu(String ioreg) {
