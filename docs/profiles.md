@@ -278,9 +278,9 @@ context.estimatedMillis                             // how long Wayang expected 
 * **To force one engine**, leave the other out: `wayang.context(spark: true)`. The context is an ordinary `WayangContext`, and
   `new WayangContext().withPlugin(Java.basicPlugin())` works too.
 * **Checkboxes for the engines** take one line with the `widgets` profile: `interact(java: true, spark: true) { java, spark -> ... }`.
-* **To use Spark itself too**, load the version Wayang is for, in either order: `profile 'spark:3.5', 'wayang'` (from 0.8.0). They share one Spark. Wayang has no build
+* **To use Spark itself too**, load the version Wayang is for, in either order: `profile 'spark:3.5', 'wayang'`. They share one Spark. Wayang has no build
   for Spark 4, so it can't share a session with `spark:4.3` or `spark-connect`. Whichever loads second says so.
-* **It works beside `iceberg` and `datafusion`** (from 0.8.0). Load `python` after it, though, as Python's bridge takes its Scala from what's there.
+* **It works beside `iceberg` and `datafusion`.** Load `python` after it, though, as Python's bridge takes its Scala from what's there.
 * **Spark needs the same JVM flags** as the `spark` profile does. Without them, Wayang still runs on Java streams, and asking for Spark lists what's missing.
 * **Interrupting a cell stops its Spark jobs.**
 * **ML4all**, Wayang's machine learning library, is there too.
@@ -328,7 +328,7 @@ datafusion.rows 'select "Distillery", "Smoky" from whisky where "Smoky" > 3'
 * **It needs a JVM flag**, `--add-opens=java.base/java.nio=ALL-UNNAMED`, which is one of those that Spark needs. Without it, the profile says so before
   downloading anything.
 * **It's for macOS and Linux**, as its Java library has no Windows version. It downloads about 230 MB, for all four machines it supports.
-* **It can share a session with `spark`, `flink`, `duckdb` and, from 0.8.0, `wayang`.**
+* **It can share a session with `spark`, `flink`, `duckdb` and `wayang`.**
 
 The [rides-datafusion](../notebooks/rides-datafusion.ipynb) notebook watches how little of a file DataFusion reads, and gives it a function written in Groovy.
 
@@ -376,7 +376,7 @@ spark.rows "select * from iceberg.default.whisky version as of ${iceberg.history
 ```
 
 Spark has to come first, as it does there. Iceberg works beside Spark 4.3 too, but that Spark can't see the tables.
-From 0.8.0, Spark 3.5 can too, with Wayang beside them: `profile 'spark:3.5', 'iceberg', 'wayang'`.
+Spark 3.5 can see them, and Wayang can load beside it: `profile 'spark:3.5', 'iceberg', 'wayang'`.
 
 The [whisky-iceberg](../notebooks/whisky-iceberg.ipynb) notebook spoils a table with SQL, then puts it right.
 
@@ -702,7 +702,7 @@ logLevel('warn')                         // all back to quiet
 
 ## Monitoring
 
-*From 0.8.0.* `profile 'monitor'` shows how much of the CPU, memory and GPU is in use. It downloads nothing. To see what some code takes, put it
+`profile 'monitor'` shows how much of the CPU, memory and GPU is in use. It downloads nothing. To see what some code takes, put it
 in `monitor.during`, which gives the code's result as well:
 
 ![Charts of CPU, memory and GPU use while a cell counts primes, then fills some memory](../demos/monitor.png)

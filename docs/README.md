@@ -23,8 +23,8 @@ groovy-jupyter is an [Apache Groovy](https://groovy.apache.org/) kernel for [Jup
 cells, run them in any order, and keep the results, notes and charts beside the code, in one page you can share. If you know Java,
 you already know enough Groovy to start.
 
-These pages describe the kernel in development, and say "from 0.8.0" of what isn't released yet. Here are the
-[docs for 0.7.0](https://github.com/paulk-asert/groovy-jupyter/tree/v0.7.0/docs), the latest release.
+These pages describe the kernel in development, and say "from 0.9.0" of what isn't released yet. Here are the
+[docs for 0.8.0](https://github.com/paulk-asert/groovy-jupyter/tree/v0.8.0/docs), the latest release.
 
 ## Start here
 
@@ -88,7 +88,7 @@ iceberg.rollback 'whisky', iceberg.history('whisky')[0].snapshot
 
 ### Put things on a map
 
-From 0.8.0, `profile 'spark:4.1', 'sedona'` adds places to Spark's SQL with [Apache Sedona](profiles.md#sedona): how far apart they are, what's inside
+`profile 'spark:4.1', 'sedona'` adds places to Spark's SQL with [Apache Sedona](profiles.md#sedona): how far apart they are, what's inside
 what, and which is nearest. `sedona.map` draws the answers. The [whisky-map](../notebooks/whisky-map.ipynb) notebook finds out whether
 whisky tastes of where it's made:
 
@@ -156,7 +156,7 @@ The [rollercoaster](../notebooks/rollercoaster.ipynb) notebook builds a ride fro
 
 ### See what's going on
 
-From 0.8.0, JupyterLab lists [your variables](display.md#variables) beside the notebook. As an experiment, it also has
+JupyterLab lists [your variables](display.md#variables) beside the notebook. As an experiment, it also has
 [breakpoints](display.md#breakpoints), to pause a cell and go on a step at a time, or to stop where an error came from:
 
 ![A cell paused at a division by zero, showing that people is 0](../demos/errors.png)

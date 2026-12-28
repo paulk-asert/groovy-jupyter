@@ -32,13 +32,13 @@ Any library on Maven Central is a line away. If you know Java, you already know 
 * **Results you can see:** tables, charts, pictures, maths, [JavaFX charts and controls](docs/profiles.md#javafx), animations and
   progress bars, updated as a cell runs
 * **Any library:** `@Grab` it, or have a [profile](docs/profiles.md) set up Spark, data frames or machine learning in one line
-* **Maps** (from 0.8.0): [Apache Sedona](docs/profiles.md#sedona) answers questions about places in SQL, and draws the results.
+* **Maps:** [Apache Sedona](docs/profiles.md#sedona) answers questions about places in SQL, and draws the results.
   [Does whisky taste of where it's made?](notebooks/whisky-map.ipynb)
 * **Other languages alongside:** [Ruby, Scala, Kotlin, JavaScript and more](notebooks/babel.ipynb) in the same session, through Java's own scripting
   support (JSR 223)
 * **Notebooks that carry on:** variables, methods, classes and imports pass from cell to cell, and from other notebooks
 * **Clear errors:** the line of the cell that failed, and Groovy's power assertions
-* **A look inside** (from 0.8.0): [your variables](docs/display.md#variables) listed beside the notebook, [breakpoints](docs/display.md#breakpoints) as
+* **A look inside:** [your variables](docs/display.md#variables) listed beside the notebook, [breakpoints](docs/display.md#breakpoints) as
   an experiment, and [how hard the machine is working](docs/profiles.md#monitoring)
 
 Try it

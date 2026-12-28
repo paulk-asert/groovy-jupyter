@@ -231,7 +231,7 @@ anything see-through is drawn on white. The [constraints](../notebooks/constrain
 
 ## Variables
 
-*From 0.8.0.* JupyterLab can list your variables beside the notebook, and update the list after each cell. Click the bug button at the
+JupyterLab can list your variables beside the notebook, and update the list after each cell. Click the bug button at the
 top right of the notebook, then the bug at the right-hand edge of the window if the panel isn't open.
 
 ![The Variables panel beside a notebook, with a list of maps opened](../demos/variables.png)
@@ -247,7 +247,7 @@ installed before 0.8.0 needs installing again to get it. VS Code offers this for
 
 ## Breakpoints
 
-*From 0.8.0, and experimental.* With the debugger on (the bug button again), click to the left of a line's number for a red dot, then run
+*Experimental.* With the debugger on (the bug button again), click to the left of a line's number for a red dot, then run
 the cell. It pauses when it gets there, shows the variables at that point, and goes on when you say so.
 
 ![A cell paused at a breakpoint inside a method, with its variables and the calls that led there](../demos/breakpoints.png)
