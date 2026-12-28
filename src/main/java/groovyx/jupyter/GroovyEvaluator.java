@@ -115,7 +115,7 @@ public class GroovyEvaluator {
     private boolean inCell; // guarded by evalLock
     private final Profiles profiles = new Profiles(this);
     private final NotebookRunner notebookRunner = new NotebookRunner(this);
-    private Function<String, List<String>> cellRewriter; // set by rewriteCells
+    private final List<Function<String, List<String>>> cellRewriters = new CopyOnWriteArrayList<>(); // from rewriteCells
     private final Map<String, Object> profileHelpers = new ConcurrentHashMap<>(); // closures that profiles added, by name
 
     /** The evaluator running the current thread's cell, for cell-facing helpers such as {@code profile}. */
@@ -523,18 +523,31 @@ public class GroovyEvaluator {
      * {@code %%classpath}: {@code rewriter} gets the source of each later notebook cell
      * (not of profiles) and returns the Groovy to run instead, as one or more parts, each
      * compiled after the previous one ran. It must have no side effects, as it's also asked
-     * about cells still being typed; it may throw to reject a cell. Internal: there's no
-     * rewriter unless a profile sets one, and cells are then compiled just as written.
+     * about cells still being typed; it may throw to reject a cell. Of several, the first
+     * to change a cell has it, whatever another may have thrown. Internal: there's no
+     * rewriter unless a profile adds one, and cells are then compiled just as written.
      */
     public void rewriteCells(Function<String, List<String>> rewriter) {
-        if (cellRewriter != null) {
-            throw new IllegalStateException("another profile already rewrites this session's cells");
-        }
-        cellRewriter = rewriter;
+        cellRewriters.add(rewriter);
     }
 
     private List<String> cellParts(String source) {
-        return cellRewriter == null ? List.of(source) : cellRewriter.apply(source);
+        List<String> asIs = List.of(source);
+        RuntimeException refused = null;
+        for (Function<String, List<String>> rewriter : cellRewriters) {
+            try {
+                List<String> parts = rewriter.apply(source);
+                if (!asIs.equals(parts)) {
+                    return parts;
+                }
+            } catch (RuntimeException e) { // unless it's for another
+                refused = refused == null ? e : refused;
+            }
+        }
+        if (refused != null) {
+            throw refused;
+        }
+        return asIs;
     }
 
     /**

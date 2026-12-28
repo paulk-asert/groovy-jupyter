@@ -30,7 +30,7 @@ setting 'progress', "show how far a cell's Spark jobs are", choices: [true, fals
 
 // %%
 if ('wayang' in profiles().findAll { it.loaded }*.profile) {
-    throw new IllegalStateException("spark can't share a session with the wayang profile, which brings Spark 3.5. Restart the kernel to switch")
+    throw new IllegalStateException("Spark 4.3 can't share a session with the wayang profile, which has Spark 3.5. For both: profile 'spark:3.5'")
 }
 if ('spark-connect' in profiles().findAll { it.loaded }*.profile) {
     throw new IllegalStateException("spark can't share a session with the spark-connect profile: both bring " +
@@ -67,6 +67,10 @@ System.setProperty('org.sparkproject.io.netty.tryReflectionSetAccessible',
         System.getProperty('org.sparkproject.io.netty.tryReflectionSetAccessible', 'true'))
 System.setProperty('io.netty.tryReflectionSetAccessible',
         System.getProperty('io.netty.tryReflectionSetAccessible', 'true'))
+
+// %%
+// later than Spark asks for, and first, so that the python profile can share it
+groovy.grape.Grape.grab([classLoader: this.class.classLoader], [group: 'net.java.dev.jna', module: 'jna', version: '5.19.1'])
 
 // %%
 @Grab('org.apache.spark:spark-sql_2.13:4.3.0')

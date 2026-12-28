@@ -148,11 +148,17 @@ if (!System.getProperty('jna.encoding')) {
 pythonCommand = executable
 
 // %%
+// Spark 3.5, and so Wayang, are for an earlier Scala
+def older = profiles().any { it.profile == 'wayang' && it.loaded || it.profile == 'spark' && it.loaded.startsWith('3.5.') }
+def scala = older ? '2.12' : '2.13'
 // first, so that they win over the older ones the others ask for: Spark loaded afterwards has to share them
-@Grab('org.scala-lang:scala-library:2.13.18')
-@Grab('net.java.dev.jna:jna:5.19.1')
-@Grab('sh.almond:ammonite-scalapy_2.13:0.16.0')
-@Grab('me.shadaj:scalapy-core_2.13:0.5.2')
+groovy.grape.Grape.grab([classLoader: this.class.classLoader],
+        [group: 'org.scala-lang', module: 'scala-library', version: older ? '2.12.18' : '2.13.18'],
+        [group: 'net.java.dev.jna', module: 'jna', version: '5.19.1'],
+        [group: 'sh.almond', module: "ammonite-scalapy_$scala".toString(), version: '0.16.0'],
+        [group: 'me.shadaj', module: "scalapy-core_$scala".toString(), version: '0.5.2'])
+
+// %%
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import java.time.temporal.TemporalAccessor
@@ -330,7 +336,7 @@ try {
 } catch (UnsatisfiedLinkError | NoClassDefFoundError | ExceptionInInitializerError e) {
     if (!com.sun.jna.Platform.protectionDomain.codeSource?.location?.path?.contains('jna-5.19.1')) {
         throw new IllegalStateException("couldn't load Python, as this session already has another version of JNA, which something loaded " +
-                "earlier brought (Spark does). Restart the kernel and load profile 'python' first.", e)
+                "earlier brought. Restart the kernel and load profile 'python' first.", e)
     }
     throw new IllegalStateException("couldn't load $pythonCommand's shared library, ${System.getProperty('scalapy.python.library')}: is it for " +
             "this kernel's processor, ${System.getProperty('os.arch')}? Restart the kernel before trying another Python.", e)

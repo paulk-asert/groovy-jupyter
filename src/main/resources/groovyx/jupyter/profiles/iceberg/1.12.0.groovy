@@ -27,16 +27,13 @@
 // Its catalog is an SQLite file that PyIceberg and other tools can open too. It downloads about 90 MB.
 //
 // For SQL, load it with the Spark that Iceberg has a build for, and the tables are Spark's as well:
-//   profile 'spark:4.1', 'iceberg'
+//   profile 'spark:4.1', 'iceberg'           // or spark:3.5, to have Wayang too
 //   spark.rows 'select * from iceberg.default.whisky'
 
 // %% settings
 setting 'warehouse', 'the folder for the tables and their catalog: a temporary one if not given', live: true, initial: null
 
 // %%
-if ('wayang' in profiles().findAll { it.loaded }*.profile) {
-    throw new IllegalStateException("iceberg can't share a session with the wayang profile: they need different versions of Apache Parquet and Jackson. Restart the kernel to switch")
-}
 provides 'iceberg'
 profile 'slf4j-fallback:1.0.0'
 
@@ -45,9 +42,11 @@ Slf4jLogging.set('org.apache.hadoop.util.NativeCodeLoader', 'error') // it has n
 def solo = { String group, String version, String... modules ->
     modules.collect { [group: group, module: it, version: version, transitive: false] }
 }
-def forSpark = profiles().any { it.profile == 'spark' && it.loaded.startsWith('4.1.') }
+// 3.5 is Wayang's Spark too, whose own Parquet is earlier than Iceberg's
+def loaded = profiles().findAll { it.loaded }.collectEntries { [it.profile, it.loaded] }
+def forSpark = loaded.spark?.startsWith('4.1.') ? '4.1_2.13' : loaded.spark?.startsWith('3.5.') || loaded.wayang ? '3.5_2.12' : null
 // Iceberg's build for Spark has nearly everything in it, under names that don't clash with Spark's own
-def libraries = forSpark ? solo('org.apache.iceberg', '1.12.0', 'iceberg-spark-runtime-4.1_2.13') : (
+def libraries = forSpark ? solo('org.apache.iceberg', '1.12.0', "iceberg-spark-runtime-$forSpark".toString()) : (
         // what's needed for Parquet files in a local folder
         solo('org.apache.iceberg', '1.12.0', 'iceberg-core', 'iceberg-api', 'iceberg-common', 'iceberg-data', 'iceberg-parquet', 'iceberg-bundled-guava') +
         solo('org.apache.parquet', '1.17.1', 'parquet-hadoop', 'parquet-column', 'parquet-common', 'parquet-encoding',
@@ -601,7 +600,7 @@ setting 'warehouse', get: { lake.warehouse }, set: { lake.setWarehouse(it?.toStr
 iceberg = lake
 
 def sql = ''
-if (profiles().any { it.profile == 'spark' && it.loaded.startsWith('4.1.') } && binding.variables.spark != null) {
+if (profiles().any { it.profile == 'spark' && it.loaded =~ /^(4\.1|3\.5)\./ } && binding.variables.spark != null) {
     lake.shareWith(spark)
     sql = ", and spark.rows 'select * from iceberg.default.name' queries it"
 }

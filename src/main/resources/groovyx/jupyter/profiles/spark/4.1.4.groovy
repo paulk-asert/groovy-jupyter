@@ -32,7 +32,7 @@ setting 'progress', "show how far a cell's Spark jobs are", choices: [true, fals
 
 // %%
 if ('wayang' in profiles().findAll { it.loaded }*.profile) {
-    throw new IllegalStateException("spark can't share a session with the wayang profile, which brings Spark 3.5. Restart the kernel to switch")
+    throw new IllegalStateException("Spark 4.1 can't share a session with the wayang profile, which has Spark 3.5. For both: profile 'spark:3.5'")
 }
 if ('spark-connect' in profiles().findAll { it.loaded }*.profile) {
     throw new IllegalStateException("spark can't share a session with the spark-connect profile: both bring " +
@@ -74,6 +74,8 @@ System.setProperty('io.netty.tryReflectionSetAccessible',
         System.getProperty('io.netty.tryReflectionSetAccessible', 'true'))
 
 // %%
+// later than Spark asks for, and first, so that the python profile can share it
+groovy.grape.Grape.grab([classLoader: this.class.classLoader], [group: 'net.java.dev.jna', module: 'jna', version: '5.19.1'])
 // a later Hadoop than Spark 4.1 asks for, whose own can't read files on JDK 24 or later
 def hadoop = ['hadoop-client-api', 'hadoop-client-runtime']
 groovy.grape.Grape.grab([classLoader: this.class.classLoader, excludes: hadoop.collect { [group: 'org.apache.hadoop', module: it] }],

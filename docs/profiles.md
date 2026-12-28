@@ -31,7 +31,7 @@ profiles()   // what's available and what's loaded, as a table
 
 | Profile | What it sets up |
 |---|---|
-| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. `spark:4.1` is Spark 4.1, for [Iceberg](#iceberg) |
+| `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. `spark:4.1` is for [Iceberg](#iceberg), and `spark:3.5` for [Wayang](#wayang) |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (see [Flink](#flink)) |
 | `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (see [Wayang](#wayang)) |
@@ -210,7 +210,8 @@ A JDBC driver that a notebook grabs works with the bundled `groovy.sql.Sql`, as
 
 ## Spark
 
-`profile 'spark'` starts a Spark driver in the kernel, and `profile 'spark-connect'` connects to a server that has one. The
+`profile 'spark'` starts a Spark driver in the kernel, and `profile 'spark-connect'` connects to a server that has one. A session has one or the
+other, as their classes have the same names. The
 [spark](../notebooks/spark.ipynb) and [spark-connect](../notebooks/spark-connect.ipynb) notebooks show both.
 
 Interrupting a cell stops its queries on a Spark Connect server. For the `spark` profile:
@@ -276,8 +277,9 @@ context.estimatedMillis                             // how long Wayang expected 
 * **To force one engine**, leave the other out: `wayang.context(spark: true)`. The context is an ordinary `WayangContext`, and
   `new WayangContext().withPlugin(Java.basicPlugin())` works too.
 * **Checkboxes for the engines** take one line with the `widgets` profile: `interact(java: true, spark: true) { java, spark -> ... }`.
-* **It can't share a session with `spark` or `spark-connect`.** Wayang needs Spark 3.5, and those bring Spark 4. Whichever loads second says so.
-* **Nor with `datafusion` or `iceberg`**, which need later versions of the same libraries.
+* **To use Spark itself too**, load the version Wayang is for, in either order: `profile 'spark:3.5', 'wayang'` (from 0.8.0). They share one Spark. Wayang has no build
+  for Spark 4, so it can't share a session with `spark:4.3` or `spark-connect`. Whichever loads second says so.
+* **It works beside `iceberg` and `datafusion`** (from 0.8.0). Load `python` after it, though, as Python's bridge takes its Scala from what's there.
 * **Spark needs the same JVM flags** as the `spark` profile does. Without them, Wayang still runs on Java streams, and asking for Spark lists what's missing.
 * **Interrupting a cell stops its Spark jobs.**
 * **ML4all**, Wayang's machine learning library, is there too.
@@ -325,7 +327,7 @@ datafusion.rows 'select "Distillery", "Smoky" from whisky where "Smoky" > 3'
 * **It needs a JVM flag**, `--add-opens=java.base/java.nio=ALL-UNNAMED`, which is one of those that Spark needs. Without it, the profile says so before
   downloading anything.
 * **It's for macOS and Linux**, as its Java library has no Windows version. It downloads about 230 MB, for all four machines it supports.
-* **It can share a session with `spark`, `flink` and `duckdb`**, but not with `wayang`.
+* **It can share a session with `spark`, `flink`, `duckdb` and, from 0.8.0, `wayang`.**
 
 The [rides-datafusion](../notebooks/rides-datafusion.ipynb) notebook watches how little of a file DataFusion reads, and gives it a function written in Groovy.
 
@@ -372,7 +374,8 @@ spark.rows "update iceberg.default.whisky set smoky = 2 where name = 'Scapa'"
 spark.rows "select * from iceberg.default.whisky version as of ${iceberg.history('whisky')[0].snapshot}"
 ```
 
-Spark has to come first, as it does there. Iceberg works beside Spark 4.3 too, but that Spark can't see the tables. It can't share a session with `wayang`.
+Spark has to come first, as it does there. Iceberg works beside Spark 4.3 too, but that Spark can't see the tables.
+From 0.8.0, Spark 3.5 can too, with Wayang beside them: `profile 'spark:3.5', 'iceberg', 'wayang'`.
 
 The [whisky-iceberg](../notebooks/whisky-iceberg.ipynb) notebook spoils a table with SQL, then puts it right.
 
@@ -635,8 +638,7 @@ Python runs inside the kernel, through [almond](https://almond.sh/)'s Scala brid
 
 * A native package that crashes ends the session, Groovy's variables included.
 * Interrupting stops Python code between two of its steps, but not a long call into native code, or `time.sleep`.
-* With Spark, load `python` before `spark`, as Spark's older JNA library doesn't work on a Mac with Apple Silicon.
-* It can't be used with the `beakerx` profile, as both change how cells are read.
+* With Spark, load `python` before or after `spark`, but after `spark:3.5` or `wayang`, which need an earlier Scala. Before 0.8.0, load it before `spark`.
 * There's no Python completion, and only one Python per session.
 
 ## Logging

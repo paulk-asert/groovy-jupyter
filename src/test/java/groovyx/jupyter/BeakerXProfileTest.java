@@ -146,9 +146,13 @@ class BeakerXProfileTest {
     }
 
     @Test
-    void onlyOneProfileRewritesCells() {
-        evaluator.rewriteCells(List::of);
-        assertThrows(IllegalStateException.class, this::loadProfile);
+    void sharesASessionWithAnotherProfileThatRewritesCells() {
+        loadProfile();
+        evaluator.rewriteCells(source -> source.startsWith("%%shout") ? List.of("'" + source.substring(8).toUpperCase() + "'") : List.of(source));
+        assertEquals("HELLO", evaluator.eval("%%shout hello")); // which beakerx on its own would refuse
+        assertEquals(1970, evaluator.eval("%import java.time.LocalDate\nLocalDate.EPOCH.year"));
+        assertEquals(3, evaluator.eval("1 + 2"));
+        assertTrue(assertThrows(UnsupportedOperationException.class, () -> evaluator.eval("%%scala\n1")).getMessage().contains("%%scala"));
     }
 
     @Test

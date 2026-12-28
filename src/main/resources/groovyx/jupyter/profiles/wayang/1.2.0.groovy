@@ -25,22 +25,20 @@
 // Leave one out, or make it false, to have Wayang use the other. The context is an ordinary WayangContext, and
 // new WayangContext().withPlugin(Java.basicPlugin()) works too.
 //
+// To use Spark itself as well, load the one Wayang is for: profile 'spark:3.5', 'wayang'. They share it.
+//
 // It downloads about 280 MB. Wayang's own dependencies come to over 1 GB, with TensorFlow and the whole of three cloud providers' libraries.
 // This has what the Java and Spark platforms need, but reading from cloud storage, Kafka or Iceberg needs those as well.
 
 // %%
-def clash = ['spark', 'spark-connect'].find { name -> profiles().any { it.profile == name && it.loaded } }
+def loaded = profiles().findAll { it.loaded }.collectEntries { [it.profile, it.loaded] }
+def clash = ['spark', 'spark-connect'].find { it in loaded && !loaded[it].startsWith('3.5.') }
 if (clash) {
-    throw new IllegalStateException("wayang can't share a session with the $clash profile: Wayang needs Spark 3.5, which isn't " +
-            "the Spark that $clash brings. Restart the kernel to switch")
+    throw new IllegalStateException("wayang can't share a session with the $clash profile's Spark ${loaded[clash]}, as Wayang has no build for Spark 4. " +
+            "Restart the kernel, then for both: profile 'spark:3.5', 'wayang'")
 }
-if ('datafusion' in profiles().findAll { it.loaded }*.profile) {
-    throw new IllegalStateException("wayang can't share a session with the datafusion profile: they need different versions of Apache Arrow and Jackson. " +
-            'Restart the kernel to switch')
-}
-if ('iceberg' in profiles().findAll { it.loaded }*.profile) {
-    throw new IllegalStateException("wayang can't share a session with the iceberg profile: they need different versions of Apache Parquet and Jackson. " +
-            'Restart the kernel to switch')
+if ('python' in loaded && !('spark' in loaded)) {
+    throw new IllegalStateException("Wayang needs an earlier Scala than python loaded. Restart the kernel, then: profile 'wayang', 'python'")
 }
 provides 'wayang'
 profile 'slf4j-fallback:1.0.0'
@@ -62,7 +60,7 @@ groovy.grape.Grape.grab([classLoader: this.class.classLoader], *(
         solo('com.google.code.gson', '2.13.2', 'gson') +
         solo('org.json', '20260719', 'json') +
         // Wayang loads its connectors' classes whether or not a program uses them, but these are enough for that
-        solo('org.apache.iceberg', '1.10.1', 'iceberg-api') +
+        solo('org.apache.iceberg', '1.12.0', 'iceberg-api') +
         solo('org.apache.kafka', '3.9.2', 'kafka-clients') +
         solo('software.amazon.awssdk', '2.20.28', 'annotations', 'aws-core', 'http-client-spi', 's3', 'sdk-core', 'utils') +
         solo('com.amazonaws', '1.12.261', 'aws-java-sdk-core', 'aws-java-sdk-s3') +
@@ -71,12 +69,24 @@ groovy.grape.Grape.grab([classLoader: this.class.classLoader], *(
         solo('com.google.cloud', '2.49.0', 'google-cloud-core') +
         solo('com.azure', '12.26.0', 'azure-storage-blob') +
         solo('com.azure', '12.25.0', 'azure-storage-common') +
-        // later than the one Spark 3.5 asks for, which doesn't work on JDK 24 or later
+        // later than the ones Spark 3.5 asks for, so that the datafusion and python profiles can share them; Spark 3.5's Hadoop doesn't
+        // work on JDK 24 or later
+        solo('com.fasterxml.jackson.core', '2.21.10', 'jackson-core', 'jackson-databind') +
+        solo('com.fasterxml.jackson.core', '2.21', 'jackson-annotations') +
+        solo('com.fasterxml.jackson.datatype', '2.21.10', 'jackson-datatype-jsr310') +
+        solo('com.fasterxml.jackson.module', '2.21.10', 'jackson-module-scala_2.12') +
+        solo('org.apache.arrow', '19.0.0', 'arrow-vector', 'arrow-format', 'arrow-memory-core', 'arrow-memory-unsafe') +
+        solo('com.google.flatbuffers', '25.2.10', 'flatbuffers-java') +
+        solo('net.java.dev.jna', '5.19.1', 'jna') +
         solo('org.apache.hadoop', '3.4.3', 'hadoop-client-api', 'hadoop-client-runtime') as Map[]))
 // The kernel has a logging backend already, and RocksDB, 60 MB of it, is for streaming queries
 def unwanted = ['org.slf4j:slf4j-api', 'org.slf4j:slf4j-log4j12', 'org.slf4j:slf4j-reload4j', 'org.slf4j:jul-to-slf4j', 'org.slf4j:jcl-over-slf4j',
-                'org.apache.logging.log4j:log4j-slf4j-impl', 'org.apache.logging.log4j:log4j-slf4j2-impl', 'org.rocksdb:rocksdbjni',
-                'org.apache.hadoop:hadoop-client-api', 'org.apache.hadoop:hadoop-client-runtime']
+                'org.apache.logging.log4j:log4j-slf4j-impl', 'org.apache.logging.log4j:log4j-slf4j2-impl', 'org.rocksdb:rocksdbjni', 'net.java.dev.jna:jna',
+                'org.apache.hadoop:hadoop-client-api', 'org.apache.hadoop:hadoop-client-runtime',
+                'com.fasterxml.jackson.core:jackson-core', 'com.fasterxml.jackson.core:jackson-databind', 'com.fasterxml.jackson.core:jackson-annotations',
+                'com.fasterxml.jackson.datatype:jackson-datatype-jsr310', 'com.fasterxml.jackson.module:jackson-module-scala_2.12',
+                'org.apache.arrow:arrow-vector', 'org.apache.arrow:arrow-format', 'org.apache.arrow:arrow-memory-core', 'org.apache.arrow:arrow-memory-netty',
+                'com.google.flatbuffers:flatbuffers-java']
 groovy.grape.Grape.grab([classLoader: this.class.classLoader,
                          excludes: unwanted.collect { def (group, module) = it.split(':'); [group: group, module: module] }],
         [group: 'org.apache.spark', module: 'spark-core_2.12', version: '3.5.10'],
@@ -114,6 +124,27 @@ class NotebookWayangContext extends WayangContext {
     }
 }
 
+/** The Spark that the spark profile started, as there can be only one: Wayang would start its own, and stop it after each job. */
+class SharedSpark extends org.apache.wayang.spark.execution.SparkContextReference {
+    SharedSpark(org.apache.spark.SparkContext context) {
+        super(null, org.apache.spark.api.java.JavaSparkContext.fromSparkContext(context))
+        noteObtainedReference() // so that Wayang never lets go of the last one
+    }
+
+    protected void doDispose() { }
+
+    static void share() {
+        def platform = org.apache.wayang.spark.platform.SparkPlatform.instance
+        def running = org.apache.spark.SparkContext$.MODULE$.active
+        def known = platform.@sparkContextReference
+        if (running.isDefined() && !running.get().isStopped()) {
+            if (known == null || known.isDisposed() || !known.get().sc().is(running.get())) platform.@sparkContextReference = new SharedSpark(running.get())
+        } else if (known instanceof SharedSpark) {
+            platform.@sparkContextReference = null
+        }
+    }
+}
+
 class WayangPlatforms implements groovyx.jupyter.CellListener {
     /** The JVM flags that Spark needs and this kernel wasn't started with. */
     final List<String> missingFlags
@@ -133,11 +164,14 @@ class WayangPlatforms implements groovyx.jupyter.CellListener {
 kernelspec's kernel.json (jupyter kernelspec list shows where), before -cp, and restart the kernel:
 -XX:+IgnoreUnrecognizedVMOptions ${missingFlags.join(' ')}""")
         }
+        SharedSpark.share()
         def context = new NotebookWayangContext(configuration)
         if (platforms.java) context.withPlugin(Java.basicPlugin())
         if (platforms.spark) context.withPlugin(Spark.basicPlugin())
         context
     }
+
+    void started() { SharedSpark.share() }
 
     /** Wayang stops waiting for Spark, but doesn't stop Spark. */
     void interrupted() {

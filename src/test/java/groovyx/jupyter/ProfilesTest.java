@@ -205,6 +205,7 @@ class ProfilesTest {
     @Test
     void sparkHasTheVersionIcebergNeedsToo() throws IOException {
         assertEquals("4.1.4", evaluator.getProfiles().resolve("spark:4.1").version());
+        assertEquals("3.5.10", evaluator.getProfiles().resolve("spark:3.5").version());
         assertEquals("4.3.0", evaluator.getProfiles().resolve("spark").version());
     }
 
@@ -391,36 +392,26 @@ class ProfilesTest {
     }
 
     @Test
-    void wayangDoesntMixWithTheOtherSparks() throws IOException {
-        write("spark", "spark = 'a stand-in for the spark profile'");
-        write("wayang", "wayang = 'a stand-in for the wayang profile'");
-        evaluator.eval("profile 'spark'");
-        evaluator.getProfiles().searchPath().clear();
-        String message = assertThrows(IllegalStateException.class, () -> evaluator.eval("profile 'wayang'")).getMessage();
-        assertTrue(message.startsWith("wayang can't share a session with the spark profile"), message);
-
-        for (String other : List.of("spark", "spark-connect")) {
-            GroovyEvaluator another = new GroovyEvaluator();
-            another.getProfiles().searchPath().clear();
-            another.getProfiles().searchPath().add(dir);
-            another.eval("profile 'wayang'");
-            another.getProfiles().searchPath().clear();
-            message = assertThrows(IllegalStateException.class, () -> another.eval("profile '" + other + "'")).getMessage();
-            assertTrue(message.startsWith(other + " can't share a session with the wayang profile"), message);
-        }
-    }
-
-    @Test
-    void datafusionAndIcebergDontMixWithWayang() throws IOException {
-        for (String[] each : new String[][]{{"wayang", "datafusion"}, {"datafusion", "wayang"}, {"wayang", "iceberg"}, {"iceberg", "wayang"}}) {
-            write(each[0], "// a stand-in\n1");
+    void wayangNeedsSparkToBeItsOwn() throws IOException {
+        for (String[] each : new String[][]{
+                {"spark:4.3.0", "wayang", "wayang can't share a session with the spark profile's Spark 4.3.0"},
+                {"spark-connect:4.3.0", "wayang", "wayang can't share a session with the spark-connect profile's Spark 4.3.0"},
+                {"python:0.16.0", "wayang", "Wayang needs an earlier Scala than python loaded"},
+                {"python:0.16.0", "spark:3.5", "Spark 3.5 needs an earlier Scala than python loaded"},
+                {"wayang:1.2.0", "spark:4.3", "Spark 4.3 can't share a session with the wayang profile"},
+                {"wayang:1.2.0", "spark:4.1", "Spark 4.1 can't share a session with the wayang profile"},
+                {"wayang:1.2.0", "spark-connect", "spark-connect can't share a session with the wayang profile"}}) {
             GroovyEvaluator session = new GroovyEvaluator();
             session.getProfiles().searchPath().clear();
-            session.getProfiles().searchPath().add(dir);
+            Path standIns = Files.createTempDirectory(dir, "stand-ins");
+            session.getProfiles().searchPath().add(standIns);
+            String[] first = each[0].split(":");
+            Files.createDirectories(standIns.resolve(first[0]));
+            Files.writeString(standIns.resolve(first[0] + "/" + first[1] + ".groovy"), "'a stand-in'");
             session.eval("profile '" + each[0] + "'");
             session.getProfiles().searchPath().clear();
-            String message = assertThrows(IllegalStateException.class, () -> session.eval("profile '" + each[1] + "'")).getMessage();
-            assertTrue(message.startsWith(each[1] + " can't share a session with the " + each[0] + " profile"), message);
+            String message = assertThrows(IllegalStateException.class, () -> session.eval("profile '" + each[1] + "'"), each[1]).getMessage();
+            assertTrue(message.startsWith(each[2]), message);
         }
     }
 

@@ -22,9 +22,6 @@
 // It checks the machine and the JVM before downloading DataFusion (~230 MB, cached afterwards).
 
 // %%
-if ('wayang' in profiles().findAll { it.loaded }*.profile) {
-    throw new IllegalStateException("datafusion can't share a session with the wayang profile: they need different versions of Apache Arrow and Jackson. Restart the kernel to switch")
-}
 // a session of your own is fine
 provides('datafusion') { it.getClass().name == 'org.apache.datafusion.SessionContext' }
 if (!(System.getProperty('os.name') =~ /(?i)^(mac|linux)/)) {
@@ -40,7 +37,9 @@ profile 'slf4j-fallback:1.0.0'
 // %%
 // Arrow can do without Netty, and Spark needs a version of its own if it loads later
 @GrabExclude('org.apache.arrow:arrow-memory-netty')
+@GrabExclude('org.apache.arrow:arrow-memory-netty-buffer-patch')
 @GrabExclude('io.netty:netty-common')
+@GrabExclude('io.netty:netty-buffer')
 @Grab('org.apache.datafusion:datafusion-java:56.0.0')
 @Grab('org.apache.arrow:arrow-memory-unsafe:19.0.0')
 import org.apache.datafusion.CsvReadOptions
