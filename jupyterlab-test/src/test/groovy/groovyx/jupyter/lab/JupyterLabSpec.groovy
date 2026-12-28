@@ -1,0 +1,123 @@
+/*
+ *  Licensed to the Apache Software Foundation (ASF) under one
+ *  or more contributor license agreements.  See the NOTICE file
+ *  distributed with this work for additional information
+ *  regarding copyright ownership.  The ASF licenses this file
+ *  to you under the Apache License, Version 2.0 (the
+ *  "License"); you may not use this file except in compliance
+ *  with the License.  You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing,
+ *  software distributed under the License is distributed on an
+ *  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ *  KIND, either express or implied.  See the License for the
+ *  specific language governing permissions and limitations
+ *  under the License.
+ */
+package groovyx.jupyter.lab
+
+import geb.spock.GebReportingSpec
+import org.openqa.selenium.Keys
+import spock.lang.AutoCleanup
+import spock.lang.Shared
+
+/** What someone sees in JupyterLab, which the kernel's own tests can't tell. A cell can be done just before its output is drawn, so wait for that. */
+class JupyterLabSpec extends GebReportingSpec {
+    @Shared @AutoCleanup JupyterLab lab = new JupyterLab()
+
+    def setupSpec() { lab.start() }
+
+    private NotebookPage open(String name, String... cells) {
+        browser.go lab.notebook(name, cells as List)
+        browser.at NotebookPage
+    }
+
+    def 'results show as text and as a table'() {
+        given:
+        def notebook = open('results', '6 * 7',
+                "[[name: 'Groovy', born: 2003], [name: 'Java', born: 1995]]",
+                "assert 'groovy'.size() == 5")
+
+        when:
+        3.times { notebook.run(it) }
+
+        then:
+        waitFor { notebook.output(0).text() == '42' }
+        waitFor { notebook.output(1).find('th')*.text().containsAll(['name', 'born']) }
+        waitFor { notebook.output(1).find('td')*.text().containsAll(['Groovy', '2003', 'Java', '1995']) }
+
+        and: 'the power assertion'
+        waitFor { notebook.red(2).contains("assert 'groovy'.size() == 5") }
+    }
+
+    def 'moving a slider runs its code again'() {
+        given:
+        def notebook = open('slider', "profile 'widgets'", "interact(n: 1..10) { n -> (1..n).collect { [n: it, squared: it ** 2] } }")
+        notebook.run(0)
+        notebook.run(1)
+        def rows = { notebook.cells[1].find('table tbody tr').size() }
+        def before = waitFor { notebook.sliderValue.text() } as int
+
+        expect:
+        waitFor { rows() == before }
+
+        when:
+        interact { dragAndDropBy(notebook.sliderHandle, 60, 0) }
+
+        then:
+        waitFor { notebook.sliderValue.text() as int > before }
+        waitFor { rows() == notebook.sliderValue.text() as int }
+    }
+
+    def 'Tab completes a name from an earlier cell'() {
+        given:
+        def notebook = open('completion', "greeting = 'hello'; greetings = [greeting] * 3", 'greet')
+        notebook.run(0)
+
+        when:
+        notebook.focus(1)
+        notebook.type Keys.TAB
+
+        then:
+        waitFor { notebook.completions*.text().containsAll(['greeting', 'greetings']) }
+
+        when:
+        notebook.type Keys.ENTER
+
+        then:
+        waitFor { notebook.source(1) == 'greeting' }
+
+        when:
+        notebook.run(1)
+
+        then:
+        waitFor { notebook.output(1).text() == 'hello' }
+    }
+
+    def 'the stop button stops an endless loop, and the session goes on'() {
+        given:
+        def notebook = open('interrupt', 'x = 41', "println 'round and round'\nwhile (true) { }", 'x + 1')
+        notebook.run(0)
+
+        when:
+        notebook.start(1)
+
+        then:
+        waitFor { notebook.output(1).text()?.contains('round and round') }
+        notebook.prompt(1) == '[*]:'
+
+        when:
+        notebook.stopButton.click()
+
+        then:
+        waitFor { notebook.red(1).contains('Execution interrupted') }
+
+        when:
+        notebook.run(2)
+
+        then:
+        waitFor { notebook.output(2).text() == '42' }
+    }
+}

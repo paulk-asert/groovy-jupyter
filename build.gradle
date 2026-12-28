@@ -240,11 +240,11 @@ javadoc {
 // Apache RAT: `check` fails if a file has no licence header, except for these, which can't have one or needn't
 tasks.named('rat') {
     // not in the repository: see .gitignore
-    exclude '.git', '.git/**', '.gradle/**', 'build/**', 'out/**', 'target/**', 'work/**', '**/bin/**', 'user.gradle',
+    exclude '.git', '.git/**', '**/.gradle/**', 'build/**', 'jupyterlab-test/build/**', 'out/**', 'target/**', 'work/**', '**/bin/**', 'user.gradle',
             '.idea/**', '**/*.iml', '**/.settings/**', '**/.classpath', '**/.project', '**/.DS_Store', '**/*.log',
             '**/.venv/**', '**/__pycache__/**', '**/.ipynb_checkpoints/**', 'notebooks/logs/**', 'notebooks/models/**'
     // little more than a list
-    exclude '.gitattributes', '.gitignore', 'binder/apt.txt', 'binder/requirements.txt'
+    exclude '.gitattributes', '.gitignore', 'binder/apt.txt', 'binder/requirements.txt', 'jupyterlab-test/requirements.txt'
     // Gradle's own
     exclude 'gradlew', 'gradlew.bat', 'gradle/wrapper/**'
     // others' licences and notices

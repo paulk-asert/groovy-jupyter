@@ -1,0 +1,77 @@
+/*
+ *  Licensed to the Apache Software Foundation (ASF) under one
+ *  or more contributor license agreements.  See the NOTICE file
+ *  distributed with this work for additional information
+ *  regarding copyright ownership.  The ASF licenses this file
+ *  to you under the Apache License, Version 2.0 (the
+ *  "License"); you may not use this file except in compliance
+ *  with the License.  You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing,
+ *  software distributed under the License is distributed on an
+ *  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ *  KIND, either express or implied.  See the License for the
+ *  specific language governing permissions and limitations
+ *  under the License.
+ */
+// Installs the kernel's zip into a JupyterLab of its own and uses it from Chrome: see README.md.
+// A build by itself, as Geb is built for Groovy 4, and so that nothing here can reach the kernel.
+import java.time.Duration
+
+plugins {
+    id 'groovy'
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    testImplementation platform('org.apache.groovy:groovy-bom:4.0.34')
+    testImplementation platform('org.spockframework:spock-bom:2.4-groovy-4.0')
+    testImplementation platform('org.seleniumhq.selenium:selenium-bom:4.55.0')
+    testImplementation 'org.apache.groovy:groovy-json'
+    testImplementation 'org.apache.groovy.geb:geb-spock:8.0.1'
+    testImplementation 'org.seleniumhq.selenium:selenium-chrome-driver'
+    testImplementation 'org.seleniumhq.selenium:selenium-support'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// JupyterLab, at the versions in requirements.txt
+def venv = layout.buildDirectory.dir('jupyter')
+def jupyter = tasks.register('jupyter', Exec) {
+    description = 'Installs JupyterLab for the test'
+    inputs.file('requirements.txt')
+    outputs.dir(venv)
+    def dir = venv.get().asFile.path
+    commandLine 'sh', '-c', 'python3 -m venv --clear "$0" && "$0/bin/pip" install -q --disable-pip-version-check -r requirements.txt', dir
+}
+
+// the zip to test: by default, the one ../gradlew kernelSpecZip makes
+def zips = providers.gradleProperty('zip').map { files(it) }
+        .orElse(provider { files(fileTree('../build/distributions') { include 'groovy-jupyter-kernelspec-*.zip' }) })
+
+tasks.named('test') {
+    useJUnitPlatform()
+    dependsOn jupyter
+    inputs.files(zips).withPropertyName('zip')
+    def bin = venv.map { it.dir('bin').asFile.path }
+    def reports = layout.buildDirectory.dir('reports/geb').get().asFile.path
+    def show = providers.gradleProperty('show').isPresent()
+    doFirst {
+        def found = zips.get().files
+        if (found.size() != 1 || !found.first().file) {
+            throw new GradleException("There should be one kernelspec zip to test, but there's ${found*.name ?: 'none'}. " +
+                    'Make one with ./gradlew kernelSpecZip, or choose with -Pzip=')
+        }
+        systemProperty 'test.zip', found.first().absolutePath
+        systemProperty 'test.jupyter', bin.get()
+    }
+    systemProperty 'geb.build.reportsDir', reports
+    systemProperty 'test.show', show
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat = 'full'
+    }
+    timeout = Duration.ofMinutes(8)
+}

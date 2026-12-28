@@ -1,0 +1,2 @@
+jupyterlab==4.7.0
+jupyterlab_widgets==3.0.17
