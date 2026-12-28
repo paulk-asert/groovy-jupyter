@@ -82,6 +82,14 @@ And `profile 'widgets'`, in a cell of its own, lets you put controls on a closur
 ![Dragging a slider changes how many rows a table has](demos/slider.gif)
 
 Then have a look at the [example notebooks](notebooks/README.md). [whisky](notebooks/whisky.ipynb) is a good first one.
+Its 86 whiskies also make two maps. On the left, [whisky-map](notebooks/whisky-map.ipynb) asks how smoky your nearest one is. On the right,
+in [whisky-jitnn](notebooks/whisky-jitnn.ipynb), those that taste alike are close together, and the very smoky ones are off by themselves:
+
+<p>
+<a href="notebooks/whisky-map.ipynb"><img src="demos/map.png" height="360" alt="A map of Scotland divided up by the nearest distillery, with darker areas where its whisky is smokier: the darkest are on Islay"></a>
+<a href="notebooks/whisky-jitnn.ipynb"><img src="demos/map3d.gif" height="360" alt="Whiskies as dots in a slowly turning box, in four colors: light and floral, rich and honeyed, a little smoky, and very smoky, which are far from the rest"></a>
+</p>
+
 [rollercoaster](notebooks/rollercoaster.ipynb) builds a roller coaster from thirty points, then takes you for a ride:
 
 ![On board a wireframe roller coaster, down the first drop and round a loop, with the speed and the g-force showing](demos/rollercoaster.gif)

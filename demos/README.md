@@ -46,7 +46,8 @@ Apache's repository. Move it to a release once there is one.
 `zeppelin.png` isn't recorded by the script: it's a screenshot of a note in Zeppelin 0.12.1, for
 [docs/zeppelin.md](../docs/zeppelin.md). Nor is `groovy-fx.png`: it's what the `groovy-fx` cell in [docs/profiles.md](../docs/profiles.md#javafx) shows. `variables.png`, `breakpoints.png` and
 `errors.png` are screenshots of JupyterLab 4 for [docs/display.md](../docs/display.md#variables), and `monitor.png` one of a cell for
-[docs/profiles.md](../docs/profiles.md#monitoring). `map.png` is from the [whisky-map](../notebooks/whisky-map.ipynb) notebook.
+[docs/profiles.md](../docs/profiles.md#monitoring). `map.png` is from the [whisky-map](../notebooks/whisky-map.ipynb) notebook,
+and `map3d.gif` is the turning map at the end of [whisky-jitnn](../notebooks/whisky-jitnn.ipynb), drawn smaller, with 40 frames and four names.
 
 `rollercoaster.gif` is frames 28 to 118 of the [notebook's](../notebooks/rollercoaster.ipynb) `onboard.gif`, made smaller by ffmpeg:
 
