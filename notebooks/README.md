@@ -59,6 +59,7 @@ which they say at the top.
 | Notebook | What it shows | JDK |
 |---|---|---|
 | [resnet-djl](resnet-djl.ipynb) | What's in the photo? A pretrained PyTorch ResNet run with DJL | 17+ |
+| [handwriting](handwriting.ipynb) | Draw a digit, and two neural networks say what it is: one made by hand from matrices, and one with jitNN; needs the [ipywidgets extension](../docs/display.md#widgets) to draw | 22+ |
 | [visrec](visrec.ipynb) | Which fruit is it? Four image classifiers behind JSR 381: a closure, DuckDB, Deep Netts and jitNN | 22+, or 17+ without jitNN |
 | [christmas-trees](christmas-trees.ipynb) | Which bit of science is the most Christmas tree? Three judges: geometry, CLIP and ResNet-50, both imported from ONNX by jitNN; downloads 400 MB of models and its pictures, so not on Binder | 22+ |
 | [anchored-maps](anchored-maps.ipynb) | Flattening 3D emojis, and then handwriting: why t-SNE's maps can mislead, and how anchors, an idea from AnchorMap, put that right, on a GPU with jitNN; too much for Binder | 22+ |

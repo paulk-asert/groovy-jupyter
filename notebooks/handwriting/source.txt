@@ -1,0 +1,2 @@
+network.safetensors: trained by handwriting.ipynb on MNIST (Yann LeCun, Corinna Cortes and Christopher Burges), which the notebook downloads
+drawing.gif: the notebook in JupyterLab
