@@ -241,9 +241,32 @@ top right of the notebook, then the bug at the right-hand edge of the window if 
   variables in the list itself, not for what's inside them.
 * Methods aren't listed, nor what [profiles](profiles.md) add for you to call.
 
-The panel is part of JupyterLab's debugger, but the kernel has no breakpoints yet, so clicking beside a line does nothing. The button
+The panel is part of JupyterLab's debugger, which also has [breakpoints](#breakpoints). The button
 is there because the kernel's `kernel.json` has `"metadata": {"debugger": true}`. Take that out if you'd rather not have it. A kernel
 installed before 0.8.0 needs installing again to get it. VS Code offers this for Python only.
+
+## Breakpoints
+
+*From 0.8.0, and experimental.* With the debugger on (the bug button again), click to the left of a line's number for a red dot, then run
+the cell. It pauses when it gets there, shows the variables at that point, and goes on when you say so.
+
+![A cell paused at a breakpoint inside a method, with its variables and the calls that led there](../demos/breakpoints.png)
+
+* The buttons above the call stack continue to the next breakpoint, or go a step at a time: over a call, into it, or out of it.
+* The `<>` button opens a console, to try out code with the variables as they are. What it assigns doesn't last.
+* A dot beside a line with nothing to run, such as `def area(w, h) {`, moves to the next line that has.
+* The notebook's stop button works on a paused cell too, as does turning the debugger off, which lets it go on.
+
+It pauses in cells' own code, but not everywhere:
+
+* **Only in cells run since you turned the debugger on.** If a method is from an earlier cell, run that cell again first.
+* **Only on the cell's own thread.** Code that a cell starts on another, or that Spark runs in its tasks, goes past breakpoints.
+* Not in Python cells, profiles or libraries. Stepping goes over what they do.
+* Inside a closure, you see its own variables and those from outside that it uses. For the calls further down the stack, you see the
+  notebook's variables, but not the call's own.
+
+Cells run a little slower with the debugger on, and just as before with it off. Turn it off before sending closures to a Spark or Flink
+cluster, as they'd need the kernel's own classes there.
 
 ## Progress
 

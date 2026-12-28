@@ -136,10 +136,9 @@ class VariablesTest {
 
     @Test
     void saysWhatItCannotDo() {
-        JsonObject reply = debug("stepIn", "{}");
+        JsonObject reply = debug("restartFrame", "{}");
         assertFalse(reply.get("success").getAsBoolean());
         assertEquals(7, reply.get("request_seq").getAsInt());
-        assertTrue(reply.get("message").getAsString().contains("stepIn"));
-        assertEquals("[]", debug("setBreakpoints", "{\"breakpoints\":[{\"line\":1}]}").getAsJsonObject("body").get("breakpoints").toString());
+        assertTrue(reply.get("message").getAsString().contains("restartFrame"));
     }
 }

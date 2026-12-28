@@ -77,7 +77,8 @@ the original plan are in the [assessment](assessment.md).
 * With Groovy 7, completion after a call offers a compiled class's getters but not the properties they
   stand for (`LocalDate.now().getY` completes, `LocalDate.now().ye` doesn't), and a class's name is
   offered only once the session has imported or defined it.
-* JupyterLab's [Variables panel](display.md#variables) works, but the rest of its debugger doesn't: there are no breakpoints.
+* [Breakpoints](display.md#breakpoints) are an experiment. A cell run with the debugger on is compiled with a check ahead of each
+  statement, rather than with the JVM's own debugger, so it needs no JVM flags, but it can't go into libraries or stop other threads.
 * Tooltips describe the name the cursor is in or just after, or the call whose `(` it follows,
   but not a call from among its arguments.
 * There are no `%magics`, as `@Grab` covers dependencies, except those that profiles add: BeakerX's `%%classpath` and

@@ -140,12 +140,69 @@ class JupyterLabSpec extends GebReportingSpec {
 
         then:
         waitFor { notebook.listed.rate == '0.50' }
+    }
 
-        when: 'there are no breakpoints yet'
+    def 'a cell pauses at a breakpoint, and goes on a step at a time'() {
+        given:
+        def notebook = open('breakpoints', """\
+            def scale(n) {
+                def scaled = n * 10
+
+                scaled + 1
+            }
+            [1, 2].collect {
+                scale(it)
+            }""".stripIndent(), 'scale(5)')
+        notebook.debuggerButton.click()
+        waitFor { notebook.debuggerButton.attr('aria-pressed') == 'true' }
+
+        when: 'it goes to the next line with something to run'
         notebook.clickBeside(0, 1)
-        sleep 500
+        waitFor { notebook.dotted }
+        if (!notebook.callStack.displayed) notebook.debuggerTab.click()
+        notebook.start(0)
 
         then:
-        !notebook.dotted
+        waitFor { notebook.frames == ['scale', 'closure', 'cell'] }
+        waitFor { notebook.pausedLine == 'def scaled = n * 10' }
+        waitFor { notebook.listed == [n: '1'] }
+        notebook.prompt(0) == '[*]:'
+
+        when:
+        notebook.debug('next')
+
+        then:
+        waitFor { notebook.pausedLine == 'scaled + 1' }
+        waitFor { notebook.listed == [n: '1', scaled: '10'] }
+
+        when:
+        notebook.debug('next')
+
+        then: 'the closure again, for the next number'
+        waitFor { notebook.frames == ['closure', 'cell'] }
+        waitFor { notebook.pausedLine == 'scale(it)' }
+        waitFor { notebook.listed.it == '2' }
+
+        when: 'to the breakpoint, and then to the end'
+        notebook.debug('continue')
+        waitFor { notebook.listed == [n: '2'] }
+        notebook.debug('continue')
+
+        then:
+        waitFor { notebook.output(0).text() == '[11, 21]' }
+        !notebook.frames
+
+        when: 'another cell calls it'
+        notebook.start(1)
+
+        then:
+        waitFor { notebook.listed == [n: '5'] }
+
+        when:
+        notebook.stopButton.click()
+
+        then:
+        waitFor { notebook.red(1).contains('Execution interrupted') }
+        waitFor { !notebook.frames }
     }
 }

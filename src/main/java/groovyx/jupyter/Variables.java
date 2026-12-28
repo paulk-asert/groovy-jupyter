@@ -25,6 +25,7 @@ import org.codehaus.groovy.runtime.FormatHelper;
 import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -67,6 +68,17 @@ final class Variables {
         Map<Object, Object> own = new TreeMap<>();
         evaluator.ownVariables().forEach(own::put);
         return describe(own, 0);
+    }
+
+    /** A number to ask for these by, along with those already listed. */
+    synchronized int refer(Map<String, Object> variables) {
+        expandable.put(++lastReference, variables);
+        return lastReference;
+    }
+
+    /** One value, described as those listed are. */
+    synchronized Map<String, Object> describe(Object value) {
+        return describe(Collections.singletonMap("", value), 0).get(0);
     }
 
     /** Lets go of the values listed. */

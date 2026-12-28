@@ -52,6 +52,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableSet;
 import java.lang.reflect.Modifier;
 import java.net.MalformedURLException;
 import java.net.URLConnection;
@@ -107,6 +108,7 @@ public class GroovyEvaluator {
     private final SessionImports imports = new SessionImports();
     private Path transformsFile;
     private final AtomicInteger cellCounter = new AtomicInteger();
+    private final AtomicInteger asideCounter = new AtomicInteger();
     private final Map<String, String> cellSources = new ConcurrentHashMap<>(); // by file name, as in stack traces
     private final Object evalLock = new Object();
     private Thread evalThread;
@@ -114,6 +116,7 @@ public class GroovyEvaluator {
     private final List<CellListener> cellListeners = new CopyOnWriteArrayList<>();
     private boolean inCell; // guarded by evalLock
     private final Profiles profiles = new Profiles(this);
+    private final Debugger debugger = new Debugger(this);
     private final NotebookRunner notebookRunner = new NotebookRunner(this);
     private final List<Function<String, List<String>>> cellRewriters = new CopyOnWriteArrayList<>(); // from rewriteCells
     private final Map<String, Object> profileHelpers = new ConcurrentHashMap<>(); // closures that profiles added, by name
@@ -319,6 +322,7 @@ public class GroovyEvaluator {
         config.addCompilationCustomizers(
                 imports,
                 new DeclarationLifting(),
+                new PausePoints(debugger::covers),
                 new ASTTransformationCustomizer(ThreadInterrupt.class));
         String classDir = System.getProperty("groovy.jupyter.classOutputDir",
                 System.getenv("GROOVY_JUPYTER_CLASS_DIR"));
@@ -352,6 +356,10 @@ public class GroovyEvaluator {
     /** A profile finished loading (see {@link SessionImports}). */
     void endProfile(String profile) {
         imports.endProfile(profile);
+    }
+
+    Debugger getDebugger() {
+        return debugger;
     }
 
     NotebookRunner getNotebookRunner() {
@@ -417,6 +425,7 @@ public class GroovyEvaluator {
                     inCell = false;
                 }
                 Thread.interrupted(); // it's done its work, and mustn't stop what the listeners do
+                debugger.ended();
                 cellListeners.forEach(listener -> tell(listener, CellListener::finished));
             }
         });
@@ -508,6 +517,9 @@ public class GroovyEvaluator {
             // the last part is the cell proper, as far as stack traces are concerned
             String part = i == parts.size() - 1 ? name : name + "_" + (i + 1);
             cellSources.put(part + ".groovy", parts.get(i));
+            if (parts.get(i).equals(source)) {
+                debugger.compiling(part + ".groovy", source);
+            }
             result = evalNamed(parts.get(i), part, null);
         }
         return result;
@@ -659,6 +671,24 @@ public class GroovyEvaluator {
         });
     }
 
+    /**
+     * The value of code typed while a cell is paused, on a thread other than the cell's. It sees the session's variables
+     * and imports, and {@code locals} ahead of those, but what it assigns is gone when it's done.
+     */
+    Object evalAside(String source, Map<String, Object> locals) {
+        Binding own = new Binding();
+        for (Map.Entry<?, ?> variable : snapshot()) {
+            own.setVariable(String.valueOf(variable.getKey()), variable.getValue());
+        }
+        locals.forEach((name, value) -> {
+            if (!name.equals("this")) {
+                own.setVariable(name, value);
+            }
+        });
+        imports.prepare(null, Set.of(), definedClasses());
+        return InvokerHelper.createScript(loader.parseClass(source, "Aside" + asideCounter.incrementAndGet() + ".groovy"), own).run();
+    }
+
     private Object inSession(Supplier<Object> body) {
         boolean outermost;
         synchronized (evalLock) {
@@ -748,13 +778,30 @@ public class GroovyEvaluator {
         return Syntax.COMPLETE;
     }
 
-    private Syntax checkPart(String code) {
+    /** Parses code without compiling it, or fetching what it grabs. */
+    private SourceUnit parse(String code) throws IOException {
         CompilerConfiguration probeConfig = new CompilerConfiguration();
         probeConfig.setDisabledGlobalASTTransformations(Set.of("groovy.grape.GrabAnnotationTransformation"));
         try (GroovyClassLoader probeLoader = new GroovyClassLoader(loader, probeConfig)) {
             CompilationUnit unit = new CompilationUnit(probeConfig, null, probeLoader);
-            unit.addSource("IsCompleteProbe.groovy", code);
+            SourceUnit source = unit.addSource("IsCompleteProbe.groovy", code);
             unit.compile(Phases.CONVERSION);
+            return source;
+        }
+    }
+
+    /** The lines of a cell with a statement to pause at: none if the cell isn't Groovy, and null if it can't be told yet. */
+    NavigableSet<Integer> statementLines(String cell) {
+        try {
+            return cellParts(cell).equals(List.of(cell)) ? PausePoints.lines(parse(cell)) : new TreeSet<>();
+        } catch (Exception | LinkageError e) {
+            return null;
+        }
+    }
+
+    private Syntax checkPart(String code) {
+        try {
+            parse(code);
             return Syntax.COMPLETE;
         } catch (CompilationFailedException e) {
             // The Groovy parser reports code that stops mid-construct as "Missing '<token>'"

@@ -155,7 +155,7 @@ public class GroovyKernel extends BaseKernel {
     @Override
     public void becomeHandlerForConnection(JupyterConnection connection) {
         super.becomeHandlerForConnection(connection);
-        connection.setHandler(DebugMessages.REQUEST, new DebugMessages(evaluator, getRenderer())::handle);
+        connection.setHandler(DebugMessages.REQUEST, new DebugMessages(evaluator, getRenderer()).publishing(connection.getIOPub()::sendMessage)::handle);
         this.connection = connection instanceof KernelConnection own ? own : null;
     }
 

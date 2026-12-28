@@ -37,6 +37,7 @@ class NotebookPage extends Page {
         sliderValue { $('.widget-readout') }
         debuggerButton(wait: true) { $('.jp-DebuggerBugButton:not([aria-disabled="true"])') }
         debuggerTab(wait: true) { $('.jp-SideBar.jp-mod-right .lm-TabBar-tab[data-id="jp-debugger-sidebar"]') }
+        callStack(required: false) { $('.jp-DebuggerCallstack') }
         variables(required: false) { $('.jp-DebuggerVariables .jp-TreeView > .jp-TreeItem') }
     }
 
@@ -66,12 +67,24 @@ class NotebookPage extends Page {
         variables.collectEntries { [it.children('.jp-DebuggerVariables-name').text(), it.children('.jp-DebuggerVariables-detail').text()] }
     }
 
+    /** What's running in a paused cell, the innermost first. */
+    List<String> getFrames() { $('.jp-DebuggerCallstackFrame-name')*.text() }
+
+    /** The line it's paused at. */
+    String getPausedLine() { $('.jp-DebuggerEditor-highlight').text()?.trim() }
+
+    /** Clicks one of the buttons above the call stack: continue, next, stepIn or stepOut. */
+    void debug(String command) { $("[data-command=\"debugger:$command\"]").find { it.displayed }.click() }
+
     /** Whether there's a breakpoint's dot to be seen. Each cell has one that's hidden, to keep its place. */
     boolean isDotted() { $('.cm-breakpoint-icon').any { it.displayed } }
 
-    /** Clicks beside a line of a cell, counting from 1, where JupyterLab puts breakpoints. */
+    /** Clicks to the left of a line's number, counting from 1, where JupyterLab puts breakpoints. */
     void clickBeside(int index, int line) {
-        cells[index].find('.cm-lineNumbers .cm-gutterElement').find { it.displayed && it.text() == "$line" }.click()
+        // the first is hidden, to keep the column's width
+        def beside = { cells[index].find('div.cm-breakpoint-gutter > .cm-gutterElement') }
+        waitFor { beside().size() > line }
+        beside()[line].click()
     }
 
     String source(int index) { cells[index].find('.cm-content').text() }

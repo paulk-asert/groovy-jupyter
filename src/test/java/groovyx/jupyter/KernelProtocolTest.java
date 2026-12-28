@@ -18,6 +18,8 @@
  */
 package groovyx.jupyter;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -34,11 +36,13 @@ import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Talks to a kernel over its sockets, as Jupyter does. */
@@ -519,6 +523,83 @@ class KernelProtocolTest {
                 .map(v -> "{\"name\":" + v.get("name") + ",\"value\":" + v.get("value") + "}").toList().toString());
         debug("disconnect", "{}");
         assertFalse(debug("debugInfo", "{}").get("isStarted").getAsBoolean());
+    }
+
+    /** The next event from the debugger, which isn't an answer to anything. */
+    private JsonObject debugEvent() {
+        while (true) {
+            Msg message = receive(iopub);
+            if (message.type().equals("debug_event")) {
+                return message.content();
+            }
+        }
+    }
+
+    private String locals() {
+        JsonElement frame = debug("stackTrace", "{\"threadId\":1}").getAsJsonArray("stackFrames").get(0).getAsJsonObject().get("id");
+        JsonObject scope = debug("scopes", "{\"frameId\":" + frame + "}").getAsJsonArray("scopes").get(0).getAsJsonObject();
+        assertEquals("Locals", scope.get("name").getAsString());
+        return debug("variables", "{\"variablesReference\":" + scope.get("variablesReference") + "}").getAsJsonArray("variables").asList().stream()
+                .map(JsonElement::getAsJsonObject).map(v -> v.get("name").getAsString() + "=" + v.get("value").getAsString()).toList().toString();
+    }
+
+    /** What JupyterLab asks for when someone puts a breakpoint beside a line, runs the cell, and steps. */
+    @Test
+    void pausesAtABreakpoint() {
+        debug("initialize", "{}");
+        String code = "factor = 3\ndef scale(n) {\n  def scaled = n * factor\n  scaled\n}\nscale(2)";
+        String path = debug("dumpCell", new Gson().toJson(Map.of("code", code))).get("sourcePath").getAsString();
+        String source = "\"source\":{\"path\":\"" + path + "\"}";
+        JsonObject set = debug("setBreakpoints", "{\"breakpoints\":[{\"line\":2}]," + source + "}").getAsJsonArray("breakpoints").get(0).getAsJsonObject();
+        assertEquals(3, set.get("line").getAsInt(), "where there's something to run");
+        assertEquals(1, debug("debugInfo", "{}").getAsJsonArray("breakpoints").size());
+
+        String id = execute(code, false, true);
+        JsonObject stopped = debugEvent();
+        assertEquals("stopped", stopped.get("event").getAsString());
+        assertEquals("breakpoint", stopped.getAsJsonObject("body").get("reason").getAsString());
+        assertEquals("[1]", debug("debugInfo", "{}").get("stoppedThreads").toString());
+        JsonArray frames = debug("stackTrace", "{\"threadId\":1}").getAsJsonArray("stackFrames");
+        assertEquals(2, frames.size());
+        assertEquals("scale", frames.get(0).getAsJsonObject().get("name").getAsString());
+        assertEquals(path, frames.get(0).getAsJsonObject().getAsJsonObject("source").get("path").getAsString());
+        assertEquals(6, frames.get(1).getAsJsonObject().get("line").getAsInt());
+        assertEquals("[n=2]", locals());
+        assertNotEquals(frames.get(0).getAsJsonObject().get("id"),
+                debug("stackTrace", "{\"threadId\":1}").getAsJsonArray("stackFrames").get(0).getAsJsonObject().get("id"), "or JupyterLab's panel stays empty");
+        assertEquals("Globals", debug("scopes", "{\"frameId\":" + frames.get(1).getAsJsonObject().get("id") + "}").getAsJsonArray("scopes")
+                .get(0).getAsJsonObject().get("name").getAsString());
+        assertEquals(code, debug("source", "{" + source + "}").get("content").getAsString());
+
+        debug("next", "{\"threadId\":1}");
+        assertEquals("continued", debugEvent().get("event").getAsString());
+        assertEquals("step", debugEvent().getAsJsonObject("body").get("reason").getAsString());
+        assertEquals("[n=2, scaled=6]", locals());
+        assertEquals("60", debug("evaluate", "{\"expression\":\"scaled * 10\"}").get("result").getAsString());
+        assertTrue(debug("evaluate", "{\"expression\":\"none\"}").get("result").getAsString().contains("No such property: none"));
+        assertEquals("6", debug("richInspectVariables", "{\"variableName\":\"scaled\",\"frameId\":1}").getAsJsonObject("data").get("text/plain").getAsString());
+
+        debug("continue", "{\"threadId\":1}");
+        assertEquals("ok", reply(id).content().get("status").getAsString());
+        assertEquals("[]", debug("debugInfo", "{}").get("stoppedThreads").toString());
+    }
+
+    @Test
+    void theStopButtonWorksWhileACellIsPaused() {
+        debug("initialize", "{}");
+        String path = debug("dumpCell", "{\"code\":\"x = 1\"}").get("sourcePath").getAsString();
+        debug("setBreakpoints", "{\"breakpoints\":[{\"line\":1}],\"source\":{\"path\":\"" + path + "\"}}");
+        String id = execute("x = 1", false, true);
+        debugEvent();
+        send(control, "interrupt_request", "{}");
+        assertEquals("interrupt_reply", receive(control).type());
+        assertEquals("error", reply(id).content().get("status").getAsString());
+
+        id = execute("x = 1", false, true);
+        debugEvent();
+        debugEvent();
+        debug("disconnect", "{}");
+        assertEquals("ok", reply(id).content().get("status").getAsString());
     }
 
     @Test
