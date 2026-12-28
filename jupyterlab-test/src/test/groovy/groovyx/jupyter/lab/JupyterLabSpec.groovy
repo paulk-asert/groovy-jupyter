@@ -205,4 +205,46 @@ class JupyterLabSpec extends GebReportingSpec {
         waitFor { notebook.red(1).contains('Execution interrupted') }
         waitFor { !notebook.frames }
     }
+
+    def 'a cell pauses when a condition is true, and at an error'() {
+        given:
+        def notebook = open('errors', """\
+            def share(sum, people) {
+                sum.intdiv(people)
+            }
+            [4, 3, 0].collect { n ->
+                share(12, n)
+            }""".stripIndent())
+        notebook.debuggerButton.click()
+        waitFor { notebook.debuggerButton.attr('aria-pressed') == 'true' }
+        notebook.clickBeside(0, 5)
+        waitFor { notebook.dotted }
+        if (!notebook.callStack.displayed) notebook.debuggerTab.click()
+        notebook.pauseOnErrors()
+
+        when: "a condition is added and the cell run at once, before JupyterLab says where the dot is"
+        notebook.focusLine(0, 5)
+        notebook.type(' // pause if n == 3')
+        notebook.start(0)
+
+        then:
+        waitFor { notebook.frames == ['closure', 'cell'] }
+        waitFor { notebook.listed == [n: '3'] }
+
+        when:
+        notebook.debug('continue')
+
+        then:
+        waitFor { notebook.frames == ['share', 'closure', 'cell'] }
+        waitFor { notebook.pausedLine == 'sum.intdiv(people)' }
+        waitFor { notebook.listed == [sum: '12', people: '0'] }
+        waitFor { notebook.red(0).contains('ArithmeticException: / by zero') }
+
+        when:
+        notebook.debug('continue')
+
+        then:
+        waitFor { !notebook.frames }
+        waitFor { notebook.red(0).contains('share(Cell') }
+    }
 }

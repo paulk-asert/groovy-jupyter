@@ -54,4 +54,32 @@ public final class PausePoint {
             session.getDebugger().reached(file, line, first, locals);
         }
     }
+
+    /**
+     * Notes that a method or closure has been entered.
+     *
+     * @return what to give {@link #left} once it's over, or null if nobody needs to know
+     */
+    public static Object entering(String file, int from, int to) {
+        if (!Debugger.anyArmed()) {
+            return null;
+        }
+        GroovyEvaluator session = GroovyEvaluator.current();
+        return session == null ? null : session.getDebugger().entering(file, from, to);
+    }
+
+    /** Notes that an error is ending it, and gives the error back to be thrown again. */
+    public static Throwable failing(Object call, Throwable error) {
+        if (call instanceof Debugger.Call it) {
+            it.failing(error);
+        }
+        return error;
+    }
+
+    /** Notes that it's over, by returning or with an error. */
+    public static void left(Object call) {
+        if (call instanceof Debugger.Call it) {
+            it.left();
+        }
+    }
 }

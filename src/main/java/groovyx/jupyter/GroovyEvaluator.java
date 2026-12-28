@@ -31,8 +31,10 @@ import org.codehaus.groovy.control.CompilerConfiguration;
 import org.codehaus.groovy.control.Phases;
 import org.codehaus.groovy.control.SourceUnit;
 import org.codehaus.groovy.control.customizers.ASTTransformationCustomizer;
+import org.codehaus.groovy.runtime.DefaultGroovyMethods;
 import org.codehaus.groovy.runtime.InvokerHelper;
 import org.codehaus.groovy.runtime.MethodClosure;
+import org.codehaus.groovy.runtime.typehandling.DefaultTypeTransformation;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -112,6 +114,7 @@ public class GroovyEvaluator {
     private final Map<String, String> cellSources = new ConcurrentHashMap<>(); // by file name, as in stack traces
     private final Object evalLock = new Object();
     private Thread evalThread;
+    private volatile Script running; // the innermost, if a cell runs others
     private volatile boolean interrupted; // the cell that's running, or ran last
     private final List<CellListener> cellListeners = new CopyOnWriteArrayList<>();
     private boolean inCell; // guarded by evalLock
@@ -420,6 +423,11 @@ public class GroovyEvaluator {
             try {
                 cellListeners.forEach(listener -> tell(listener, CellListener::started));
                 return body.get();
+            } catch (Throwable e) { // thrown again, once whoever is debugging it has had a look
+                if (!interrupted) {
+                    debugger.failed(e);
+                }
+                throw e;
             } finally {
                 synchronized (evalLock) { // from here, an interrupt is too late for the cell
                     inCell = false;
@@ -592,8 +600,14 @@ public class GroovyEvaluator {
             Object result = null;
             if (Script.class.isAssignableFrom(parsed)) {
                 Script script = (Script) InvokerHelper.createScript(parsed, binding);
-                result = script.run();
-                registerCellMethods(script, parsed);
+                Script outer = running;
+                running = script;
+                try {
+                    result = script.run();
+                } finally {
+                    running = outer;
+                }
+                methods(script).forEach(binding::setVariable);
             }
             if (profile != null) {
                 for (String name : callable()) {
@@ -680,13 +694,58 @@ public class GroovyEvaluator {
         for (Map.Entry<?, ?> variable : snapshot()) {
             own.setVariable(String.valueOf(variable.getKey()), variable.getValue());
         }
+        runningMethods().forEach(own::setVariable);
         locals.forEach((name, value) -> {
             if (!name.equals("this")) {
                 own.setVariable(name, value);
             }
         });
+        return InvokerHelper.createScript(compileAside(source), own).run();
+    }
+
+    /** The methods of the cell that's running, which later cells can't call until it's done. */
+    private Map<String, Object> runningMethods() {
+        Script script = running;
+        return script == null ? Map.of() : methods(script);
+    }
+
+    Class<?> compileAside(String source) {
         imports.prepare(null, Set.of(), definedClasses());
-        return InvokerHelper.createScript(loader.parseClass(source, "Aside" + asideCounter.incrementAndGet() + ".groovy"), own).run();
+        return loader.parseClass(source, "Aside" + asideCounter.incrementAndGet() + ".groovy");
+    }
+
+    /**
+     * Whether code from {@link #compileAside} gives something Groovy takes as true, on the cell's own thread. It sees what
+     * {@link #evalAside} does, and the properties of the object whose method it's in, but doesn't copy them, as it may be asked often.
+     */
+    boolean isTrueAside(Class<?> compiled, Map<String, Object> locals) {
+        Object owner = locals.get("this");
+        Binding own = new Binding() {
+            @Override
+            public Object getVariable(String name) {
+                if (super.hasVariable(name)) {
+                    return super.getVariable(name);
+                }
+                if (locals.containsKey(name)) {
+                    return locals.get(name);
+                }
+                if (hasProperty(name)) {
+                    return InvokerHelper.getProperty(owner, name);
+                }
+                Object method = !binding.hasVariable(name) || binding.getVariable(name) instanceof MethodClosure ? runningMethods().get(name) : null;
+                return method == null ? binding.getVariable(name) : method;
+            }
+
+            @Override
+            public boolean hasVariable(String name) {
+                return super.hasVariable(name) || locals.containsKey(name) || hasProperty(name) || binding.hasVariable(name) || runningMethods().containsKey(name);
+            }
+
+            private boolean hasProperty(String name) {
+                return owner != null && DefaultGroovyMethods.hasProperty(owner, name) != null;
+            }
+        };
+        return DefaultTypeTransformation.castToBoolean(InvokerHelper.createScript(compiled, own).run());
     }
 
     private Object inSession(Supplier<Object> body) {
@@ -740,11 +799,12 @@ public class GroovyEvaluator {
     }
 
     /**
-     * Makes methods declared in a cell callable from later cells: each is bound
-     * as a MethodClosure, which Groovy's script method-missing fallback invokes.
+     * The methods declared in a cell, which are callable from later cells once each is bound
+     * as a MethodClosure, as Groovy's script method-missing fallback invokes.
      */
-    private void registerCellMethods(Script script, Class<?> scriptClass) {
-        for (Method method : scriptClass.getDeclaredMethods()) {
+    private static Map<String, Object> methods(Script script) {
+        Map<String, Object> methods = new LinkedHashMap<>();
+        for (Method method : script.getClass().getDeclaredMethods()) {
             String name = method.getName();
             if (method.isSynthetic()
                     || !Modifier.isPublic(method.getModifiers())
@@ -753,8 +813,9 @@ public class GroovyEvaluator {
                     || name.equals("main")) {
                 continue;
             }
-            binding.setVariable(name, new MethodClosure(script, name));
+            methods.put(name, new MethodClosure(script, name));
         }
+        return methods;
     }
 
     /**

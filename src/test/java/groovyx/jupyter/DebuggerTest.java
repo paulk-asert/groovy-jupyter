@@ -203,6 +203,32 @@ class DebuggerTest {
         assertEquals("[]", debugger.setBreakpoints(debugger.add("%%python\n1 + 1"), List.of(1, 2)).toString());
     }
 
+    /** JupyterLab doesn't say where they've gone for a second. */
+    @Test
+    void breakpointsMoveWithAnEditThatIsRunStraightAway() throws Exception {
+        String cell = "def total = 0\nfor (i in 1..3) {\n  total += i\n}\ntotal";
+        breakAt(cell, 3);
+        start(cell.replace("+= i", "+= i // pause if i == 3"));
+        assertEquals("[cell:3] {i=3}", paused("breakpoint"));
+        finish();
+        breakAt(cell.replace("+= i", "+= i // pause if i == 3"));
+        start("// how many?\n" + cell);
+        assertEquals("[cell:4] {i=1}", paused("breakpoint"));
+        debugger.turnOff();
+        running.get(30, TimeUnit.SECONDS);
+        assertEquals("continued", event());
+        debugger.turnOn();
+        String line = "answer = [1, 2, 3].sum { it * 2 }";
+        breakAt(line, 1);
+        assertEquals(24, evaluator.eval("reply = [3, 4, 5].collect { it * 2 }.sum()"), "that's another cell");
+        breakAt(line + " + 1");
+        assertEquals(13, evaluator.eval(line + " + 1"), "it's known to have none");
+        assertNull(events.poll());
+        start(line + " + 2");
+        paused("breakpoint");
+        assertEquals(14, finish());
+    }
+
     @Test
     void anInterruptEndsAPause() throws Exception {
         String cell = "try {\n  x = 1\n} finally {\n  tidied = true\n}";
@@ -329,6 +355,222 @@ class DebuggerTest {
         breakAt(cell);
         finish();
         assertEquals(4, evaluator.ownVariables().get("last"));
+    }
+
+    @Test
+    void aCommentSaysWhenABreakpointPauses() throws Exception {
+        evaluator.eval("limit = 3\ndef big(n) { n > limit }\nHIDDEN");
+        String cell = """
+                def total = 0
+                for (i in 1..5) {
+                    total += i  // pause if big(i) && total == 6
+                }
+                // Pause if: total == 14
+                total--
+                total""";
+        breakAt(cell, 3, 6);
+        start(cell);
+        assertEquals("[cell:3] {i=4}", paused("breakpoint"));
+        debugger.resume(null);
+        assertEquals("continued", event());
+        assertEquals(14, running.get(30, TimeUnit.SECONDS));
+        assertNull(events.poll(), "the other isn't true");
+        // without the dot, it's only a comment
+        breakAt(cell);
+        assertEquals(14, evaluator.eval(cell));
+        // stepping goes there anyway
+        breakAt(cell, 2, 3);
+        start(cell);
+        paused("breakpoint");
+        assertEquals("[cell:3] {i=1}", step(Debugger.Step.OVER));
+        breakAt(cell);
+        assertEquals(14, finish());
+    }
+
+    @Test
+    void aConditionSeesAnObjectsPropertiesAndChangesNoVariables() throws Exception {
+        String cell = """
+                class Tally {
+                    int n = 0
+                    void add() {
+                        n++  // pause if n == 2 && (n = 9)
+                    }
+                }
+                t = new Tally()
+                3.times { t.add() }
+                t.n""";
+        breakAt(cell, 4);
+        start(cell);
+        paused("breakpoint");
+        assertEquals("2", evaluator.evalAside("t.n", debugger.stop().locals()).toString());
+        assertEquals(3, finish());
+    }
+
+    @Test
+    void aConditionThatFailsPausesAndSaysWhy() throws Exception {
+        java.io.PrintStream err = System.err;
+        java.io.ByteArrayOutputStream said = new java.io.ByteArrayOutputStream();
+        System.setErr(new java.io.PrintStream(said, true, UTF_8));
+        try {
+            String cell = "for (i in 1..2) {\n  x = i // pause if nosuch > 1\n}";
+            breakAt(cell, 2);
+            start(cell);
+            paused("breakpoint");
+            debugger.resume(null);
+            event();
+            paused("breakpoint");
+            finish();
+            assertEquals("Paused, as \"pause if nosuch > 1\" failed: groovy.lang.MissingPropertyException: No such property: nosuch",
+                    said.toString(UTF_8).strip().split(" for class")[0]);
+            assertEquals(1, said.toString(UTF_8).strip().lines().count());
+            said.reset();
+            breakAt("y = 1 // pause if 1 +", 1);
+            start("y = 1 // pause if 1 +");
+            paused("breakpoint");
+            finish();
+            assertTrue(said.toString(UTF_8).startsWith("Paused, as \"pause if 1 +\" failed: "), said.toString(UTF_8));
+        } finally {
+            System.setErr(err);
+        }
+    }
+
+    @Test
+    void aConditionDoesNotPauseItselfAndCanBeInterrupted() throws Exception {
+        String cell = "def check(n) {\n  n > 1\n}\nfor (i in 1..2) {\n  x = i // pause if check(i)\n}";
+        breakAt(cell, 2, 5);
+        start(cell);
+        assertEquals("[cell:5] {i=2}", paused("breakpoint"));
+        assertEquals(true, evaluator.evalAside("check(5)", debugger.stop().locals()));
+        finish();
+        String endless = "x = 1 // pause if { while (true) { }; true }()";
+        breakAt(endless, 1);
+        start(endless);
+        Thread.sleep(500);
+        evaluator.interruptEval();
+        assertInstanceOf(InterruptedException.class, assertThrows(ExecutionException.class, () -> running.get(30, TimeUnit.SECONDS)).getCause());
+        assertNull(events.poll());
+    }
+
+    @Test
+    void aConditionIsQuickToAsk() throws Exception {
+        String cell = "def n = 0\nfor (i in 1..200_000) {\n  n += i // pause if i == 200_000\n}\nn";
+        breakAt(cell, 3);
+        long start = System.nanoTime();
+        start(cell);
+        paused("breakpoint");
+        assertTrue(System.nanoTime() - start < 10_000_000_000L, "it took " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        finish();
+    }
+
+    /** The calls have ended by then, and {@code tidy} has run since, but their variables are still to be seen. */
+    @Test
+    void pausesAtAnErrorThatIsNotCaught() throws Exception {
+        String cell = """
+                def tidy() {
+                    def done = true
+                    done
+                }
+                def share(int sum, int people) {
+                    def each = sum.intdiv(people)
+                    each
+                }
+                def shares(sums) {
+                    def shared = []
+                    try {
+                        for (sum in sums) {
+                            shared << share(sum, sum - 1)
+                        }
+                    } finally {
+                        tidy()
+                    }
+                    shared
+                }
+                shares([3, 2, 1])""";
+        debugger.pauseOnErrors(true);
+        debugger.add(cell);
+        start(cell);
+        assertEquals("[share:6, shares:13, cell:20] {sum=1, people=0}", paused("exception"));
+        assertEquals("{sums=[3, 2, 1], shared=[1, 2], sum=1}", debugger.stop().frames().get(1).locals().toString());
+        debugger.resume(Debugger.Step.OVER);
+        assertEquals("continued", event());
+        assertInstanceOf(ArithmeticException.class, assertThrows(ExecutionException.class, () -> running.get(30, TimeUnit.SECONDS)).getCause());
+        assertEquals(2, evaluator.eval("1 + 1"));
+        assertNull(events.poll());
+        debugger.pauseOnErrors(false);
+        assertFalse(Debugger.anyArmed());
+        assertThrows(ArithmeticException.class, () -> evaluator.eval(cell));
+        assertNull(events.poll());
+    }
+
+    @Test
+    void anErrorsVariablesAreOfTheCallItCameFrom() throws Exception {
+        String cell = """
+                def down(n) {
+                    if (n == 0) return 0
+                    def twice = n * 2
+                    def below = down(n - 1)
+                    n == 2 ? twice.nosuch : below
+                }
+                down(3)""";
+        debugger.pauseOnErrors(true);
+        start(cell);
+        assertEquals("[down:5, down:4, cell:7] {n=2, twice=4, below=0}", paused("exception"));
+        assertEquals("{n=3, twice=6}", debugger.stop().frames().get(1).locals().toString());
+        debugger.resume(null);
+        assertThrows(ExecutionException.class, () -> running.get(30, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void anErrorsVariablesAreThoseOfConstructorsAndRepeatedCallsToo() throws Exception {
+        String cell = """
+                class Base { Base(n) { } }
+                class Box extends Base {
+                    int size
+                    Box(int n) {
+                        super(n)
+                        def half = 100.intdiv(n)
+                        size = half
+                    }
+                }
+                def sizes = [5, 2, 0].collect { n ->
+                    def box = new Box(n)
+                    box.size
+                }""";
+        debugger.pauseOnErrors(true);
+        start(cell);
+        paused("exception");
+        List<Debugger.Frame> frames = debugger.stop().frames();
+        assertEquals(6, frames.get(0).line());
+        assertEquals(0, frames.get(0).locals().get("n"));
+        assertEquals(11, frames.get(1).line());
+        assertEquals("{n=0}", frames.get(1).locals().toString());
+        debugger.resume(null);
+        assertThrows(ExecutionException.class, () -> running.get(30, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void watchingForErrorsIsQuick() throws Exception {
+        debugger.pauseOnErrors(true);
+        long start = System.nanoTime();
+        assertEquals(3_000_000, evaluator.eval("def n = 0\nfor (i in 1..1_000_000) {\n  def add = { it + 2 }\n  n += add(1)\n}\nn"));
+        assertTrue(System.nanoTime() - start < 5_000_000_000L, "it took " + (System.nanoTime() - start) / 1_000_000 + " ms");
+    }
+
+    @Test
+    void errorsThatAreCaughtOrInterruptedOrDoNotCompileDoNotPause() throws Exception {
+        debugger.pauseOnErrors(true);
+        assertEquals("caught", evaluator.eval("try {\n  1.intdiv(0)\n} catch (ArithmeticException e) {\n  'caught'\n}"));
+        assertThrows(Exception.class, () -> evaluator.eval("def x = ("));
+        start("while (true) { }");
+        Thread.sleep(500);
+        evaluator.interruptEval();
+        assertThrows(ExecutionException.class, () -> running.get(30, TimeUnit.SECONDS));
+        assertNull(events.poll());
+        // and an endless recursion does, though it's too deep for the variables
+        start("def f(n) {\n  f(n + 1)\n}\nf(0)");
+        assertTrue(paused("exception").startsWith("[f:2, f:2"));
+        debugger.turnOff();
+        assertInstanceOf(StackOverflowError.class, assertThrows(ExecutionException.class, () -> running.get(30, TimeUnit.SECONDS)).getCause());
     }
 
     /** Steps through every statement, to see that the pause points don't change what code does. */

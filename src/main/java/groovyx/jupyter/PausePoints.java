@@ -47,12 +47,16 @@ import org.codehaus.groovy.ast.stmt.ForStatement;
 import org.codehaus.groovy.ast.stmt.IfStatement;
 import org.codehaus.groovy.ast.stmt.Statement;
 import org.codehaus.groovy.ast.stmt.SwitchStatement;
+import org.codehaus.groovy.ast.stmt.ThrowStatement;
+import org.codehaus.groovy.ast.stmt.TryCatchStatement;
 import org.codehaus.groovy.ast.stmt.WhileStatement;
 import org.codehaus.groovy.classgen.GeneratorContext;
 import org.codehaus.groovy.classgen.VariableScopeVisitor;
 import org.codehaus.groovy.control.CompilePhase;
 import org.codehaus.groovy.control.SourceUnit;
 import org.codehaus.groovy.control.customizers.CompilationCustomizer;
+import org.codehaus.groovy.syntax.Token;
+import org.codehaus.groovy.syntax.Types;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -70,6 +74,11 @@ import java.util.function.Predicate;
  * Puts a {@link PausePoint} ahead of each statement of the cells the {@link Debugger} covers, which is none while it's off:
  * <pre>
  * if (PausePoint.wanted('Cell3.groovy', 7, true)) PausePoint.reached('Cell3.groovy', 7, true, [n: n, total: total])
+ * </pre>
+ * And around the whole of each method and closure, so that an error's variables can be told from those of other calls:
+ * <pre>
+ * def $call1 = PausePoint.entering('Cell3.groovy', 5, 9)
+ * try { ... } catch (Throwable $error) { throw PausePoint.failing($call1, $error) } finally { PausePoint.left($call1) }
  * </pre>
  * That comes after the transforms that take a cell's code to mean something else, such as Spock's, and before static compilation.
  * <p>
@@ -113,6 +122,7 @@ final class PausePoints extends CompilationCustomizer {
         private Deque<List<String>> scopes = new ArrayDeque<>(); // the names in each block, the innermost first
         private boolean showsThis;
         private Statement caseEnd;
+        private int calls;
 
         Inserter(SourceUnit source) {
             this.source = source;
@@ -152,6 +162,7 @@ final class PausePoints extends CompilationCustomizer {
             }
             showsThis = !method.isStatic() && !method.getDeclaringClass().isScript();
             inScope(names(method.getParameters()), () -> super.visitConstructorOrMethod(method, isConstructor));
+            method.setCode(noted(method.getCode()));
             showsThis = false;
         }
 
@@ -172,6 +183,7 @@ final class PausePoints extends CompilationCustomizer {
             closure.setCode(block(closure.getCode()));
             inScope(parameters != null && parameters.length == 0 ? List.of("it") : names(parameters),
                     () -> super.visitClosureExpression(closure));
+            closure.setCode(noted(closure.getCode()));
             scopes = outside;
             showsThis = outsideShowsThis;
         }
@@ -215,6 +227,43 @@ final class PausePoints extends CompilationCustomizer {
         private static boolean isSpecialCall(Statement statement) {
             return statement instanceof ExpressionStatement expression
                     && expression.getExpression() instanceof ConstructorCallExpression call && call.isSpecialCall();
+        }
+
+        /** A method or closure's code, with its beginning and end noted. */
+        private Statement noted(Statement code) {
+            if (!(code instanceof BlockStatement block)) {
+                return code;
+            }
+            int from = Integer.MAX_VALUE, to = 0;
+            for (Statement statement : block.getStatements()) {
+                if (statement.getLineNumber() > 0) {
+                    from = Math.min(from, statement.getLineNumber());
+                    to = Math.max(to, statement.getLastLineNumber());
+                }
+            }
+            if (to == 0) {
+                return code; // it's not from the cell
+            }
+            List<Statement> statements = new ArrayList<>();
+            List<Statement> rest = new ArrayList<>(block.getStatements());
+            if (isSpecialCall(rest.get(0))) {
+                statements.add(rest.remove(0));
+            }
+            VariableExpression call = new VariableExpression("$call" + ++calls); // each its own, as they can be inside one another
+            ArgumentListExpression where = new ArgumentListExpression(new ConstantExpression(source.getName()),
+                    new ConstantExpression(from, true), new ConstantExpression(to, true));
+            statements.add(new ExpressionStatement(new DeclarationExpression(call, Token.newSymbol(Types.ASSIGN, -1, -1),
+                    new StaticMethodCallExpression(PAUSE_POINT, "entering", where))));
+            TryCatchStatement whole = new TryCatchStatement(new BlockStatement(rest, new VariableScope()), new ExpressionStatement(
+                    new StaticMethodCallExpression(PAUSE_POINT, "left", new ArgumentListExpression(new VariableExpression(call.getName())))));
+            Parameter error = new Parameter(ClassHelper.THROWABLE_TYPE.getPlainNodeReference(), "$error" + calls);
+            whole.addCatch(new CatchStatement(error, new BlockStatement(new ArrayList<>(List.of(new ThrowStatement(
+                    new StaticMethodCallExpression(PAUSE_POINT, "failing", new ArgumentListExpression(
+                            new VariableExpression(call.getName()), new VariableExpression(error.getName())))))), new VariableScope())));
+            statements.add(whole);
+            BlockStatement noted = new BlockStatement(statements, new VariableScope());
+            noted.setSourcePosition(block);
+            return noted;
         }
 
         private Statement pausePoint(Statement statement) {

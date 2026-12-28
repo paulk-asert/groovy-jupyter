@@ -588,6 +588,39 @@ class KernelProtocolTest {
     }
 
     @Test
+    void pausesWhenAConditionIsTrueAndAtAnError() {
+        JsonArray filters = debug("initialize", "{}").getAsJsonArray("exceptionBreakpointFilters");
+        debug("attach", "{}");
+        assertEquals("initialized", debugEvent().get("event").getAsString(), "or JupyterLab's list of them stays empty");
+        String filter = filters.get(0).getAsJsonObject().get("filter").getAsString();
+        String code = "def inverse(n) {\n  100.intdiv(n)\n}\nfor (i in 3..0) {\n  inverse(i) // pause if i == 2\n}";
+        String path = debug("dumpCell", new Gson().toJson(Map.of("code", code))).get("sourcePath").getAsString();
+        debug("setBreakpoints", "{\"breakpoints\":[{\"line\":5}],\"source\":{\"path\":\"" + path + "\"}}");
+        debug("setExceptionBreakpoints", "{\"filters\":[\"" + filter + "\"]}");
+        String id = execute(code, false, true);
+        assertEquals("breakpoint", debugEvent().getAsJsonObject("body").get("reason").getAsString());
+        assertEquals("[i=2]", locals());
+        // a client that can ask for a condition doesn't need the comment
+        debug("setBreakpoints", "{\"breakpoints\":[{\"line\":2,\"condition\":\"n < 2\"}],\"source\":{\"path\":\"" + path + "\"}}");
+        debug("continue", "{\"threadId\":1}");
+        debugEvent();
+        assertEquals("breakpoint", debugEvent().getAsJsonObject("body").get("reason").getAsString());
+        assertEquals("[n=1]", locals());
+        debug("setBreakpoints", "{\"breakpoints\":[],\"source\":{\"path\":\"" + path + "\"}}");
+        debug("continue", "{\"threadId\":1}");
+        debugEvent();
+        assertEquals("exception", debugEvent().getAsJsonObject("body").get("reason").getAsString());
+        assertEquals("[n=0]", locals());
+        JsonElement caller = debug("stackTrace", "{\"threadId\":1}").getAsJsonArray("stackFrames").get(1).getAsJsonObject().get("id");
+        assertEquals("Locals", debug("scopes", "{\"frameId\":" + caller + "}").getAsJsonArray("scopes").get(0).getAsJsonObject().get("name").getAsString());
+        assertEquals("0", debug("evaluate", "{\"expression\":\"i\",\"frameId\":" + caller + "}").get("result").getAsString());
+        debug("continue", "{\"threadId\":1}");
+        assertEquals("ArithmeticException", reply(id).content().get("ename").getAsString().replaceFirst(".*\\.", ""));
+        debug("setExceptionBreakpoints", "{\"filters\":[]}");
+        assertEquals("error", status(reply(execute(code, false, true))));
+    }
+
+    @Test
     void theStopButtonWorksWhileACellIsPaused() {
         debug("initialize", "{}");
         String path = debug("dumpCell", "{\"code\":\"x = 1\"}").get("sourcePath").getAsString();

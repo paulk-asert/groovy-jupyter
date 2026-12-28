@@ -87,6 +87,20 @@ class NotebookPage extends Page {
         beside()[line].click()
     }
 
+    /** Presses the triangle above the breakpoints, and picks the only kind of error there. */
+    void pauseOnErrors() {
+        $('jp-button.jp-PauseOnExceptions').click()
+        waitFor { $('.jp-PauseOnExceptions-menu .lm-Menu-item').displayed }
+        $('.jp-PauseOnExceptions-menu .lm-Menu-item').click()
+        waitFor { $('jp-button.jp-PauseOnExceptions').attr('aria-pressed') == 'true' }
+    }
+
+    /** Puts the cursor at the end of a line of a cell, counting from 1. */
+    void focusLine(int index, int line) {
+        cells[index].find('.cm-line')[line - 1].click()
+        type Keys.END
+    }
+
     String source(int index) { cells[index].find('.cm-content').text() }
 
     /** Puts the cursor in a cell, at the end of a line. */

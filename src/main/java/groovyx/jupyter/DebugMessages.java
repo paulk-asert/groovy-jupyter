@@ -22,6 +22,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import org.dflib.jjava.jupyter.channels.ReplyEnvironment;
 import org.dflib.jjava.jupyter.kernel.display.DisplayData;
 import org.dflib.jjava.jupyter.kernel.display.Renderer;
@@ -38,6 +39,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -58,6 +60,8 @@ final class DebugMessages {
     @SuppressWarnings("rawtypes")
     static final MessageType<Map> EVENT = type("debug_event", Map.class);
 
+    private static final String UNCAUGHT = "uncaught"; // which JupyterLab shows as it is
+
     private static final long LIST_MILLIS = 2_000;
     private static final long RENDER_MILLIS = 10_000; // for a chart, say, which someone asked to see
     private static final long EVALUATE_MILLIS = 10_000;
@@ -69,6 +73,7 @@ final class DebugMessages {
     private final Debugger debugger;
     private final AtomicInteger eventCount = new AtomicInteger();
     private final AtomicInteger stackTraceCount = new AtomicInteger();
+    private volatile BiConsumer<String, Map<String, Object>> events = (event, body) -> { };
     private volatile Message<?> latest; // which an event is taken to come from
 
     DebugMessages(GroovyEvaluator evaluator, Renderer renderer) {
@@ -91,12 +96,13 @@ final class DebugMessages {
 
     /** Has {@code publisher} send the debugger's events, from whichever thread they're on. */
     DebugMessages publishing(Consumer<Message<?>> publisher) {
-        debugger.onEvent((event, body) -> {
+        events = (event, body) -> {
             Message<?> parent = latest;
             if (parent != null) {
                 publisher.accept(new Message<>(parent, EVENT, Map.of("type", "event", "seq", eventCount.incrementAndGet(), "event", event, "body", body)));
             }
-        });
+        };
+        debugger.onEvent(events);
         return this;
     }
 
@@ -130,14 +136,23 @@ final class DebugMessages {
             case "debugInfo" -> info();
             case "initialize" -> {
                 debugger.turnOn();
-                yield Map.of("exceptionBreakpointFilters", List.of());
+                yield Map.of("supportsConditionalBreakpoints", true,
+                        "exceptionBreakpointFilters", List.of(Map.of("filter", UNCAUGHT, "label", "Uncaught errors", "default", false)));
             }
             case "disconnect" -> {
                 debugger.turnOff();
                 variables.forget();
                 yield Map.of();
             }
-            case "attach", "configurationDone", "setExceptionBreakpoints" -> Map.of();
+            case "attach" -> {
+                events.accept("initialized", Map.of()); // JupyterLab then lists the kinds of error to pause at
+                yield Map.of();
+            }
+            case "configurationDone" -> Map.of();
+            case "setExceptionBreakpoints" -> {
+                debugger.pauseOnErrors(arguments.get("filters") instanceof JsonArray filters && filters.contains(new JsonPrimitive(UNCAUGHT)));
+                yield Map.of();
+            }
             case "inspectVariables" -> Map.of("variables", variables.list());
             case "variables" -> Map.of("variables", variables.parts(number(arguments, "variablesReference")));
             case "richInspectVariables" -> rich(arguments.get("variableName").getAsString());
@@ -147,7 +162,7 @@ final class DebugMessages {
             case "threads" -> Map.of("threads", List.of(Map.of("id", 1, "name", "cell")));
             case "stackTrace" -> stackTrace();
             case "scopes" -> scopes(number(arguments, "frameId"));
-            case "evaluate" -> evaluate(arguments.get("expression").getAsString());
+            case "evaluate" -> evaluate(arguments.get("expression").getAsString(), number(arguments, "frameId"));
             case "continue" -> resume(null, Map.of("allThreadsContinued", true));
             case "next" -> resume(Debugger.Step.OVER, Map.of());
             case "stepIn" -> resume(Debugger.Step.INTO, Map.of());
@@ -163,9 +178,13 @@ final class DebugMessages {
 
     /** JupyterLab shows those it's told were set, which may not be where they were asked for. */
     private Map<String, Object> setBreakpoints(String path, JsonElement wanted) {
-        List<Integer> lines = new ArrayList<>();
+        Map<Integer, String> lines = new LinkedHashMap<>();
         if (wanted instanceof JsonArray each) {
-            each.forEach(breakpoint -> lines.add(number(breakpoint.getAsJsonObject(), "line")));
+            for (JsonElement breakpoint : each) {
+                // JupyterLab has nowhere to enter a condition, so it's from a comment there
+                JsonElement condition = breakpoint.getAsJsonObject().get("condition");
+                lines.put(number(breakpoint.getAsJsonObject(), "line"), condition instanceof JsonPrimitive text ? text.getAsString() : null);
+            }
         }
         return Map.of("breakpoints", breakpoints(path, debugger.setBreakpoints(path, lines)));
     }
@@ -199,31 +218,40 @@ final class DebugMessages {
         return Map.of("stackFrames", frames, "totalFrames", frames.size());
     }
 
-    /** Only the innermost frame's own variables are known: those of the code that called it aren't. */
+    /** At a breakpoint, only the innermost frame's own variables are known: those of the code that called it aren't. */
     private Map<String, Object> scopes(int frame) {
         Debugger.Stop stop = debugger.stop();
         if (stop == null) {
             return Map.of("scopes", List.of());
         }
         List<Map<String, Object>> scopes = new ArrayList<>();
-        if (frame % FRAMES <= 1) {
-            scopes.add(scope("Locals", stop.locals()));
+        Map<String, Object> locals = locals(stop, frame);
+        if (locals != null) {
+            scopes.add(scope("Locals", locals));
         }
         scopes.add(scope("Globals", new TreeMap<>(evaluator.ownVariables())));
         return Map.of("scopes", scopes);
+    }
+
+    /** The variables of a frame that {@link #stackTrace} numbered, or null if they aren't known. */
+    private static Map<String, Object> locals(Debugger.Stop stop, int frame) {
+        int index = Math.max(0, frame % FRAMES - 1);
+        return index == 0 ? stop.locals() : index < stop.frames().size() ? stop.frames().get(index).locals() : null;
     }
 
     private Map<String, Object> scope(String name, Map<String, Object> values) {
         return Map.of("name", name, "variablesReference", variables.refer(values), "expensive", false);
     }
 
-    private Map<String, Object> evaluate(String expression) {
+    private Map<String, Object> evaluate(String expression, int frame) {
         Debugger.Stop stop = debugger.stop();
         if (stop == null) {
             throw new IllegalStateException("No cell is paused");
         }
+        Map<String, Object> known = locals(stop, frame);
+        Map<String, Object> locals = known == null ? stop.locals() : known;
         try {
-            Object value = variables.within(EVALUATE_MILLIS, () -> evaluator.evalAside(expression, stop.locals()));
+            Object value = variables.within(EVALUATE_MILLIS, () -> evaluator.evalAside(expression, locals));
             Map<String, Object> shown = variables.describe(value);
             return Map.of("result", shown.get("value"), "variablesReference", shown.get("variablesReference"));
         } catch (TimeoutException e) {

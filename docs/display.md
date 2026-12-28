@@ -257,13 +257,34 @@ the cell. It pauses when it gets there, shows the variables at that point, and g
 * A dot beside a line with nothing to run, such as `def area(w, h) {`, moves to the next line that has.
 * The notebook's stop button works on a paused cell too, as does turning the debugger off, which lets it go on.
 
+**To pause only sometimes**, say when in a comment at the end of the dot's line, or on the line above:
+
+```groovy
+for (order in orders) {
+    total += order.price  // pause if order.price > 1000 || total < 0
+}
+```
+
+That's any Groovy that's true or false, and can use whatever you could use on that line. Without a dot it's only a comment. If it fails, the
+cell pauses and says why.
+
+**To pause at an error**, click the triangle above the breakpoints and pick "uncaught". A cell that's about to end with an error then pauses
+first, at the line it came from:
+
+![A cell paused at a division by zero, showing that people is 0](../demos/errors.png)
+
+* Click any of the calls in the call stack for its variables. They're as they were when the line that failed began.
+* It's too late to carry on from there: continuing ends the cell with its error, as usual.
+* An error that the cell catches doesn't pause it.
+* The busiest loops can take a few times as long with this on.
+
 It pauses in cells' own code, but not everywhere:
 
 * **Only in cells run since you turned the debugger on.** If a method is from an earlier cell, run that cell again first.
 * **Only on the cell's own thread.** Code that a cell starts on another, or that Spark runs in its tasks, goes past breakpoints.
 * Not in Python cells, profiles or libraries. Stepping goes over what they do.
 * Inside a closure, you see its own variables and those from outside that it uses. For the calls further down the stack, you see the
-  notebook's variables, but not the call's own.
+  notebook's variables, but not the call's own, unless it's at an error.
 
 Cells run a little slower with the debugger on, and just as before with it off. Turn it off before sending closures to a Spark or Flink
 cluster, as they'd need the kernel's own classes there.

@@ -27,6 +27,7 @@ with [Geb](https://groovy.apache.org/geb/). It checks what the kernel's own test
 * Tab completes a name from an earlier cell
 * the stop button stops an endless loop, and the next cell still works
 * the Variables panel lists the variables, and keeps up with the cells
+* a cell pauses at a breakpoint, when a condition is true and at an error, and goes on a step at a time
 
 You need Python 3 and Chrome, on Linux or macOS. From the project's folder:
 

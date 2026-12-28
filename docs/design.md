@@ -79,6 +79,8 @@ the original plan are in the [assessment](assessment.md).
   offered only once the session has imported or defined it.
 * [Breakpoints](display.md#breakpoints) are an experiment. A cell run with the debugger on is compiled with a check ahead of each
   statement, rather than with the JVM's own debugger, so it needs no JVM flags, but it can't go into libraries or stop other threads.
+  Pausing at an error comes once the cell has unwound, from variables noted ahead of each statement, so it can't pause where one that's
+  caught is thrown.
 * Tooltips describe the name the cursor is in or just after, or the call whose `(` it follows,
   but not a call from among its arguments.
 * There are no `%magics`, as `@Grab` covers dependencies, except those that profiles add: BeakerX's `%%classpath` and
