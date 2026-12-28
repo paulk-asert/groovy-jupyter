@@ -34,7 +34,11 @@ ship, into `build/distributions/`.
 The kernel's logo is `logo-svg.svg` in `src/main/resources/groovyx/jupyter/logo`. If you change it, make the two PNGs beside it again:
 `rsvg-convert -w 64 -h 64 logo-svg.svg -o logo-64x64.png`, and the same with 32.
 
-`./gradlew build` runs the tests. [Design](design.md) explains how the kernel fits together.
+`./gradlew build` runs the tests. Two more use the zip as someone downloading it would, and GitHub runs them too:
+[jupyterlab-test](../jupyterlab-test/README.md) in JupyterLab, from Chrome, and
+[spark-connect-test](../spark-connect-test/README.md) with a Spark server, in Docker.
+
+[Design](design.md) explains how the kernel fits together.
 
 ## For Groovy 7
 

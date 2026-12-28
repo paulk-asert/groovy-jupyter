@@ -244,7 +244,7 @@ tasks.named('rat') {
             '.idea/**', '**/*.iml', '**/.settings/**', '**/.classpath', '**/.project', '**/.DS_Store', '**/*.log',
             '**/.venv/**', '**/__pycache__/**', '**/.ipynb_checkpoints/**', 'notebooks/logs/**', 'notebooks/models/**'
     // little more than a list
-    exclude '.gitattributes', '.gitignore', 'binder/apt.txt', 'binder/requirements.txt', 'jupyterlab-test/requirements.txt'
+    exclude '.gitattributes', '.gitignore', 'binder/apt.txt', 'binder/requirements.txt', 'jupyterlab-test/requirements.txt', 'spark-connect-test/requirements.txt'
     // Gradle's own
     exclude 'gradlew', 'gradlew.bat', 'gradle/wrapper/**'
     // others' licences and notices
