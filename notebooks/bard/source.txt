@@ -1,0 +1,3 @@
+evolving.gif, scene.gif: made by bard.ipynb
+The notebook downloads Justin McLean's model (https://github.com/justinmclean/esp32-bard-lite, MIT licence), which wrote the scene in scene.gif,
+and Project Gutenberg's Complete Works of William Shakespeare (https://www.gutenberg.org/ebooks/100, public domain in the USA)

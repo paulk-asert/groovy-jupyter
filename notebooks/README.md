@@ -66,6 +66,7 @@ which they say at the top.
 | [blobs](blobs.ipynb) | How many blobs? Counting and measuring with ImageJ, and how much the answer depends on the threshold | 17+ |
 | [languageprocessing](languageprocessing.ipynb) | Language detection, named entities and more with Apache OpenNLP | 21+ |
 | [clippy](clippy.ipynb) | It looks like you're writing a notebook. Would you like help? A 3 MB language model for microcontrollers, taken apart and run in plain Groovy, with no library | 21+ |
+| [bard](bard.ipynb) | From monkeys to the bard: typing at random, evolving, copying from the plays, and a 1.5 MB language model in plain Groovy, then a quiz to tell them from Shakespeare | 21+ |
 
 ## Data and charts
 
