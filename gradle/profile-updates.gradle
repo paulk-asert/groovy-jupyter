@@ -78,10 +78,11 @@ checks.each { task, check -> tasks.register(task) {
             (/candles-beakerx .*/)                   : 'the notebook is as it was written for BeakerX',
             (/(tribuo|neural-engine) com\.microsoft\.onnxruntime:.*/): 'from 1.29 it sends usage events to Microsoft by default',
             (/wayang (?!org\.apache\.wayang:).*/)     : 'what this Wayang works with',
-            (/(iceberg|wayang) com\.fasterxml\.jackson\.core:.*/): 'a Spark loaded later refuses 2.22',
+            (/(iceberg|ignite|wayang) com\.fasterxml\.jackson\.core:.*/): 'a Spark loaded later refuses 2.22',
             (/spark net\.java\.dev\.jna:.*/)         : "the python profile's, to share it",
             (/datafusion org\.apache\.arrow:.*/)      : 'what this DataFusion works with',
             (/iceberg (?!org\.apache\.iceberg:|org\.xerial:sqlite-jdbc).*/): 'what this Iceberg works with, and Spark beside it',
+            (/ignite org\.apache\.ignite:.*/)       : 'Ignite 3 is another product, with no machine learning; look for a later 2.x',
             (/python org\.scala-lang:scala-library/) : 'almond and ScalaPy are built for Scala 2.13',
             (/python me\.shadaj:scalapy-core_2\.13/) : 'the version almond is built with',
     ]

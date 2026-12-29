@@ -195,6 +195,7 @@ test {
     useJUnitPlatform { excludeTags 'modulePath' }
     // as GroovyKernelLauncher does: a closing connection's log lines would land in the next test's cell output
     systemProperty 'org.slf4j.simpleLogger.defaultLogLevel', 'warn'
+    jvmArgs '--add-opens=java.base/java.lang=ALL-UNNAMED' // for the ignite profile, which needs it in a kernel's flags too
 }
 
 // tests take well under a minute, so these have hung. CI shows where, before this stops them

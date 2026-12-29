@@ -34,6 +34,7 @@ profiles()   // what's available and what's loaded, as a table
 | `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. `spark:4.1` is for [Iceberg](#iceberg) and [Sedona](#sedona), and `spark:3.5` for [Wayang](#wayang) |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (see [Flink](#flink)) |
+| `ignite` | [Apache Ignite](https://ignite.apache.org/) 2.18 as `ignite`: a database in memory whose nodes share the data and the work, with machine learning; `ignite.rows 'select ...'` shows a table (from 0.9.0, see [Ignite](#ignite)) |
 | `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (see [Wayang](#wayang)) |
 | `jitllm` | [jitLLM](https://github.com/beehive-lab/jitllm) as `jitllm`: language models inside the kernel, on the CPU or a GPU, with nothing else to install. `jitllm.stream '...'` writes an answer (JDK 22+, see [Language models](#language-models)) |
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
@@ -140,6 +141,7 @@ for, and when each can change. `profileSettings()` shows those of every profile 
 | `flink` | `mode` | `streaming` | | |
 | `flink` | `parallelism` | the number of processors, up to 4 | | |
 | `iceberg` | `warehouse` | a temporary folder | | yes |
+| `ignite` | `nodes` | 3 | | |
 | `jitllm` | `model` | Qwen3 0.6B, from Hugging Face | | |
 | `jitllm` | `context` | 2048 tokens | | |
 | `jitllm` | `device` | `cpu` | | |
@@ -262,6 +264,33 @@ And [whisky-flink](../notebooks/whisky-flink.ipynb) finds groups of whiskies tha
 ![Dots change color as three rings move to the middle of their groups](../notebooks/whisky/flink-rounds.gif)
 
 Connectors other than files, CSV and JSON need a `@Grab`. Flink's own machine learning library, Flink ML, doesn't work with Flink 2.
+
+## Ignite
+
+[Apache Ignite](https://ignite.apache.org/) is a database that keeps its data in memory, shared out between computers, or *nodes*, which also share the work.
+From 0.9.0, `profile 'ignite'` starts three nodes in the kernel, to try that out on one computer. `ignite` is the first of them, with all of Ignite's API:
+
+```groovy
+profile 'ignite'
+ignite.rows 'create table whisky (id int primary key, name varchar, smoky double) with "backups=1, cache_name=whisky"'
+ignite.rows 'insert into whisky values (?, ?, ?)', [1, 'Ardbeg', 4]
+ignite.rows 'select name from whisky where smoky > 3'
+Ignition.stop('node3', true)   // with backups, nothing is lost
+```
+
+* **`ignite.rows` runs SQL**, and shows the first 100 rows of a query, or the first `n` with `ignite.rows(query, n)`. A list gives the values for its question
+  marks. Names come back in capitals, unless you put double quotes around them.
+* **For more nodes, or just one**, use `profileSettings 'ignite', nodes: 5` before loading the profile. Only this machine can reach them, and the data goes when
+  the kernel does.
+* **It needs a JVM flag**, `--add-opens=java.base/java.lang=ALL-UNNAMED`, which is one of those that Spark needs. Without it, the profile says so before downloading
+  anything. The profile uses it to open the other JDK packages that Ignite reads, which would otherwise take a flag each.
+* **To send work to the nodes, use a class** that implements the likes of `IgniteCallable`. Closures mostly fail there. Ignite can't store records either, so use a
+  class for those too.
+* **Machine learning** is Ignite's own library, last released in 2024, which trains where the data is. If something of yours fails inside it, it keeps
+  trying for hours instead of saying so. Restart the kernel to stop it.
+* **It can share a session with `spark`, `flink`, `duckdb`, `datafusion`, `iceberg` and `wayang`.** Load `ignite` before `wayang`.
+
+It downloads about 65 MB.
 
 ## Wayang
 

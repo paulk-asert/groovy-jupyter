@@ -155,7 +155,7 @@ class ProfilesTest {
     @Test
     void sparkFlinkAndTheRestCheckTheirNamesBeforeDownloading() {
         evaluator.getProfiles().searchPath().clear();
-        for (String[] each : new String[][]{{"spark", "spark"}, {"spark-connect", "spark"}, {"flink", "flink"}, {"wayang", "wayang"}, {"duckdb", "duckdb"}, {"datafusion", "datafusion"}, {"iceberg", "iceberg"}, {"sedona", "sedona"}, {"jitllm", "jitllm"}, {"imagej", "ij"},
+        for (String[] each : new String[][]{{"spark", "spark"}, {"spark-connect", "spark"}, {"flink", "flink"}, {"wayang", "wayang"}, {"duckdb", "duckdb"}, {"datafusion", "datafusion"}, {"iceberg", "iceberg"}, {"ignite", "ignite"}, {"sedona", "sedona"}, {"jitllm", "jitllm"}, {"imagej", "ij"},
                 {"widgets", "slider"}, {"widgets", "pad"}, {"widgets", "interact"}, {"python", "python"}, {"plotly", "displayPlotly"}, {"jfreechart", "chartPicture"},
                 {"slf4j-fallback", "logLevel"}, {"xml", "xml"}, {"monitor", "monitor"}}) {
             evaluator.eval(each[1] + " = 'mine'");
@@ -170,7 +170,7 @@ class ProfilesTest {
         write("greet", GREET);
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> evaluator.eval("profile 'nope'"));
-        assertTrue(e.getMessage().contains("greet, beakerx, choco, datafusion, dflib, djl, dl4j, duckdb, eclipse-collections, flink, groovy-contracts, groovy-dateutil, groovy-fx, groovy-jmx, groovy-templates, groovy-toml, groovy-typecheckers, groovy-yaml, iceberg, imagej, javafx, jfreechart, jitllm, jitnn, jitnn-gpu, log4j-quiet, matrix, monitor, plotly, python, sedona, slf4j-fallback, slf4j-quiet, smile, spark, spark-connect, tablesaw, tribuo, wayang, widgets, xchart, xml"), e.getMessage());
+        assertTrue(e.getMessage().contains("greet, beakerx, choco, datafusion, dflib, djl, dl4j, duckdb, eclipse-collections, flink, groovy-contracts, groovy-dateutil, groovy-fx, groovy-jmx, groovy-templates, groovy-toml, groovy-typecheckers, groovy-yaml, iceberg, ignite, imagej, javafx, jfreechart, jitllm, jitnn, jitnn-gpu, log4j-quiet, matrix, monitor, plotly, python, sedona, slf4j-fallback, slf4j-quiet, smile, spark, spark-connect, tablesaw, tribuo, wayang, widgets, xchart, xml"), e.getMessage());
     }
 
     @Test
@@ -190,7 +190,7 @@ class ProfilesTest {
         write("greet", GREET);
         evaluator.eval("profile 'greet'");
         List<Map<String, Object>> rows = (List<Map<String, Object>>) evaluator.eval("profiles()");
-        assertEquals(List.of("greet", "spark", "beakerx", "choco", "datafusion", "dflib", "djl", "dl4j", "duckdb", "eclipse-collections", "flink", "groovy-contracts", "groovy-dateutil", "groovy-fx", "groovy-jmx", "groovy-templates", "groovy-toml", "groovy-typecheckers", "groovy-yaml", "iceberg", "imagej", "javafx", "jfreechart", "jitllm", "jitnn", "jitnn-gpu", "log4j-quiet", "matrix", "monitor", "plotly", "python", "sedona", "slf4j-fallback", "slf4j-quiet", "smile", "spark-connect", "tablesaw", "tribuo", "wayang", "widgets", "xchart", "xml"),
+        assertEquals(List.of("greet", "spark", "beakerx", "choco", "datafusion", "dflib", "djl", "dl4j", "duckdb", "eclipse-collections", "flink", "groovy-contracts", "groovy-dateutil", "groovy-fx", "groovy-jmx", "groovy-templates", "groovy-toml", "groovy-typecheckers", "groovy-yaml", "iceberg", "ignite", "imagej", "javafx", "jfreechart", "jitllm", "jitnn", "jitnn-gpu", "log4j-quiet", "matrix", "monitor", "plotly", "python", "sedona", "slf4j-fallback", "slf4j-quiet", "smile", "spark-connect", "tablesaw", "tribuo", "wayang", "widgets", "xchart", "xml"),
                 rows.stream().map(r -> r.get("profile")).toList());
         assertEquals("says hello", rows.get(0).get("description"));
         assertEquals("unversioned", rows.get(0).get("loaded"));
