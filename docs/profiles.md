@@ -452,7 +452,8 @@ Both `table` and `read` give the DataFrame too. A map's options:
 * **Rasters need GeoTools**, which isn't included, as its license is the LGPL.
 * It downloads about 80 MB, on top of Spark. Maps are drawn with up to 20,000 shapes a layer.
 
-The [whisky-map](../notebooks/whisky-map.ipynb) notebook asks whether whisky from beside the sea tastes of it.
+The [whisky-map](../notebooks/whisky-map.ipynb) notebook asks whether whisky from beside the sea tastes of it, and
+[heatwave](../notebooks/heatwave.ipynb) makes a weather map from 600 thermometers.
 
 ## Language models
 

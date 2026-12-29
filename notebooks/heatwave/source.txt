@@ -1,0 +1,7 @@
+stations.csv: each day's highest temperature in degrees C at Australian weather stations, 14 to 22 December 2019, with their heights in metres.
+  Made by the Bureau of Meteorology, from NOAA's Global Historical Climatology Network - Daily (GHCN-Daily), Version 3, read 29 December 2026
+  (https://doi.org/10.7289/V5D21VHZ). Leaves out readings that failed its quality checks, and stations on distant islands.
+towns.csv: Natural Earth's 1:10m populated places in Australia (https://www.naturalearthdata.com), public domain. One name's spelling is corrected.
+states.geojson: from Natural Earth's 1:50m states and provinces, public domain. Without Jervis Bay Territory.
+heatwave.gif: made by heatwave.ipynb
+today.png: made by heatwave.ipynb on 29 December 2026, from Open-Meteo.com's forecast (https://open-meteo.com), CC BY 4.0
