@@ -503,6 +503,9 @@ class KernelProtocolTest {
         }
         assertTrue(canvas.contains("<canvas width=\"80\" height=\"80\""), canvas);
         assertTrue(canvas.contains(">&lt;b></div>"), canvas);
+        assertFalse(canvas.contains("<script"), "VS Code doesn't run a script in a widget's HTML");
+        String handler = canvas.substring(canvas.indexOf("onerror=\"") + 9);
+        assertTrue(handler.substring(0, handler.indexOf('"')).endsWith("(this.parentElement)"), canvas);
         for (String[] each : new String[][]{{"[[[5,5]],[[6,6],[7,7]]]", "3"}, {"[]", "null"}}) {
             String drawn = send("comm_msg", "{\"comm_id\":\"" + box + "\",\"data\":{\"method\":\"update\",\"state\":{\"value\":\"" + each[0] + "\"}}}");
             Msg update = published(drawn).stream().filter(m -> m.type().equals("comm_msg")).findFirst().orElseThrow();

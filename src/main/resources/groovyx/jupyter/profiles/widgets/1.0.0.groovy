@@ -90,16 +90,14 @@ def slider(Number start, Range range) { new WidgetSlider(start: start, range: ra
 /** A pad to draw on: its size and the pen's width, in pixels, and strokes to start with, such as [[[10, 10], [90, 90]]]. */
 def pad(Map options = [:]) { new WidgetPad(options) }
 
-/** The pad's canvas. It hands over its strokes, as JSON, by filling in the text box beside it. */
+/**
+ * The pad's canvas. It hands over its strokes, as JSON, by filling in the text box beside it. VS Code doesn't run a
+ * script in a widget's HTML, so this one is what to do about a picture that's missing, which every frontend runs.
+ */
 private String padHtml(String name, WidgetPad pad) {
-    def id = 'pad-' + UUID.randomUUID()
     def label = name.replace('&', '&amp;').replace('<', '&lt;')
-    """<div id="$id" style="display: flex; gap: 8px; margin: 2px">
-<div class="widget-label" style="width: 72px; text-align: right">$label</div>
-<div><canvas width="$pad.size" height="$pad.size" style="display: block; border: 1px solid #999; border-radius: 4px; background: white; cursor: crosshair; touch-action: none"></canvas>
-<button class="jupyter-button widget-button" style="margin-top: 4px">Clear</button></div></div>
-<script>(() => {
-  const pad = document.getElementById('$id'), canvas = pad.querySelector('canvas'), pen = canvas.getContext('2d')
+    def script = """(pad => {
+  const canvas = pad.querySelector('canvas'), pen = canvas.getContext('2d')
   let box = null, strokes = [], drawing = false, early = false
   const draw = () => {
     pen.clearRect(0, 0, canvas.width, canvas.height)
@@ -154,7 +152,12 @@ private String padHtml(String name, WidgetPad pad) {
     if (!drawing) strokes = JSON.parse(box.value || '[]')
     draw()
   }, 100)
-})()</script>""".toString()
+})(this.parentElement)""".replace('&', '&amp;').replace('"', '&quot;')
+    """<div style="display: flex; gap: 8px; margin: 2px">
+<div class="widget-label" style="width: 72px; text-align: right">$label</div>
+<div><canvas width="$pad.size" height="$pad.size" style="display: block; border: 1px solid #999; border-radius: 4px; background: white; cursor: crosshair; touch-action: none"></canvas>
+<button class="jupyter-button widget-button" style="margin-top: 4px">Clear</button></div>
+<img src="data:," style="display: none" onerror="$script"></div>""".toString()
 }
 
 /** A control for {@code value}: the widget, a closure that reads its value, and what to show, if that's not the widget itself. */
