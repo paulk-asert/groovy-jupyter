@@ -24,7 +24,8 @@
 //   sedona.read 'regions', 'regions.geojson'             // or .shp, .gpkg or .parquet: a table with a geometry column
 //   sedona.map('regions').add('towns', label: 'name')    // each a table's name, a query, a DataFrame or rows
 //
-// A layer's options are colour (a column, or a CSS colour), size (a column, or pixels) and label (a column).
+// A layer's options are colour (a column, or a CSS colour), size (a column, or pixels) and label (a column). For a column of
+// numbers, colours are what to use instead of shades of blue, lowest first, and range is the [lowest, highest] they're for.
 // The map's are width, title and bounds: [west, south, east, north].
 //
 // Sedona knows the usual coordinate systems, such as EPSG:4326, EPSG:3857 and UTM's, and looks up others online.
@@ -261,8 +262,17 @@ class SedonaMap {
 
     /** Puts a layer on top: a table's name, a query, a DataFrame, rows or a geometry. */
     SedonaMap add(Map<String, ?> options = [:], layer) {
-        def all = options.collectEntries { [it.key == 'color' ? 'colour' : it.key, it.value] }
-        NotebookSedona.unknown(all, ['colour', 'size', 'label'])
+        def all = options.collectEntries { [[color: 'colour', colors: 'colours'][it.key] ?: it.key, it.value] }
+        NotebookSedona.unknown(all, ['colour', 'colours', 'range', 'size', 'label'])
+        ['colours', 'range'].each { option ->
+            if (all[option] != null && !all.colour) throw new IllegalArgumentException("$option needs a colour too: the column of numbers it's for")
+        }
+        if (all.colours != null && !(all.colours instanceof List && all.colours)) {
+            throw new IllegalArgumentException("colours is a list of CSS colours, for the lowest numbers first, not $all.colours")
+        }
+        if (all.range != null && !(all.range instanceof List && all.range.size() == 2 && all.range.every { it instanceof Number } && all.range[0] < all.range[1])) {
+            throw new IllegalArgumentException("range is [lowest, highest], not $all.range")
+        }
         def rows = sedona.rows(layer, MOST_SHAPES + 1)
         if (rows.size() > MOST_SHAPES) {
             println "the first $MOST_SHAPES shapes: a query can choose which, or count them by area"
@@ -399,19 +409,20 @@ class SedonaMap {
         def values = layer.rows*.get(colour).findAll { it != null }
         if (!values) return [{ OTHER }, null]
         if (values.every { it instanceof Number }) {
-            double low = values.min(), high = values.max()
+            def shades = layer.colours ? layer.colours*.toString() : SHADES
+            double low = layer.range ? layer.range[0] : values.min(), high = layer.range ? layer.range[1] : values.max()
             // a shade for each of a few whole numbers, such as scores
-            if (high - low < SHADES.size() && values.every { it == Math.rint(it as double) }) {
+            if (!layer.range && high - low < shades.size() && values.every { it == Math.rint(it as double) }) {
                 int steps = high - low
-                def of = (0..steps).collectEntries { [((long) low + it).toString(), SHADES[steps ? Math.round(it * (SHADES.size() - 1) / steps) as int : 3]] }
+                def of = (0..steps).collectEntries { [((long) low + it).toString(), shades[steps ? Math.round(it * (shades.size() - 1) / steps) as int : shades.size().intdiv(2)]] }
                 return [{ row -> row[colour] == null ? OTHER : of[(row[colour] as long).toString()] }, [name: colour, names: of]]
             }
             def shade = { row ->
                 if (row[colour] == null) return OTHER
                 double part = high == low ? 0.5 : (row[colour] - low) / (high - low)
-                SHADES[Math.min(SHADES.size() - 1, (int) (part * SHADES.size()))]
+                shades[Math.max(0, Math.min(shades.size() - 1, (int) (part * shades.size())))]
             }
-            return [shade, [name: colour, low: low, high: high]]
+            return [shade, [name: colour, low: low, high: high, shades: shades]]
         }
         def names = values.countBy { it.toString() }.sort { a, b -> b.value <=> a.value ?: a.key <=> b.key }.keySet() as List // the commonest first
         def used = names.take(names.size() > HUES.size() ? HUES.size() - 1 : HUES.size()).sort()
@@ -449,9 +460,10 @@ class SedonaMap {
         } else {
             def number = { double it -> it == Math.rint(it) && Math.abs(it) < 1e9 ? Long.toString((long) it) : String.format(Locale.ROOT, '%.3g', it) }
             text(number(key.low))
-            SHADES.each {
-                out << """<rect x="${n(at)}" y="${n(line - 5)}" width="18" height="10" fill="$it"/>"""
-                at += 18
+            double wide = Math.min(18, 180 / key.shades.size())
+            key.shades.each {
+                out << """<rect x="${n(at)}" y="${n(line - 5)}" width="${n(wide)}" height="10" fill="$it"/>"""
+                at += wide
             }
             at += 6
             text(number(key.high))
