@@ -76,5 +76,26 @@ Code bundled inside the jars above:
     and ASM (BSD 3-Clause, licenses/asm-LICENSE.txt)
   jackson-core bundles FastDoubleParser (MIT,
     licenses/FastDoubleParser-LICENSE.txt and
-    licenses/FastDoubleParser-ThirdParty-LICENSE.txt) and Schubfach
+    licenses/FastDoubleParser-ThirdParty-LICENSE.txt)
+  jackson-core 2.x, in kernels for Groovy 6, also bundles Schubfach
     (MIT, licenses/Schubfach-LICENSE.txt)
+  jackson-core 3.x, in kernels for Groovy 7 or later, also bundles a
+    Java port of code from jsoniter-scala (MIT,
+    licenses/jsoniter-scala-LICENSE.txt), which implements the xjb
+    algorithm (Apache License 2.0, Copyright 2026 xjb714 and
+    contributors)
+  woodstox-core bundles, under com/ctc/wstx/shaded:
+    the Multi-Schema Validator, msv-core and xsdlib (BSD 3-Clause,
+      licenses/msv-LICENSE.txt). It includes regular expression code
+      from Apache Xerces (Apache Software License 1.1,
+      licenses/xerces-LICENSE.txt), and a class of James Clark's
+      under the same terms as relaxngDatatype
+    relaxngDatatype (BSD 3-Clause,
+      licenses/relaxngDatatype-LICENSE.txt)
+    isorelax (MIT, licenses/isorelax-LICENSE.txt)
+  plexus-utils bundles code from Javolution (BSD 2-Clause,
+    licenses/javolution-LICENSE.txt) and ThoughtWorks' CruiseControl
+    (BSD 3-Clause, licenses/thoughtworks-LICENSE.txt)
+  plexus-xml bundles the XML pull parser of Indiana University's
+    Extreme! Lab (Indiana University Extreme! Lab Software License
+    1.1.1, licenses/extreme.indiana.edu-LICENSE.txt)

@@ -307,8 +307,10 @@ tasks.register('portableKernelJson') {
 }
 
 // LICENSE/NOTICE for the binary zip: the project's own, plus the bundled jars'
-// licences and required notices (src/dist). Fails if a runtime jar isn't listed,
-// so a dependency change can't silently ship an unacknowledged licence.
+// licences and required notices (src/dist). Fails if a runtime jar isn't listed, or
+// has a licence file or Maven coordinates for something else that isn't, so a
+// dependency change can't silently ship an unacknowledged licence. A jar can still
+// bundle code without either, so look inside new ones.
 def binaryLegalDir = layout.buildDirectory.dir('binary-legal')
 
 tasks.register('binaryLegal') {
@@ -322,11 +324,32 @@ tasks.register('binaryLegal') {
     outputs.dir(binaryLegalDir)
     doLast {
         def listed = components.text
-        def modules = runtime.incoming.artifacts.artifacts*.id*.componentIdentifier
-                .findAll { it instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier }*.module
-        def missing = modules.findAll { !(listed =~ /(?<![\w.-])${java.util.regex.Pattern.quote(it)}(?![\w-])/) }
+        def isListed = { name -> listed =~ /(?i)(?<![\w.-])${java.util.regex.Pattern.quote(name)}(?![\w-])/ }
+        def artifacts = runtime.incoming.artifacts.artifacts
+                .findAll { it.id.componentIdentifier instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+        def missing = artifacts*.id*.componentIdentifier*.module.findAll { !isListed(it) }
         if (missing) {
             throw new GradleException("Bundled jars not listed in ${components.name} (add each with its licence): ${missing.sort().join(', ')}")
+        }
+        def inside = []
+        artifacts.each { artifact ->
+            def id = artifact.id.componentIdentifier
+            new java.util.zip.ZipFile(artifact.file).withCloseable { jar ->
+                jar.entries()*.name.each { entry ->
+                    def path = entry.tokenize('/')
+                    if (entry.endsWith('/') || entry.endsWith('.class')) return
+                    if (entry ==~ '(?i)(.*/)?licenses/.+|(.*/)?[^/]*licen[cs]e[^/]*') {
+                        // xjb-LICENSE is about xjb, and a plain LICENSE.txt about the jar itself
+                        def about = path[-1].replaceFirst(/(?i)[-_.]?licen[cs]e.*$|\.(txt|md|html)$/, '')
+                        if (about && !(listed =~ /(?i)licenses\/${java.util.regex.Pattern.quote(about)}-LICENSE/) && !isListed(about)) inside << "$entry in $artifact.file.name"
+                    } else if (path.size() == 5 && entry ==~ 'META-INF/maven/.+/pom.properties' && path[2] != id.group && !isListed(path[3])) {
+                        inside << "${path[2]}:${path[3]} in $artifact.file.name"
+                    }
+                }
+            }
+        }
+        if (inside) {
+            throw new GradleException("Code bundled inside jars but not listed in ${components.name} (add each with its licence): ${inside.sort().join(', ')}")
         }
         def dir = binaryLegalDir.get().asFile
         dir.mkdirs()

@@ -178,6 +178,10 @@ Everything in `lib/` has an Apache, MIT or BSD-style licence, except JeroMQ (MPL
 the Groovy 7 zip, is offered under EPL-2.0 or the BSD-style Eclipse Distribution License 1.0,
 though its POM only names the first. We take the second.
 
+`binaryLegal`, which writes the zip's `LICENSE`, fails if a jar isn't listed, or if a listed jar
+holds a licence file or a POM for something else that isn't. Some jars bundle code without either,
+so look inside new ones.
+
 For JeroMQ, the zip has the MPL
 licence text, and its `LICENSE` says where the source is, which covers MPL's binary-distribution
 terms. It's `fr.loghub:jeromq`, a fork by the author of JeroMQ's Unix-socket support, as JeroMQ
