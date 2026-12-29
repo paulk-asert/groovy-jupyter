@@ -152,9 +152,9 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 17
 }
 
-jar {
-    from('LICENSE') { into 'META-INF' }
-    from('NOTICE') { into 'META-INF' }
+// the sources and javadoc jars are published too, so they need these as well
+tasks.withType(org.gradle.jvm.tasks.Jar).configureEach { // the javadoc jar isn't the Jar that scripts import
+    from(['LICENSE', 'NOTICE']) { into 'META-INF' }
 }
 
 // Maven Central (Central Portal). Uploads only: a deployment goes public when
