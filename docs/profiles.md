@@ -34,7 +34,7 @@ profiles()   // what's available and what's loaded, as a table
 | `spark` | A Spark 4.3 driver in the kernel, as `spark`; `spark.rows 'select ...'` shows a result as a table. `spark:4.1` is for [Iceberg](#iceberg) and [Sedona](#sedona), and `spark:3.5` for [Wayang](#wayang) |
 | `spark-connect` | A Spark Connect client to a server (`SPARK_REMOTE`), as `spark`; `spark.rows`, and `spark.ship(SomeClass)` to upload UDFs |
 | `flink` | An Apache Flink 2.4 cluster in the kernel, as `flink`; `flink.sql 'select ...'` shows a result as a table (see [Flink](#flink)) |
-| `ignite` | [Apache Ignite](https://ignite.apache.org/) 2.18 as `ignite`: a database in memory whose nodes share the data and the work, with machine learning; `ignite.rows 'select ...'` shows a table (from 0.9.0, see [Ignite](#ignite)) |
+| `ignite` | [Apache Ignite](https://ignite.apache.org/) 2.18 as `ignite`: a database in memory whose nodes share the data and the work, with machine learning; `ignite.rows 'select ...'` shows a table (see [Ignite](#ignite)) |
 | `wayang` | [Apache Wayang](https://wayang.apache.org/) 1.2, as `wayang`: one program that runs on Java streams or Spark 3.5, whichever it expects to be faster (see [Wayang](#wayang)) |
 | `jitllm` | [jitLLM](https://github.com/beehive-lab/jitllm) as `jitllm`: language models inside the kernel, on the CPU or a GPU, with nothing else to install. `jitllm.stream '...'` writes an answer (JDK 22+, see [Language models](#language-models)) |
 | `jitnn` | jitNN on the CPU, with `Tensor`, `F`, `Grad` and `JitnnRuntime` imported |
@@ -268,7 +268,7 @@ Connectors other than files, CSV and JSON need a `@Grab`. Flink's own machine le
 ## Ignite
 
 [Apache Ignite](https://ignite.apache.org/) is a database that keeps its data in memory, shared out between computers, or *nodes*, which also share the work.
-From 0.9.0, `profile 'ignite'` starts three nodes in the kernel, to try that out on one computer. `ignite` is the first of them, with all of Ignite's API:
+`profile 'ignite'` starts three nodes in the kernel, to try that out on one computer. `ignite` is the first of them, with all of Ignite's API:
 
 ```groovy
 profile 'ignite'

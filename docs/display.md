@@ -333,7 +333,7 @@ A range is a slider, a boolean a checkbox, a list a dropdown and a string a text
 `slider(5, 1..25)` is a slider that starts at 5. What the closure returns, prints or displays
 replaces what it showed before.
 
-`pad()` (from 0.9.0) is somewhere to draw, with the mouse, a pen or a finger. The closure gets the strokes, each a list of the
+`pad()` is somewhere to draw, with the mouse, a pen or a finger. The closure gets the strokes, each a list of the
 `[x, y]` points the pen went through, and runs again each time it's lifted:
 
 ```groovy
