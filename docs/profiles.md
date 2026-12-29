@@ -282,6 +282,7 @@ Ignition.stop('node3', true)   // with backups, nothing is lost
   marks. Names come back in capitals, unless you put double quotes around them.
 * **For more nodes, or just one**, use `profileSettings 'ignite', nodes: 5` before loading the profile. Only this machine can reach them, and the data goes when
   the kernel does.
+* **Each table is in 64 parts**, shared between the nodes, rather than Ignite's usual 1024. That suits a few nodes on one computer, and makes training quicker.
 * **It needs a JVM flag**, `--add-opens=java.base/java.lang=ALL-UNNAMED`, which is one of those that Spark needs. Without it, the profile says so before downloading
   anything. The profile uses it to open the other JDK packages that Ignite reads, which would otherwise take a flag each.
 * **To send work to the nodes, use a class** that implements the likes of `IgniteCallable`. Closures mostly fail there. Ignite can't store records either, so use a

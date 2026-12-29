@@ -65,6 +65,8 @@ class IgniteProfileTest {
         assertEquals(List.of(), evaluator.eval("ignite.rows 'select * from t where id = 3'"));
         // an aggregate reads fields of the JDK's own classes, which the profile has to open
         assertEquals(2L, evaluator.eval("ignite.rows('select count(*) as n from t')[0].N"));
+        // not Ignite's 1024, which is slow with few processors
+        assertEquals(64, evaluator.eval("ignite.affinity('SQL_PUBLIC_T').partitions()"));
     }
 
     @Test

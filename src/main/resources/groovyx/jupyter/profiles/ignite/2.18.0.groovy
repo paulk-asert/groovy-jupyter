@@ -60,8 +60,10 @@ Slf4jLogging.set('org.apache.ignite.internal.processors.query', 'off') // a quer
 import org.apache.ignite.Ignite
 import org.apache.ignite.IgniteException
 import org.apache.ignite.Ignition
+import org.apache.ignite.cache.affinity.rendezvous.RendezvousAffinityFunction
 import org.apache.ignite.cache.query.SqlFieldsQuery
 import org.apache.ignite.calcite.CalciteQueryEngineConfiguration
+import org.apache.ignite.configuration.CacheConfiguration
 import org.apache.ignite.configuration.DataRegionConfiguration
 import org.apache.ignite.configuration.DataStorageConfiguration
 import org.apache.ignite.configuration.IgniteConfiguration
@@ -124,8 +126,12 @@ class IgniteNodes {
                     sqlConfiguration: new SqlConfiguration(queryEnginesConfiguration: [new CalciteQueryEngineConfiguration(default: true)] as QueryEngineConfiguration[]),
                     dataStorageConfiguration: new DataStorageConfiguration(defaultDataRegionConfiguration:
                             new DataRegionConfiguration(name: 'default', initialSize: Math.min(memory, 256L << 20), maxSize: memory)),
+                    failureDetectionTimeout: 60_000, // rather than 10 seconds: nodes that share a small machine are slow, not gone
                     failureHandler: new StopNodeFailureHandler())) // where Ignite's own stops the JVM
         }
+        // What a table is like unless it says otherwise. Ignite would split each into 1024 parts, enough for a big cluster, and
+        // machine learning runs a job for each part
+        nodes[0].addCacheConfiguration(new CacheConfiguration('PARTITIONED').setAffinity(new RendezvousAffinityFunction(false, 64)))
         nodes[0]
     }
 
