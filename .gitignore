@@ -32,3 +32,6 @@ __pycache__/
 
 # downloaded NLP models cached beside the notebooks
 notebooks/models/
+
+# a script that the pour notebook writes
+notebooks/pour/water.groovy

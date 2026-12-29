@@ -243,7 +243,7 @@ tasks.named('rat') {
     // not in the repository: see .gitignore
     exclude '.git', '.git/**', '**/.gradle/**', 'build/**', 'jupyterlab-test/build/**', 'out/**', 'target/**', 'work/**', '**/bin/**', 'user.gradle',
             '.idea/**', '**/*.iml', '**/.settings/**', '**/.classpath', '**/.project', '**/.DS_Store', '**/*.log',
-            '**/.venv/**', '**/__pycache__/**', '**/.ipynb_checkpoints/**', 'notebooks/logs/**', 'notebooks/models/**'
+            '**/.venv/**', '**/__pycache__/**', '**/.ipynb_checkpoints/**', 'notebooks/logs/**', 'notebooks/models/**', 'notebooks/pour/water.groovy'
     // little more than a list
     exclude '.gitattributes', '.gitignore', 'binder/apt.txt', 'binder/requirements.txt', 'jupyterlab-test/requirements.txt', 'spark-connect-test/requirements.txt'
     // Gradle's own
