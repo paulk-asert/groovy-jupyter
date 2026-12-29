@@ -174,7 +174,11 @@ step logs a warning and is skipped.
 
 ## Licensing notes for the zip
 
-Everything in `lib/` is Apache-2.0, MIT or BSD, except JeroMQ (MPL-2.0). The zip has the MPL
+Everything in `lib/` has an Apache, MIT or BSD-style licence, except JeroMQ (MPL-2.0). LSP4J, in
+the Groovy 7 zip, is offered under EPL-2.0 or the BSD-style Eclipse Distribution License 1.0,
+though its POM only names the first. We take the second.
+
+For JeroMQ, the zip has the MPL
 licence text, and its `LICENSE` says where the source is, which covers MPL's binary-distribution
 terms. It's `fr.loghub:jeromq`, a fork by the author of JeroMQ's Unix-socket support, as JeroMQ
 itself hasn't released that. If it ever does, prefer its own release.
