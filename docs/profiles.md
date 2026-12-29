@@ -286,8 +286,8 @@ Ignition.stop('node3', true)   // with backups, nothing is lost
   anything. The profile uses it to open the other JDK packages that Ignite reads, which would otherwise take a flag each.
 * **To send work to the nodes, use a class** that implements the likes of `IgniteCallable`. Closures mostly fail there. Ignite can't store records either, so use a
   class for those too.
-* **Machine learning** is Ignite's own library, last released in 2024, which trains where the data is. If something of yours fails inside it, it keeps
-  trying for hours instead of saying so. Restart the kernel to stop it.
+* **Machine learning** is a separate library, Ignite ML (`ignite-ml-ext`), which the profile adds. It trains where the data is, and was last released in
+  2024. If something of yours fails inside it, it keeps trying for hours instead of saying so. Restart the kernel to stop it.
 * **It can share a session with `spark`, `flink`, `duckdb`, `datafusion`, `iceberg` and `wayang`.** Load `ignite` before `wayang`.
 
 It downloads about 65 MB. The [whisky-ignite](../notebooks/whisky-ignite.ipynb) notebook shares 86 whiskies between three nodes, finds those that taste alike,
