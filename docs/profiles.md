@@ -438,7 +438,7 @@ Both `table` and `read` give the DataFrame too. A map's options:
 | Option | What it does |
 |---|---|
 | `colour` (or `color`) | colors a layer's shapes by a column, with a key: shades for numbers, or up to eight colors for names. Or one CSS color for them all |
-| `colours` (or `colors`) | from 0.10.0: for a column of numbers, a list of CSS colors to use instead of shades of blue, for the lowest first |
+| `colours` (or `colors`) | from 0.10.0: the CSS colors to use for a column: a list, with the lowest number's first, or a map such as `[dry: 'tan', wet: 'navy']` for names |
 | `range` | from 0.10.0: the `[lowest, highest]` numbers that the colors are for, to keep them the same on several maps. Anything beyond gets the color at that end |
 | `size` | the radius of a layer's points in pixels, or a column, to make their areas match it |
 | `label` | a column to name the shapes by, where there's room |

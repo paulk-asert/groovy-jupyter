@@ -24,8 +24,8 @@
 //   sedona.read 'regions', 'regions.geojson'             // or .shp, .gpkg or .parquet: a table with a geometry column
 //   sedona.map('regions').add('towns', label: 'name')    // each a table's name, a query, a DataFrame or rows
 //
-// A layer's options are colour (a column, or a CSS colour), size (a column, or pixels) and label (a column). For a column of
-// numbers, colours are what to use instead of shades of blue, lowest first, and range is the [lowest, highest] they're for.
+// A layer's options are colour (a column, or a CSS colour), size (a column, or pixels) and label (a column). Its
+// colours can be a list, with the lowest number's first, or a map from names. For numbers, range is the [lowest, highest] they're for.
 // The map's are width, title and bounds: [west, south, east, north].
 //
 // Sedona knows the usual coordinate systems, such as EPSG:4326, EPSG:3857 and UTM's, and looks up others online.
@@ -265,10 +265,10 @@ class SedonaMap {
         def all = options.collectEntries { [[color: 'colour', colors: 'colours'][it.key] ?: it.key, it.value] }
         NotebookSedona.unknown(all, ['colour', 'colours', 'range', 'size', 'label'])
         ['colours', 'range'].each { option ->
-            if (all[option] != null && !all.colour) throw new IllegalArgumentException("$option needs a colour too: the column of numbers it's for")
+            if (all[option] != null && !all.colour) throw new IllegalArgumentException("$option needs a colour too: the column it's for")
         }
-        if (all.colours != null && !(all.colours instanceof List && all.colours)) {
-            throw new IllegalArgumentException("colours is a list of CSS colours, for the lowest numbers first, not $all.colours")
+        if (all.colours != null && !((all.colours instanceof List || all.colours instanceof Map) && all.colours)) {
+            throw new IllegalArgumentException("colours is a list of CSS colours, with the lowest number's first, or a map from names to colours, not $all.colours")
         }
         if (all.range != null && !(all.range instanceof List && all.range.size() == 2 && all.range.every { it instanceof Number } && all.range[0] < all.range[1])) {
             throw new IllegalArgumentException("range is [lowest, highest], not $all.range")
@@ -406,6 +406,10 @@ class SedonaMap {
     private static List colouring(Map<String, Object> layer) {
         def colour = layer.colour?.toString()
         if (!colour || !(colour in layer.columns)) return [{ colour }, null]
+        if (layer.colours instanceof Map) {
+            def of = layer.colours.collectEntries { [it.key.toString(), it.value.toString()] }
+            return [{ row -> of[row[colour]?.toString()] ?: OTHER }, [name: colour, names: of]]
+        }
         def values = layer.rows*.get(colour).findAll { it != null }
         if (!values) return [{ OTHER }, null]
         if (values.every { it instanceof Number }) {
@@ -425,8 +429,9 @@ class SedonaMap {
             return [shade, [name: colour, low: low, high: high, shades: shades]]
         }
         def names = values.countBy { it.toString() }.sort { a, b -> b.value <=> a.value ?: a.key <=> b.key }.keySet() as List // the commonest first
-        def used = names.take(names.size() > HUES.size() ? HUES.size() - 1 : HUES.size()).sort()
-        def of = [used, HUES].transpose().collectEntries()
+        def hues = layer.colours ? layer.colours*.toString() : HUES
+        def used = names.take(names.size() > hues.size() ? hues.size() - 1 : hues.size()).sort()
+        def of = [used, hues].transpose().collectEntries()
         [{ row -> of[row[colour]?.toString()] ?: OTHER }, [name: colour, names: of + (names.size() > used.size() ? [others: OTHER] : [:])]]
     }
 
