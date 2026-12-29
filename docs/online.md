@@ -50,6 +50,8 @@ a hosted session, free T4 GPU included: open
 [colab-kernel-bootstrap.ipynb](../notebooks/colab-kernel-bootstrap.ipynb) in Colab, run its
 install cell, and reload the tab.
 
+[Widgets](display.md#widgets) work there too, with nothing else to install.
+
 ## Other hosts that use `ipc`
 
 Hosts that launch kernels with `--transport=ipc` (Unix domain sockets, as hosted Google Colab
