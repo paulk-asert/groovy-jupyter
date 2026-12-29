@@ -41,6 +41,7 @@ which they say at the top.
 | [whisky-matrix](whisky-matrix.ipynb) | The same with Matrix's tables and charts | 25+ |
 | [whisky-jitnn](whisky-jitnn.ipynb) | k-means, PCA, t-SNE and an autoencoder with jitNN, then maps with anchors, flat and in 3D, and what the groups on them taste like | 22+ |
 | [whisky-flink](whisky-flink.ipynb) | k-means written with Apache Flink, SQL included, and an animation of it at work | 17+ |
+| [whisky-ignite](whisky-ignite.ipynb) | A table shared by three Apache Ignite nodes, k-means that goes to the data, and what happens when a node is unplugged | 17+ |
 | [whisky-wayang](whisky-wayang.ipynb) | k-means with Apache Wayang, which runs it on Java streams or Apache Spark, and two checkboxes to choose | 17+ |
 | [whisky-iceberg](whisky-iceberg.ipynb) | An Apache Iceberg table that remembers its past: a bad SQL update, seen and undone, with Spark 4.1 beside it | 17+ |
 | [whisky-map](whisky-map.ipynb) | Does whisky taste of where it's made? Maps, distances from the sea and a tour of Islay with Apache Sedona, on Spark 4.1 | 17+ |

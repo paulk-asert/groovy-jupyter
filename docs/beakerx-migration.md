@@ -114,6 +114,6 @@ its port in this repository:
 | `LanguageProcessing.ipynb` | [`languageprocessing.ipynb`](../notebooks/languageprocessing.ipynb) | OpenNLP models via Maven Central `@Grab`s where available; cached classic models; results as tables |
 | `Candles.ipynb` | [`candles.ipynb`](../notebooks/candles.ipynb), [`candles-svg.ipynb`](../notebooks/candles-svg.ipynb), [`candles-beakerx.ipynb`](../notebooks/candles-beakerx.ipynb) | tablesaw-excel → Apache Fesod `@Grab` (rows read into a Groovy class); Vega-Lite time series with reference line and error-whisker bars (`candles-svg`: the same as hand-rolled SVG); `candles-beakerx` is the original, run with `profile 'beakerx'` |
 | `WhiskeyWayang` | [`whisky-wayang.ipynb`](../notebooks/whisky-wayang.ipynb) | `profile 'wayang'` (Wayang 1.2.0, Spark 3.5); checkboxes to choose the engine; ML4all |
+| `WhiskeyIgnite` | [`whisky-ignite.ipynb`](../notebooks/whisky-ignite.ipynb) | `profile 'ignite'` (Ignite 2.18); a SQL table shared by three nodes, and one of them stopped |
 
-Not ported: `WhiskeyIgnite` (Ignite 2.x needs `--add-opens` JVM flags on modern JDKs),
-`DrunkenSailor` (superseded by the SVG examples above).
+Not ported: `DrunkenSailor` (superseded by the SVG examples above).

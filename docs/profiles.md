@@ -290,7 +290,8 @@ Ignition.stop('node3', true)   // with backups, nothing is lost
   trying for hours instead of saying so. Restart the kernel to stop it.
 * **It can share a session with `spark`, `flink`, `duckdb`, `datafusion`, `iceberg` and `wayang`.** Load `ignite` before `wayang`.
 
-It downloads about 65 MB.
+It downloads about 65 MB. The [whisky-ignite](../notebooks/whisky-ignite.ipynb) notebook shares 86 whiskies between three nodes, finds those that taste alike,
+and then unplugs a node.
 
 ## Wayang
 
