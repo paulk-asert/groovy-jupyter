@@ -238,6 +238,9 @@ Interrupting a cell stops its queries on a Spark Connect server. For the `spark`
 * **Spark's own web UI** shows a slow query's plan, and how long its steps took. It's off unless you ask for it, from 0.10.0, before loading the
   profile: `profileSettings 'spark', ui: true`. The profile then gives its address, such as `http://127.0.0.1:4040`. It has no login, so only the
   kernel's machine can open it: the link won't work from Binder or Colab. It goes when the kernel stops, or with `spark.stop()`.
+  Its *SQL / DataFrame* tab lists each query a cell ran. This is the page for one that counts the whiskies of each body:
+
+  ![Spark's page for a query: a chain of boxes from Scan csv to AdaptiveSparkPlan, with the rows passed along and the time two of the steps took](../demos/spark-ui.png)
 
 ![A bar fills as Spark finishes a query's 96 tasks, then the answer shows](../demos/spark.gif)
 
@@ -682,6 +685,9 @@ profile 'xchart'
 ```groovy
 QuickChart.getChart('Squares', 'x', 'y', 'x²', [1, 2, 3, 4], [1, 4, 9, 16])
 ```
+
+The [whisky-flink](../notebooks/whisky-flink.ipynb) notebook draws a radar chart with XChart, and
+[whisky-jfreechart](../notebooks/whisky-jfreechart.ipynb) several charts with JFreeChart.
 
 An XChart chart has a size of its own. A JFreeChart one, with `profile 'jfreechart'`, shows at 600 by 400, or whatever you ask for with
 `chartPicture(chart, 900, 300)`.
