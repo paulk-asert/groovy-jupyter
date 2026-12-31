@@ -97,10 +97,24 @@ import org.apache.wayang.api.JavaPlanBuilder
 import org.apache.wayang.core.api.Configuration
 import org.apache.wayang.core.api.Job
 import org.apache.wayang.core.api.WayangContext
+import org.apache.wayang.core.api.configuration.FunctionalKeyValueProvider
+import org.apache.wayang.core.api.configuration.MapBasedKeyValueProvider
 import org.apache.wayang.core.monitor.Monitor
 import org.apache.wayang.core.plan.wayangplan.WayangPlan
 import org.apache.wayang.java.Java
 import org.apache.wayang.spark.Spark
+
+// The Spark that Wayang starts for a job is for this machine only. Its web UI has no login and would listen to the whole network, and as Wayang
+// doesn't pass that setting on, this is where Spark looks for it. The spark profile's own ui setting still works.
+if (System.getProperty('spark.ui.enabled') == null) System.setProperty('spark.ui.enabled', 'false')
+if (!System.getenv('SPARK_LOCAL_IP')) {
+    // a default for every context, unless its Spark is a cluster, which has to reach the driver
+    def defaults = Configuration.defaultConfiguration
+    def localHost = { key, asker ->
+        key == 'spark.driver.host' && asker.configuration.getStringProperty('spark.master', '').startsWith('local') ? '127.0.0.1' : null
+    } as java.util.function.BiFunction
+    defaults.properties = new MapBasedKeyValueProvider(new FunctionalKeyValueProvider(defaults.properties, localHost), false)
+}
 
 /** A context that can say what its last job ran on. */
 class NotebookWayangContext extends WayangContext {

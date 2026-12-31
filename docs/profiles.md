@@ -326,6 +326,9 @@ context.estimatedMillis                             // how long Wayang expected 
 * **It works beside `iceberg` and `datafusion`.** Load `python` after it, though, as Python's bridge takes its Scala from what's there.
 * **Spark needs the same JVM flags** as the `spark` profile does. Without them, Wayang still runs on Java streams, and asking for Spark lists what's missing.
 * **Interrupting a cell stops its Spark jobs.**
+* **The Spark it starts is for this machine only**, from 0.10.0: its web UI is off, and its other ports can't be reached from the network. To see the web UI,
+  use the `spark` profile's: `sparkUi = true`, then `profile 'spark:3.5', 'wayang'`. If you set `SPARK_LOCAL_IP`, or a `spark.master` that's a cluster, Spark
+  picks the address as usual.
 * **ML4all**, Wayang's machine learning library, is there too.
 
 It downloads about 280 MB, where all that Wayang asks for comes to 1.6 GB. Left out are its other engines, such as Flink and PostgreSQL, and what it takes to
