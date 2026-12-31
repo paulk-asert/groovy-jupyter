@@ -151,6 +151,7 @@ for, and when each can change. `profileSettings()` shows those of every profile 
 | `monitor` | `every` | a reading each second | | |
 | `python` | `command` | the active virtual environment's, else `python3` on the PATH | `pythonCommand` | `GROOVY_JUPYTER_PYTHON` |
 | `spark` | `progress` | `true` | `sparkProgress` | |
+| `spark` | `ui` | `false` (from 0.10.0) | `sparkUi` | |
 | `spark-connect` | `remote` | `sc://localhost:15002` | `sparkRemote` | `SPARK_REMOTE` |
 
 * **The variables** (`tornadoDriver = 'opencl'`) are how it's done in earlier versions, and still work. But a misspelt one does nothing, where
@@ -234,6 +235,9 @@ Interrupting a cell stops its queries on a Spark Connect server. For the `spark`
 
 * **Closures work as user-defined functions**, and can use the notebook's variables: `spark.udf().register('inc', { it + step } as UDF1, IntegerType)`.
   That's for Spark in the kernel. A cluster's other machines need a class.
+* **Spark's own web UI** shows a slow query's plan, and how long its steps took. It's off unless you ask for it, from 0.10.0, before loading the
+  profile: `profileSettings 'spark', ui: true`. The profile then gives its address, such as `http://127.0.0.1:4040`. It has no login, so only the
+  kernel's machine can open it: the link won't work from Binder or Colab. It goes when the kernel stops, or with `spark.stop()`.
 
 ![A bar fills as Spark finishes a query's 96 tasks, then the answer shows](../demos/spark.gif)
 

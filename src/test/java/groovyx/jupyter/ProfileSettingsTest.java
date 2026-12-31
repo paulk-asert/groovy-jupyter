@@ -246,6 +246,9 @@ class ProfileSettingsTest {
         for (String name : List.of("djl", "dl4j", "duckdb", "flink", "jitnn", "jitnn-gpu", "python", "spark", "spark-connect")) {
             assertFalse(values("profileSettings '" + name + "'").endsWith("=null]"), name);
         }
+        for (String version : List.of("4.3", "4.1", "3.5")) {
+            assertEquals("[spark.progress=true, spark.ui=false]", values("profileSettings 'spark:" + version + "'"));
+        }
         assertEquals("[spark-connect.remote=sc://host]", values("profileSettings 'spark-connect', remote: 'sc://host;token=secret'"));
     }
 }

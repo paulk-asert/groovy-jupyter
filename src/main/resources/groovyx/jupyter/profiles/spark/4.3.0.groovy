@@ -24,9 +24,12 @@
 //
 // Interrupting a cell cancels the Spark jobs it started. A cell whose jobs take a while shows how many of their tasks
 // are done: for none of that, profileSettings 'spark', progress: false.
+//
+// For Spark's own web UI, with its query plans and timings: profileSettings 'spark', ui: true, before loading this.
 
 // %% settings
 setting 'progress', "show how far a cell's Spark jobs are", choices: [true, false], variable: 'sparkProgress', initial: true, live: true
+setting 'ui', "run Spark's own web UI, for this machine only", choices: [true, false], variable: 'sparkUi', initial: false
 
 // %%
 if ('wayang' in profiles().findAll { it.loaded }*.profile) {
@@ -78,18 +81,44 @@ import org.apache.spark.sql.Dataset
 import org.apache.spark.sql.Row
 import org.apache.spark.sql.SparkSession
 
+/** Spark's web UI has no login, and listens to the whole network unless this is in the environment. This keeps it to this machine. */
+class LocalUiConf extends org.apache.spark.SparkConf {
+    String getenv(String name) {
+        System.getenv(name) ?: name == 'SPARK_LOCAL_IP' ? '127.0.0.1' : null
+    }
+
+    LocalUiConf clone() { // Spark uses a copy
+        def copy = new LocalUiConf()
+        getAll().each { copy.set(it._1(), it._2()) }
+        copy
+    }
+}
+
+def showUi = setting('ui')
 if (binding.variables.spark == null) {
-    def builder = SparkSession.builder()
-            .appName('groovy-jupyter')
-            .master('local[*]')
-            .config('spark.ui.enabled', 'false')
-            .config('spark.log.level', 'WARN')
+    def options = ['spark.app.name': 'groovy-jupyter', 'spark.master': 'local[*]', 'spark.ui.enabled': showUi.toString(), 'spark.log.level': 'WARN']
+    if (!System.getenv('SPARK_LOCAL_IP')) {
+        // no other machine takes part, so none needs to reach the driver
+        options += ['spark.driver.host': '127.0.0.1', 'spark.driver.bindAddress': '127.0.0.1']
+    }
     // cell classes on disk (groovy.jupyter.classOutputDir) are what executors on a cluster load
     def classDir = System.getProperty('groovy.jupyter.classOutputDir', System.getenv('GROOVY_JUPYTER_CLASS_DIR'))
     if (classDir) {
-        builder.config('spark.repl.class.outputDir', classDir)
+        options['spark.repl.class.outputDir'] = classDir
     }
+    if (showUi) {
+        // the session uses the context that's there
+        def conf = new LocalUiConf()
+        options.each { name, value -> conf.set(name, value) }
+        org.apache.spark.SparkContext.getOrCreate(conf)
+    }
+    def builder = SparkSession.builder()
+    options.each { name, value -> builder.config(name, value) }
     spark = builder.getOrCreate()
+}
+def uiUrl = showUi && spark.sparkContext().uiWebUrl().isDefined() ? spark.sparkContext().uiWebUrl().get() : null
+if (showUi && !uiUrl) {
+    System.err.println "note: your own Spark session has no web UI. For one, give its builder .config('spark.ui.enabled', 'true')"
 }
 
 /** Ties Spark's jobs to the cell that starts them, by a tag: to show their progress, and to cancel them if it's interrupted. */
@@ -232,4 +261,4 @@ org.dflib.jjava.jupyter.kernel.BaseKernel.notebookKernel().renderer.createRegist
     context.outputContainer.putHTML(df.isStreaming() ? table : table + '<p>To see its rows: <code>spark.rows(df)</code></p>')
 }
 
-"Spark ${spark.version()} (local[*], ${Runtime.runtime.availableProcessors()} cores) as spark; spark.rows 'select ...' shows a table"
+"Spark ${spark.version()} (local[*], ${Runtime.runtime.availableProcessors()} cores) as spark; spark.rows 'select ...' shows a table${uiUrl ? ". Spark's web UI: $uiUrl" : ''}"
