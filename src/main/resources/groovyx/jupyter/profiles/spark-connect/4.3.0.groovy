@@ -99,6 +99,30 @@ spark.getClass().metaClass.with {
     rows << { Dataset<Row> df, int limit -> rowsOf(df, limit, "first $limit rows") }
 }
 
+// Spark names these as Scala does, with no get, so Groovy doesn't see properties: spark.version failed, and spark.conf gave a
+// private field's null. spark.version() and spark.conf() work as before
+spark.getClass().metaClass.with {
+    getVersion = { -> delegate.version() }
+    getConf = { -> delegate.conf() }
+}
+
+// A DataFrame shows its columns, but not its rows, as finding those could take a while
+org.dflib.jjava.jupyter.kernel.BaseKernel.notebookKernel().renderer.createRegistration(Dataset).preferring('text/html').register { df, context ->
+    context.outputContainer.putText(df.toString())
+    def fields
+    try {
+        fields = df.schema().fields()
+    } catch (Exception ignored) {
+        return // a query with a mistake in it, which the text describes
+    }
+    if (!fields) return // from a statement with no result, such as creating a view
+    def table = groovyx.jupyter.GroovyDisplays.tableHtml(['column', 'type'], fields.length) { row, column ->
+        column ? fields[row].dataType().simpleString() : fields[row].name()
+    }
+    // rows can't be taken from a stream
+    context.outputContainer.putHTML(df.isStreaming() ? table : table + '<p>To see its rows: <code>spark.rows(df)</code></p>')
+}
+
 // spark.ship(SomeClass) uploads classes compiled in cells (with their nested and closure classes) to the
 // server, so it can run them, e.g. as UDFs; the first call also uploads Groovy's runtime
 boolean groovyShipped = false

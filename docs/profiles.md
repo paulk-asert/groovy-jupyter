@@ -217,6 +217,14 @@ A JDBC driver that a notebook grabs works with the bundled `groovy.sql.Sql`, as
 other, as their classes have the same names. The
 [spark](../notebooks/spark.ipynb) and [spark-connect](../notebooks/spark-connect.ipynb) notebooks show both.
 
+From 0.10.0, `spark.version` and `spark.conf` work as properties, in both. Most of Spark's other methods need their `()`, such as `df.schema()`,
+as Scala doesn't name them the way Groovy expects of a property.
+Showing `spark.conf` gives away nothing, but `spark.conf.getAll()` has every setting's value, including any passwords or access keys you've set,
+and what a cell shows is saved in the notebook.
+
+Also from 0.10.0, a cell that ends with a DataFrame shows a table of its columns and their types. It doesn't show the rows, as Spark would have to
+run the query to find them. For those, use `spark.rows(df)`.
+
 Interrupting a cell stops its queries on a Spark Connect server. For the `spark` profile:
 
 * **Interrupting a cell stops its Spark jobs**, where before they ran on. Jobs that other cells started carry on. A task that's in the
