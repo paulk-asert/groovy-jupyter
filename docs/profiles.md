@@ -42,7 +42,7 @@ profiles()   // what's available and what's loaded, as a table
 | `smile` | Smile 7 machine learning (JDK 25+; GPL or commercial, downloaded when loaded) |
 | `tribuo` | [Tribuo](https://tribuo.org/) machine learning, and ONNX models from other tools (see [Tribuo](#tribuo)) |
 | `dl4j` | DeepLearning4j, with ND4J's native libraries for this machine only |
-| `djl` | [DJL](https://djl.ai/) running PyTorch (TorchScript) models on the CPU, with PyTorch's native libraries for this machine only; `Classifications` show as a table and `Image` as a picture |
+| `djl` | [DJL](https://djl.ai/) running PyTorch (TorchScript) models on the CPU, with PyTorch's native libraries for this machine only; `Classifications` show as a table and `Image` as a picture. From 0.10.0, its `device` [setting](#settings) runs them on an NVIDIA GPU (see [DJL on a GPU](#djl-on-a-gpu)) |
 | `imagej` | [ImageJ](https://imagej.net/) image processing, as `ij`, with images shown as pictures (see [ImageJ](#imagej)) |
 | `javafx` | [JavaFX](https://openjfx.io/) charts and controls, shown as pictures, with no window or display needed (JDK 25+; see [JavaFX](#javafx)) |
 | `jfreechart`, `xchart` | [JFreeChart](https://www.jfree.org/jfreechart/) and [XChart](https://knowm.org/open-source/xchart/) charts, shown as pictures (see [XChart and JFreeChart](#xchart-and-jfreechart)) |
@@ -136,6 +136,7 @@ for, and when each can change. `profileSettings()` shows those of every profile 
 | Profile | Setting | Default | Or set this variable | Or this environment variable |
 |---|---|---|---|---|
 | `djl` | `platform` | this machine's | `djlPlatform` | `GROOVY_JUPYTER_DJL_PLATFORM` |
+| `djl` | `device` | `cpu` (from 0.10.0) | | `GROOVY_JUPYTER_DJL_DEVICE` |
 | `dl4j` | `platform` | this machine's | `nd4jPlatform` | `GROOVY_JUPYTER_ND4J_PLATFORM` |
 | `duckdb` | `url` | in memory | `duckdbUrl` | |
 | `flink` | `mode` | `streaming` | | |
@@ -613,6 +614,27 @@ a minute or two to download them.
 
 If you'd rather work in Python, with NumPy or scikit-image say, use [PyImageJ](https://py.imagej.net/) in a Python notebook. It starts a
 JVM of its own, so it isn't meant for `%%python` cells here.
+
+## DJL on a GPU
+
+From 0.10.0, the `djl` profile can run models on an NVIDIA GPU, on Windows or Linux (x86_64). Choose it before loading the profile:
+
+```groovy
+profileSettings 'djl', device: 'cuda'
+profile 'djl'
+```
+
+* **The first time, DJL downloads PyTorch for CUDA 12.8**: 3 GB, which become 4.6 GB in `~/.djl.ai`, or wherever the `ENGINE_CACHE_DIR`
+  environment variable says. Maven Central has no jar of it to grab. It brings CUDA's own libraries, so the GPU's driver is all you need to have installed.
+* **The GPU becomes DJL's default device**, so `NDManager.newBaseManager()` makes its arrays there, and a model loads there. `djlDevice` is that
+  device, for where DJL asks for one: `Device.cpu()` is still there for a comparison.
+* **A TorchScript model saved on a CPU** has to be told to move, with one more line in its `Criteria`: `.optOption('mapLocation', 'true')`.
+  Without it, the first prediction fails with `Expected all tensors to be on the same device`.
+* **`Engine.getGpuCount()` is still 0** unless a CUDA Toolkit is installed, so code that asks DJL for its devices, as training does, should be given `djlDevice`.
+* On a GeForce GTX 1070, the ResNet-18 of the [resnet-djl](../notebooks/resnet-djl.ipynb) notebook takes 3 ms for a photo, against 16 ms on that
+  machine's CPU. Getting the photo ready is done on the CPU either way, so a whole prediction takes 40 ms against 58.
+* It has been tried on Windows, with and without a CUDA Toolkit, but not yet on Linux. If a CUDA Toolkit is installed, restart the kernel after
+  the download: until then its libraries may be used in place of some of the downloaded ones, and the two don't always agree.
 
 ## Tribuo
 
