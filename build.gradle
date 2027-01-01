@@ -98,7 +98,7 @@ dependencies {
     }
     implementation "org.apache.groovy:groovy-xml:${groovyVersion}" // one the kernel uses too (XmlDisplay)
     // SVG -> PNG for displaySvg, so plots render in untrusted notebooks (MIT, no dependencies)
-    implementation 'com.github.weisj:jsvg:2.2.0'
+    implementation 'com.github.weisj:jsvg:2.2.1'
     // slf4j-simple, NOT slf4j-jdk14: grabbed libraries that install the JUL->SLF4J
     // bridge (Spark does) would loop infinitely with a JUL-bound slf4j (StackOverflowError)
     runtimeOnly 'org.slf4j:slf4j-simple:2.0.20'
